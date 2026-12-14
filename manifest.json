@@ -1,0 +1,11 @@
+{
+	"id": "callout-atelier",
+	"name": "Callout Atelier",
+	"version": "1.0.0",
+	"minAppVersion": "1.4.0",
+	"description": "Craft Bento callout dashboards, gradients, neon glows, and multi-column lists with one click — all in one visual Studio.",
+	"author": "ROHIT-NAHAR",
+	"authorUrl": "https://github.com/RohitNahar-Offical",
+	"fundingUrl": "https://github.com/sponsors/RohitNahar-Offical",
+	"isDesktopOnly": false
+}

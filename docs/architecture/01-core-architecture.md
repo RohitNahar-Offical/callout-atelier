@@ -1,0 +1,97 @@
+# Core Architecture & Dual-Engine Rendering
+
+## 1. High-Level Architectural Overview
+
+Special Callouts enhances Obsidian's native callout system (`> [!type]`) with metadata-driven visual effects, responsive grid layouts, list columns, and custom icons.
+
+The core challenge in Obsidian is that the app operates under **two completely different rendering paradigms**:
+
+1. **Reading View (Markdown Preview)**: Static HTML parsed and built once (or on save) inside `.markdown-preview-section`.
+2. **Editing View (Live Preview / Source Mode)**: Dynamic, virtualized CodeMirror 6 (CM6) editor where Callout blocks are rendered as interactive `WidgetType` decorations that are mounted, recycled, and destroyed as the viewport scrolls or the cursor moves.
+
+```mermaid
+graph TD
+    MD[Markdown Source Note] --> LP[Live Preview / CM6 Editor]
+    MD --> RV[Reading View / Markdown Preview]
+
+    subgraph Live Preview Pipeline
+        LP --> CM6Widget[CM6 Callout WidgetType]
+        CM6Widget --> LPObserver[Workspace MutationObserver]
+        LPObserver --> RAF[requestAnimationFrame batching]
+        RAF --> ProcessorLP[CalloutProcessor.processCallout]
+    end
+
+    subgraph Reading View Pipeline
+        RV --> PostProc[registerMarkdownPostProcessor]
+        PostProc --> ProcessorRV[CalloutProcessor.processCallout]
+    end
+
+    ProcessorLP --> Parser[Parser: extractMetadata & parseMetadata]
+    ProcessorRV --> Parser
+
+    Parser --> Cache[LRU Metadata & Token Cache]
+    Parser --> Apply[DOM Enhancement: setCssProps, Icons, Grid]
+```
+
+---
+
+## 2. The Dual-Engine Pipeline: How & Why
+
+### The Problem
+
+If a plugin only relies on `registerMarkdownPostProcessor`, it works in Reading View, but **fails in Live Preview**. CodeMirror 6 uses virtual scrolling and creates/destroys DOM widgets dynamically without invoking the markdown post-processor on recycled nodes.
+
+### The Solution
+
+Special Callouts employs a dual-trigger architecture:
+
+1. **`registerMarkdownPostProcessor` in [main.ts:54]** (`src/../main.ts`):
+   - Captures rendered sections in Reading View and initial blocks in Live Preview.
+   - Safely collects root elements if the passed container itself has class `.callout`, plus all nested `.callout` descendants.
+
+2. **Continuous Workspace `MutationObserver` in [main.ts:88]** (`src/../main.ts`):
+   - Observes `this.app.workspace.containerEl || activeDocument.body` with `{ childList: true, subtree: true }`.
+   - Intercepts newly appended `.callout` DOM nodes (CM6 widget mounts) and batches them via `window.requestAnimationFrame` before calling `processor.processCallout(node)`.
+   - Fast-path skips non-editor structural UI nodes (tree-item, nav-folder, workspace-ribbon, status-bar, menu, tooltip, suggestion).
+
+---
+
+## 3. The Lifecycle of `processCallout()`
+
+When `processCallout(calloutEl)` receives a `.callout` element, it executes a strict, high-performance sequence:
+
+1. **Outer Wrapper Isolation**:
+   - If `calloutEl` is `data-callout="multi-callout"`, it hides its own header (`:scope > .callout-title`) via `sc-hidden` and **returns immediately** so it never steals child sub-callout titles.
+
+2. **Direct-Child Title Resolution**:
+   - Queries `:scope > .callout-title` (falls back to `.callout-title`) to avoid grabbing nested descendant titles.
+
+3. **Safe Text Node Isolation**:
+   - Isolates title text inside `.callout-title-inner` without wiping sibling nodes (`.callout-icon`, `.callout-fold`). Creates the inner span if missing and moves text nodes into it.
+
+4. **Zero-Allocation Cache Check**:
+   - Computes `cacheKey = `${type}_${pipeMeta}_${fullText}_${storedMeta}``.
+   - If `processedElements.get(calloutEl) === cacheKey`, execution returns in $O(1)$ without redundant work (stored in a `WeakMap<HTMLElement, string>`).
+
+5. **$O(1)$ Hash Map Style Lookups**:
+   - Checks precomputed `modifiedStandardStyles` and `customStylesMap` HashMaps (recomputed on settings save via `recomputeIndices()`).
+
+6. **Metadata Extraction & Sanitization**:
+   - Calls `extractMetadata()` using an LRU-bounded token cache (500 entries).
+   - Strips `(metadata)` from text nodes recursively while preserving child formatting spans.
+   - Stores extracted metadata in `data-sc-meta` so subsequent re-renders in Live Preview never lose configuration (fixes the 1ms icon-flash bug).
+
+7. **Batched CSS Variable Injection**:
+   - Applies styles using `calloutEl.setCssProps({...})` in a single batched operation.
+
+8. **Icon Mounting**:
+   - Sets `--callout-icon` for Live Preview.
+   - Invokes `forceApplyIcon()` with a 3-layer persistence mechanism for Reading View.
+
+---
+
+## 4. Settings & Command Registration
+
+`main.ts` loads settings (`loadSettings`), constructs a single `CalloutProcessor`, registers the settings tab, registers commands (`open-special-callout-studio`, one insert command per enabled custom style/layout), and registers a right-click `editor-menu` item that opens `InsertCalloutModal` (single) or `MultiColumnBuilderModal` (multi-callout) depending on context.
+
+On `unload()`, `processor.cleanup()` disconnects all observers, clears pending timeouts, and disposes the animated-SVG `IntersectionObserver`.

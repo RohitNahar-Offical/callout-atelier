@@ -1,0 +1,98 @@
+name: Release
+
+# Fires on a bare version tag — 1.0.9, not v1.0.9. The pattern is GitHub's filter syntax,
+# where `+` means "one or more of the preceding character", so [0-9]+ is a run of digits.
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write       # create the release and upload its assets
+  id-token: write       # mint the OIDC token the attestation is signed with
+  attestations: write   # write the attestation itself — without this the step fails with
+                        # "Resource not accessible by integration", which reads like a
+                        # repository setting rather than a missing scope
+
+# Never cancel a publish half-way. Two runs for the same tag would be a mistake worth
+# seeing rather than silently discarding.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # CI does not run on tags, so without this nothing verifies the commit being
+      # published. A tag can be placed on any commit, including one that never went
+      # through a pull request.
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      # `npm run build` typechecks first, then bundles. The assets attached below are built
+      # here from source rather than taken from the committed main.js, so what ships is
+      # what this commit produces.
+      - name: Build plugin
+        run: npm run build
+
+      # ── Artifact Attestation ────────────────────────────────────────────────
+      # Cryptographically proves main.js and styles.css were built from this
+      # repository's source code at this exact commit.
+      - name: Attest main.js
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: main.js
+
+      - name: Attest styles.css
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: styles.css
+
+      # ── Publish the release ─────────────────────────────────────────────────
+      # Notes come directly from version.md.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ ! -f version.md ] || [ -z "$(tr -d '[:space:]' < version.md)" ]; then
+            echo "::error::version.md is missing or empty, so the release would ship with empty notes."
+            exit 1
+          fi
+
+          TITLE="Callout Atelier ${TAG}"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists for ${TAG}; updating its title and notes."
+            gh release edit "$TAG" --title "$TITLE" --notes-file version.md
+          else
+            echo "Creating release for ${TAG}."
+            gh release create "$TAG" --title "$TITLE" --notes-file version.md
+          fi
+
+          gh release upload "$TAG" main.js styles.css manifest.json --clobber
+
+          # Assert rather than assume: a green run that published nothing readable is the
+          # failure this step exists to prevent.
+          if [ -z "$(gh release view "$TAG" --json body --jq '.body' | tr -d '[:space:]')" ]; then
+            echo "::error::The release body is still empty after publishing."
+            exit 1
+          fi

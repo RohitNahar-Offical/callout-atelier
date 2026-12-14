@@ -143,7 +143,9 @@ Callout Atelier collects **zero telemetry or analytics**, and all callout render
 
 - **Vault Enumeration (`app.vault.getMarkdownFiles()`):** Used solely in the Callout Studio rich-text editor (`src/ui/UIComponents.ts`) when you type `[[` to suggest internal note titles (`basename`) for wikilink autocomplete. File contents and folder paths are never read, scanned, transmitted, or persisted.
 - **Clipboard Access (`navigator.clipboard.writeText()`):** Used solely as a write-only action when you explicitly click **Export JSON** in plugin settings (`src/settings/SettingsTab.ts`) to copy your settings backup to the system clipboard. The plugin **never reads** from your clipboard.
-- **Network Request (`requestUrl`):** Used solely in `src/services/ChangelogService.ts` to fetch the read-only `version.md` release notes from this plugin's GitHub repository (`raw.githubusercontent.com/RohitNahar-Offical/callout-atelier`) once after a plugin update (or when running **View What's New / Changelog**). No vault data, settings, or user information is ever transmitted.
+- **External Network Requests (`raw.githubusercontent.com` & `github.com`):**
+  - **Release Notes (`requestUrl`):** `src/services/ChangelogService.ts` fetches the read-only `version.md` file from `raw.githubusercontent.com/RohitNahar-Offical/callout-atelier` once after a plugin update (or when you manually run **View What's New / Changelog**). No vault data, settings, or user information is ever transmitted.
+  - **Optional Support Links (`github.com`):** `src/modals/ChangelogModal.ts` and `src/settings/SettingsTab.ts` contain optional links to `github.com/sponsors/RohitNahar-Offical` that only open in your browser if you explicitly click them. No background requests are made to `github.com`.
 
 ---
 

@@ -1,4 +1,12 @@
-# Callout Atelier 1.0.0 — Release Notes
+# Callout Atelier 1.0.1 — Release Notes
+
+## 🔧 Version 1.0.1 (Maintenance & Polish)
+
+- **Animated Dashboard Icon**: Replaced the Dashboard mode and header icons with the new animated `generative-dashboard` icon, crisp `2 2 28 28` framing, and instant hover/click replay (`speed: 1`).
+- **Obsidian Review & Lint Compliance**: Replaced `document.createElementNS` with `svg.createSvg('animate', ...)` in `src/utils.ts`, removed a redundant type assertion in `ChangelogService.ts`, and replaced `!important` rules in `styles.css` with higher-specificity selectors.
+- **Privacy & Permissions Disclosure**: Clarified `vault.getMarkdownFiles()`, `navigator.clipboard.writeText()`, and `requestUrl` usage in `README.md`.
+
+---
 
 ## 🚀 Version 1.0.0 Release
 

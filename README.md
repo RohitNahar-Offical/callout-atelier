@@ -42,15 +42,40 @@ Create, customize, and preview callouts in real time before inserting or updatin
 - **Type `>[!`** in any note to trigger the inline **Callout Autocomplete** menu for built-in types, custom presets, and multi-callout layouts.
 - Or press `Ctrl+P` / `Cmd+P` (**Command Palette**) → **Callout Studio (Create / Edit Single & Multi)**
 
-| Single Callout Studio | Multi-Stop Gradient Mixer |
-| :---: | :---: |
-| ![Obsidian Callout Studio single callout editor with Obsidian Glass default](assets/studio-single-callout.jpg) | ![Obsidian Gradient Studio multi-stop linear and radial gradient mixer](assets/studio-gradient-mixer.jpg) |
-| *Full-width markdown editor, typography, borders & 4×2 color tiles* | *Unlimited color stops, angles, radial/conic/rainbow & curated presets* |
-
-| Multi-Column Dashboard Studio | Layout Presets & Grid Matrix |
-| :---: | :---: |
-| ![Obsidian Multi-Column Dashboard Studio Bento grid preview](assets/studio-dashboard-builder.jpg) | ![Obsidian Layout Presets and drag-to-merge Grid Matrix builder](assets/studio-grid-matrix.jpg) |
-| *Live dashboard preview with quick box switcher pills* | *1-click curated layout templates and drag-to-merge grid matrix canvas* |
+<table>
+  <thead>
+    <tr>
+      <th width="50%" align="center">Single Callout Studio</th>
+      <th width="50%" align="center">Multi-Stop Gradient Mixer</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%" align="center">
+        <img src="assets/studio-single-callout.jpg" alt="Obsidian Callout Studio single callout editor with Obsidian Glass default" width="420" /><br/>
+        <sub><em>Full-width markdown editor, typography, borders &amp; 4×2 color tiles</em></sub>
+      </td>
+      <td width="50%" align="center">
+        <img src="assets/studio-gradient-mixer.jpg" alt="Obsidian Gradient Studio multi-stop linear and radial gradient mixer" width="420" /><br/>
+        <sub><em>Unlimited color stops, angles, radial/conic/rainbow &amp; curated presets</em></sub>
+      </td>
+    </tr>
+    <tr>
+      <th width="50%" align="center">Multi-Column Dashboard Studio</th>
+      <th width="50%" align="center">Layout Presets &amp; Grid Matrix</th>
+    </tr>
+    <tr>
+      <td width="50%" align="center">
+        <img src="assets/studio-dashboard-builder.jpg" alt="Obsidian Multi-Column Dashboard Studio Bento grid preview" width="420" /><br/>
+        <sub><em>Live dashboard preview with quick box switcher pills</em></sub>
+      </td>
+      <td width="50%" align="center">
+        <img src="assets/studio-grid-matrix.jpg" alt="Obsidian Layout Presets and drag-to-merge Grid Matrix builder" width="420" /><br/>
+        <sub><em>1-click curated layout templates and drag-to-merge grid matrix canvas</em></sub>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 

@@ -32,6 +32,38 @@ docs/
 
 ---
 
+## 📁 Project Structure
+
+```text
+callout-atelier/
+├── .github/workflows/       # CI (lint, test, build) & Release workflows
+├── assets/                  # Studio preview screenshots for README
+├── docs/                    # Architecture, features, UI & developer documentation
+│   ├── architecture/        # Core architecture, DOM/CSS system & lifecycle
+│   ├── features/            # Syntax parsing, Bento dashboards, multi-col lists & effects
+│   ├── internals-and-developer-guide/
+│   ├── ui-and-modals/       # Callout Studio & Settings documentation
+│   ├── README.md            # Documentation index
+│   └── USAGE_GUIDE.md       # Complete user guide
+├── skills/special-callouts/ # AI Agent skill & reference docs
+├── src/                     # Plugin TypeScript source
+│   ├── modals/              # Callout Studio, Dashboard Builder, Icon Picker & Changelog
+│   ├── services/            # Animated icon controller & changelog service
+│   ├── settings/            # Tabbed Settings UI
+│   ├── ui/                  # Editor >[! suggest, virtualized icon grid & UI helpers
+│   ├── utils/               # Color math & shared utilities
+│   ├── constants.ts         # Default presets, palettes & settings schema
+│   ├── parser.ts            # Metadata & grid parameter parser
+│   ├── processor.ts         # Reading View & Live Preview callout processor
+│   └── types.ts             # TypeScript interfaces
+├── tests/                   # Node.js test suite (node:test)
+├── main.ts                  # Plugin entry point & commands
+├── styles.css               # Callout, Bento grid & Studio modal styles
+└── manifest.json            # Obsidian plugin manifest
+```
+
+---
+
 ## ⚡ Quick Navigation
 
 ### 1. [System Architecture](architecture/01-core-architecture.md)

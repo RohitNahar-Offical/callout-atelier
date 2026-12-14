@@ -338,15 +338,15 @@ body .callout .callout-title .callout-icon.sc-has-animated-icon svg,
 }
 
 /* ── Controlled animation speed (CSS fallback for @keyframes) ── */
-.callout-icon svg animate,
-.callout-icon svg animateTransform,
-.callout-icon svg animateMotion,
-.markdown-rendered .callout-icon svg animate,
-.markdown-preview-view .callout-icon svg animate,
-.cm-embed-block .callout-icon svg animate,
-.cm-callout .callout-icon svg animate {
-    animation-duration: 2s !important;
-    animation-iteration-count: infinite !important;
+body .callout .callout-title .callout-icon.sc-has-animated-icon svg animate,
+body .callout .callout-title .callout-icon.sc-has-animated-icon svg animateTransform,
+body .callout .callout-title .callout-icon.sc-has-animated-icon svg animateMotion,
+.markdown-rendered .callout .callout-icon.sc-has-animated-icon svg animate,
+.markdown-preview-view .callout .callout-icon.sc-has-animated-icon svg animate,
+.cm-embed-block .callout .callout-icon.sc-has-animated-icon svg animate,
+.cm-callout .callout .callout-icon.sc-has-animated-icon svg animate {
+    animation-duration: 2s;
+    animation-iteration-count: infinite;
 }
 
 /* Gradient background */
@@ -3042,8 +3042,8 @@ p.sc-wrapper-p,
 }
 
 .sc-bento-header-icon svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
 }
 
 .sc-bento-header-titles {
@@ -3115,8 +3115,8 @@ p.sc-wrapper-p,
 }
 
 .sc-bento-mode-ic svg {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     display: block;
 }
 

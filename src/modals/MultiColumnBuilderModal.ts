@@ -1035,7 +1035,7 @@ export class MultiColumnBuilderModal extends BaseScModal {
             : (this.presetLayoutName ? `Preset: ${this.presetLayoutName}` : undefined);
 
         const header = this.renderStudioHeader(contentEl, {
-            icon: 'line-md-grid-3',
+            icon: 'generative-dashboard',
             title: titleText,
             subtitle: `${this.gridRows}×${this.gridCols} Grid · ${this.areas.size} Boxes`,
             badge: badgeText,

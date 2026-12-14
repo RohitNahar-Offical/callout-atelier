@@ -112,7 +112,7 @@ function cloneWithScopedSmilIds(template: SVGElement): SVGElement {
 export function renderUiIcon(iconEl: HTMLElement, iconName: string): RenderNormalizedIconResult {
     let template = uiIconTemplateCache.get(iconName);
     if (!template) {
-        const result = renderNormalizedIcon(iconEl, iconName, { continuous: false });
+        const result = renderNormalizedIcon(iconEl, iconName, { continuous: false, speed: 1 });
         if (!result.svg || !result.isAnimated) {
             return result;
         }

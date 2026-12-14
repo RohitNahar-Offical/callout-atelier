@@ -505,19 +505,21 @@ export function normalizeSmilAnimation(svg: SVGElement, speed = 0.3, continuous 
         }
     }
 
-    if (continuous && pacedCandidates.length > 0 && typeof document !== 'undefined') {
+    if (continuous && pacedCandidates.length > 0 && typeof svg.createSvg === 'function') {
         const safeSpeed = speed > 0 ? speed : 0.3;
         const pauseSec = 1.0 / safeSpeed;
         const cycleDurSec = Math.max(0.8 / safeSpeed, maxEndSec) + pauseSec;
         const padId = `sc_loop_${++loopPadCounter}`;
-        const padEl = document.createElementNS('http://www.w3.org/2000/svg', 'animate');
-        padEl.setAttribute('id', padId);
-        padEl.setAttribute('attributeName', 'opacity');
-        padEl.setAttribute('from', '1');
-        padEl.setAttribute('to', '1');
-        padEl.setAttribute('dur', formatSmilTimeSec(cycleDurSec));
-        padEl.setAttribute('begin', `0s;${padId}.end`);
-        svg.appendChild(padEl);
+        svg.createSvg('animate', {
+            attr: {
+                id: padId,
+                attributeName: 'opacity',
+                from: '1',
+                to: '1',
+                dur: formatSmilTimeSec(cycleDurSec),
+                begin: `0s;${padId}.end`
+            }
+        });
 
         for (let i = 0; i < pacedCandidates.length; i++) {
             const { anim, offsetSec } = pacedCandidates[i];

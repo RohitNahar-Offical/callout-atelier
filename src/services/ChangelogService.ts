@@ -55,7 +55,7 @@ export class ChangelogService {
                 new ChangelogModal(this.deps.app, content, currentVersion).open();
             }
         } catch (err) {
-            console.error('Callout Atelier: failed to display changelog', err as Error);
+            console.error('Callout Atelier: failed to display changelog', err);
         }
     }
 }

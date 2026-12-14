@@ -500,7 +500,7 @@ export abstract class BaseScModal extends Modal {
             const switcher = topRow.createDiv({ cls: 'sc-bento-mode-pill' });
             const modes: Array<{ id: 'single' | 'multi'; label: string; icon: string }> = [
                 { id: 'single', label: 'Single', icon: 'file-text' },
-                { id: 'multi', label: 'Dashboard', icon: 'layout-grid' }
+                { id: 'multi', label: 'Dashboard', icon: 'generative-dashboard' }
             ];
             for (const m of modes) {
                 const btn = switcher.createEl('button', {
@@ -508,7 +508,7 @@ export abstract class BaseScModal extends Modal {
                     cls: `sc-bento-mode-btn${opts.activeMode === m.id ? ' is-active' : ''}`
                 });
                 const ic = btn.createSpan({ cls: 'sc-bento-mode-ic' });
-                setIcon(ic, m.icon);
+                renderUiIcon(ic, m.icon);
                 btn.createSpan({ text: m.label });
                 if (opts.activeMode !== m.id) {
                     btn.onclick = () => opts.onSwitchMode?.(m.id);

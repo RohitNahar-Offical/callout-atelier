@@ -141,9 +141,9 @@ cp -r skills/special-callouts ~/.claude/skills/
 
 Callout Atelier collects **zero telemetry or analytics**, and all callout rendering and settings stay **100% local** in your vault. The following Obsidian APIs and permissions are used strictly for specific features:
 
-- **Vault Enumeration (`vault.getMarkdownFiles()`):** Used solely in the Callout Studio rich-text editor (`src/ui/UIComponents.ts`) when you type `[[` to suggest internal note titles (`basename`) for wikilink autocomplete. File contents are never read, scanned, or stored.
-- **Clipboard Access (`navigator.clipboard.writeText()`):** Used solely when you click **Export JSON** in plugin settings (`src/settings/SettingsTab.ts`) to copy your settings backup to the system clipboard. The plugin **never reads** from your clipboard.
-- **Network Request (`requestUrl`):** Used solely in `main.ts` to fetch the read-only `version.md` release notes from this plugin's GitHub repository (`raw.githubusercontent.com/RohitNahar-Offical/callout-atelier`) once after a plugin update (or when running **View What's New / Changelog**). No vault data, settings, or user information is ever transmitted.
+- **Vault Enumeration (`app.vault.getMarkdownFiles()`):** Used solely in the Callout Studio rich-text editor (`src/ui/UIComponents.ts`) when you type `[[` to suggest internal note titles (`basename`) for wikilink autocomplete. File contents and folder paths are never read, scanned, transmitted, or persisted.
+- **Clipboard Access (`navigator.clipboard.writeText()`):** Used solely as a write-only action when you explicitly click **Export JSON** in plugin settings (`src/settings/SettingsTab.ts`) to copy your settings backup to the system clipboard. The plugin **never reads** from your clipboard.
+- **Network Request (`requestUrl`):** Used solely in `src/services/ChangelogService.ts` to fetch the read-only `version.md` release notes from this plugin's GitHub repository (`raw.githubusercontent.com/RohitNahar-Offical/callout-atelier`) once after a plugin update (or when running **View What's New / Changelog**). No vault data, settings, or user information is ever transmitted.
 
 ---
 

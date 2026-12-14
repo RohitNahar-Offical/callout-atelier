@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/RohitNahar-Offical/callout-atelier/releases"><img src="https://img.shields.io/badge/Obsidian-Install%20via%20BRAT%20%2F%20Release-7c3aed?logo=obsidian&logoColor=white" alt="Install via BRAT or Release"/></a>
+  <a href="https://community.obsidian.md/plugins/callout-atelier"><img src="https://img.shields.io/badge/Obsidian-Community%20Plugin-7c3aed?logo=obsidian&logoColor=white" alt="Install from Obsidian Community Plugins"/></a>
   <a href="https://github.com/sponsors/RohitNahar-Offical"><img src="https://img.shields.io/badge/Sponsor-RohitNahar--Offical-ea4aaa?style=flat&logo=github-sponsors" alt="Sponsor RohitNahar-Offical"/></a>
   <img src="https://img.shields.io/github/stars/RohitNahar-Offical/callout-atelier?style=flat&color=3498db" alt="Stars"/>
   <img src="https://img.shields.io/github/issues/RohitNahar-Offical/callout-atelier?style=flat&color=e74c3c" alt="Issues"/>
@@ -135,7 +135,13 @@ cp -r skills/special-callouts ~/.claude/skills/
 
 ## 📦 Installation
 
-### BRAT (Recommended)
+### Obsidian Community Plugins (Official — Recommended)
+Callout Atelier is officially available in the **Obsidian Community Plugins** store:
+1. Open **Settings → Community Plugins** in Obsidian (disable Restricted Mode if prompted).
+2. Click **Browse** and search for **Callout Atelier**, or open it directly on the Obsidian Plugin Store: [community.obsidian.md/plugins/callout-atelier](https://community.obsidian.md/plugins/callout-atelier)
+3. Click **Install**, then toggle **Enable**.
+
+### BRAT (Beta / Early Releases)
 1. Install the **BRAT** (*Beta Reviewers Auto-update Tester*) plugin from **Settings → Community Plugins**.
 2. Open **Settings → BRAT** and click **Add Beta plugin**.
 3. Enter the repository URL:

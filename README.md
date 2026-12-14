@@ -191,6 +191,12 @@ Callout Atelier collects **zero telemetry or analytics**, and all callout render
 
 ---
 
+## 🎨 More Plugins by Rohit Nahar
+
+- **[Colorful Folders](https://github.com/RohitNahar-Offical/colorful-folders-obsidian)** ([Obsidian Community Store](https://community.obsidian.md/plugins/colorful-folders)) — My first Obsidian plugin: automatically color-code folders, tags, and your Graph View with curated palettes, and auto-assign smart/animated icons to visualize your vault structure instantly.
+
+---
+
 ## 📄 License
 
 MIT — See [LICENSE](LICENSE) for details.

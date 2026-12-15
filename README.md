@@ -1,24 +1,16 @@
-<p align="center">
-  <a href="https://community.obsidian.md/plugins/callout-atelier"><img src="https://img.shields.io/badge/Obsidian-Community%20Plugin-7c3aed?logo=obsidian&logoColor=white" alt="Install from Obsidian Community Plugins"/></a>
-  <a href="https://github.com/sponsors/RohitNahar-Offical"><img src="https://img.shields.io/badge/Sponsor-RohitNahar--Offical-ea4aaa?style=flat&logo=github-sponsors" alt="Sponsor RohitNahar-Offical"/></a>
-  <img src="https://img.shields.io/github/stars/RohitNahar-Offical/callout-atelier?style=flat&color=3498db" alt="Stars"/>
-  <img src="https://img.shields.io/github/issues/RohitNahar-Offical/callout-atelier?style=flat&color=e74c3c" alt="Issues"/>
-  <img src="https://img.shields.io/github/license/RohitNahar-Offical/callout-atelier?style=flat&color=2ecc71" alt="License"/>
-  <img src="https://img.shields.io/github/v/release/RohitNahar-Offical/callout-atelier?style=flat&color=f39c12" alt="Version"/>
-  <img src="https://img.shields.io/github/v/release/RohitNahar-Offical/callout-atelier?include_prereleases&label=BRAT%20beta&style=flat&color=ff69b4" alt="BRAT Beta Version"/>
-  <img src="https://img.shields.io/github/downloads/RohitNahar-Offical/callout-atelier/total?style=flat&color=blueviolet" alt="Downloads"/>
-  <a href="skills/special-callouts/"><img src="https://img.shields.io/badge/AI%20Agent%20Skill-ready-8b5cf6?style=flat" alt="AI Agent Skill"/></a>
-</p>
-
-<p align="center">
- <a href="https://github.com/sponsors/RohitNahar-Offical">❤️ Sponsor</a>
-</p>
-
 # Callout Atelier — Custom Callouts, Gradients & Bento Dashboards for Obsidian
 
 > **Craft Bento callout dashboards, gradients, neon glows, and multi-column lists with one click — all in one visual Studio.**
 
 **Callout Atelier** is an Obsidian plugin that turns plain Markdown callouts into custom styled cards, neon glow alerts, multi-column checklists, and responsive CSS Grid Bento dashboards—visually via the **Callout Studio** or directly in Markdown across **Live Preview** and **Reading View**.
+
+
+<p align="center">
+  <a href="https://github.com/sponsors/RohitNahar-Offical"><img src="https://img.shields.io/badge/Sponsor-RohitNahar--Offical-ea4aaa?style=flat&logo=github-sponsors" alt="Sponsor RohitNahar-Offical" /></a>
+  <a href="https://github.com/RohitNahar-Offical/callout-atelier/releases"><img src="https://img.shields.io/github/v/release/RohitNahar-Offical/callout-atelier?style=flat&color=f39c12&label=Release" alt="Release" /></a>
+  <a href="https://github.com/RohitNahar-Offical/callout-atelier/releases"><img src="https://img.shields.io/github/downloads/RohitNahar-Offical/callout-atelier/total?style=flat&color=blueviolet&label=Downloads" alt="Downloads" /></a>
+  <a href="skills/special-callouts/"><img src="https://img.shields.io/badge/AI%20Agent%20Skill-Ready-8b5cf6?style=flat" alt="AI Agent Skill" /></a>
+</p>
 
 ---
 

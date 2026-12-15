@@ -381,6 +381,9 @@ export class CalloutProcessor {
         if (config.neon) {
             Object.assign(cssProps, neonStyles(config.neon));
             calloutEl.setAttribute('data-sc-neon', '');
+            calloutEl.closest('.cm-callout, .cm-embed-block')?.setAttribute('data-sc-neon-host', '');
+        } else {
+            calloutEl.closest('.cm-callout, .cm-embed-block')?.removeAttribute('data-sc-neon-host');
         }
 
         if (config.gradient) {

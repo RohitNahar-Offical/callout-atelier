@@ -369,10 +369,10 @@ body .callout.callout[data-sc-neon]:not([data-sc-border]):not([data-sc-no-border
     border: var(--sc-neon-border);
 }
 
-.markdown-source-view.mod-cm6 .cm-embed-block.cm-callout:has(.callout[data-sc-neon]),
-.markdown-source-view.mod-cm6 .cm-callout:has(.callout[data-sc-neon]),
-.cm-embed-block:has(.callout[data-sc-neon]),
-.cm-callout:has(.callout[data-sc-neon]) {
+.markdown-source-view.mod-cm6 .cm-embed-block.cm-callout[data-sc-neon-host],
+.markdown-source-view.mod-cm6 .cm-callout[data-sc-neon-host],
+.cm-embed-block[data-sc-neon-host],
+.cm-callout[data-sc-neon-host] {
     overflow: visible;
     contain: layout style;
     padding: 12px;

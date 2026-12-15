@@ -2078,6 +2078,7 @@ var CalloutProcessor = class {
    * Applies configuration to callout element with single-pass batched setCssProps
    */
   applyConfig(calloutEl, config) {
+    var _a, _b;
     const cssProps = {};
     if (config.bg) {
       cssProps["--sc-bg-color"] = createTransparentBg(config.bg, BG_TINT_OPACITY);
@@ -2157,6 +2158,9 @@ var CalloutProcessor = class {
     if (config.neon) {
       Object.assign(cssProps, neonStyles(config.neon));
       calloutEl.setAttribute("data-sc-neon", "");
+      (_a = calloutEl.closest(".cm-callout, .cm-embed-block")) == null ? void 0 : _a.setAttribute("data-sc-neon-host", "");
+    } else {
+      (_b = calloutEl.closest(".cm-callout, .cm-embed-block")) == null ? void 0 : _b.removeAttribute("data-sc-neon-host");
     }
     if (config.gradient) {
       const grad = this.resolveGradientValue(config.gradient);

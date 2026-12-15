@@ -21,7 +21,7 @@ import {
     SettingsHostCallbacks,
     SettingsTabId
 } from './SettingsContext';
-import { DefaultsBentoView, StandardCalloutsView } from './StandardAndDefaultsView';
+import { DefaultsBentoView } from './StandardAndDefaultsView';
 import { SyntaxGuideView } from './SyntaxGuideView';
 
 /**
@@ -34,7 +34,6 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
     private hasPlayedIntro = false;
 
     private readonly presetsView: PresetsTabView;
-    private readonly standardView: StandardCalloutsView;
     private readonly defaultsView: DefaultsBentoView;
     private readonly guideView: SyntaxGuideView;
 
@@ -50,7 +49,6 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
         };
 
         this.presetsView = new PresetsTabView(app, plugin, host);
-        this.standardView = new StandardCalloutsView(app, plugin, host);
         this.defaultsView = new DefaultsBentoView(app, plugin, host, {
             onOpenImport: () => new ImportSettingsModal(this.app, this.plugin, () => this.renderSettings()).open(),
             onOpenResetConfirm: () => {
@@ -95,9 +93,6 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
                 case 'presets':
                     this.presetsView.render(tabContent);
                     break;
-                case 'standard':
-                    this.standardView.render(tabContent);
-                    break;
                 case 'general':
                     this.defaultsView.render(tabContent);
                     break;
@@ -137,7 +132,6 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
         const nav = container.createDiv({ cls: 'sc-nav-tabs' });
         const tabs: ReadonlyArray<{ id: SettingsTabId; label: string; icon: string }> = [
             { id: 'presets', label: 'Presets & Palettes', icon: 'line-md-paint-drop-half-filled' },
-            { id: 'standard', label: 'Standard Callouts', icon: 'line-md-star-alt' },
             { id: 'general', label: 'Defaults & Commands', icon: 'line-md-cog-loop' },
             { id: 'guide', label: 'Syntax Guide', icon: 'line-md-text-box-multiple' }
         ];

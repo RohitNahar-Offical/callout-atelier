@@ -7,8 +7,8 @@ export interface PluginWithSettings {
     saveSettings(): Promise<void>;
 }
 
-export type SettingsTabId = 'presets' | 'standard' | 'general' | 'guide';
-export type PresetsSubTabId = 'single' | 'multi' | 'inline' | 'colors';
+export type SettingsTabId = 'presets' | 'general' | 'guide';
+export type PresetsSubTabId = 'single' | 'multi' | 'inline' | 'colors' | 'standard';
 
 export interface SettingsHostCallbacks {
     refresh(): void;

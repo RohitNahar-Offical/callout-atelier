@@ -4238,9 +4238,9 @@ p.sc-wrapper-p,
 
 .sc-settings-color-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 10px;
-    margin-bottom: 1.25rem;
+    margin-bottom: 0.5rem;
 }
 
 .sc-settings-color-chip {
@@ -4768,9 +4768,9 @@ p.sc-wrapper-p,
 
 .sc-settings-color-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 10px;
-    margin-bottom: 1.25rem;
+    margin-bottom: 0.5rem;
 }
 
 .sc-settings-color-chip {
@@ -5927,6 +5927,24 @@ code.sc-card-syntax-sm {
     font-size: 0.76em;
     padding: 4px 10px;
     height: auto;
+}
+
+.sc-cmd-body .sc-settings-list-card {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px;
+    padding: 10px;
+}
+
+.sc-cmd-body .sc-settings-list-row {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+}
+
+.sc-cmd-body .sc-settings-list-row:not(:last-child) {
+    border-bottom: 1px solid var(--background-modifier-border);
 }
 
 /* ── Minimal Settings Navigation & Sub-Navigation ─────────────────────── */

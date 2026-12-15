@@ -12,6 +12,7 @@ import { renderNormalizedIcon, renderUiIcon } from '../ui/iconUtils';
 import { renderUnifiedCalloutNode } from '../ui/UIComponents';
 import { isValidHex, normalizeHex, resolveGradientCss } from '../utils';
 import { BaseSettingsSection, PluginWithSettings, PresetsSubTabId, SettingsHostCallbacks } from './SettingsContext';
+import { StandardCalloutsView } from './StandardAndDefaultsView';
 
 /**
  * Renders Tab 1 (Presets & Palettes): Single Styles, Multi-Callout Layouts,
@@ -21,9 +22,11 @@ export class PresetsTabView extends BaseSettingsSection {
     private subTab: PresetsSubTabId = 'single';
     private searchQuery = '';
     private previewComponent: Component | null = null;
+    private readonly standardView: StandardCalloutsView;
 
     constructor(app: App, plugin: PluginWithSettings, host: SettingsHostCallbacks) {
         super(app, plugin, host);
+        this.standardView = new StandardCalloutsView(app, plugin, host);
     }
 
     setSubTab(subTab: PresetsSubTabId): void {
@@ -47,9 +50,10 @@ export class PresetsTabView extends BaseSettingsSection {
             'sc-sub-tabs',
             'sc-sub-tab',
             [
-                { id: 'single', label: 'Single Styles', icon: 'line-md-paint-drop' },
+                { id: 'single', label: 'Single Styles', icon: 'line-md-single-callout' },
                 { id: 'multi', label: 'Multi-Callout Layouts', icon: 'line-md-grid-3' },
                 { id: 'inline', label: 'Inline Pills', icon: 'generative-pill' },
+                { id: 'standard', label: 'Standard Callouts', icon: 'line-md-star-alt' },
                 { id: 'colors', label: 'Color Palette', icon: 'line-md-paint-drop-filled' }
             ],
             this.subTab,
@@ -115,6 +119,9 @@ export class PresetsTabView extends BaseSettingsSection {
                 break;
             case 'colors':
                 this.renderColorsBento(subContent);
+                break;
+            case 'standard':
+                this.standardView.render(subContent);
                 break;
         }
     }
@@ -428,9 +435,9 @@ export class PresetsTabView extends BaseSettingsSection {
     }
 
     private renderColorsBento(container: HTMLElement): void {
-        const bentoGrid = this.createBentoGrid(container, 2);
+        const stack = container.createDiv({ cls: 'sc-settings-stack' });
 
-        const stdCard = this.createBentoSection(bentoGrid, {
+        const stdCard = this.createBentoSection(stack, {
             title: 'Built-in Color Keywords',
             icon: 'palette',
             desc: 'Hex values used when writing color names like bg:red or border:blue.'
@@ -454,7 +461,7 @@ export class PresetsTabView extends BaseSettingsSection {
             };
         });
 
-        const customCard = this.createBentoSection(bentoGrid, {
+        const customCard = this.createBentoSection(stack, {
             title: 'Custom Named Colors',
             icon: 'tag',
             desc: 'Register your own reusable color keywords (e.g. bg:brand).'

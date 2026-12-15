@@ -90,14 +90,13 @@ export class DefaultsBentoView extends BaseSettingsSection {
     }
 
     render(container: HTMLElement): void {
-        const bentoGrid = this.createBentoGrid(container, 2);
-        const leftCol = bentoGrid.createDiv({ cls: 'sc-settings-bento-col' });
-        const rightCol = bentoGrid.createDiv({ cls: 'sc-settings-bento-col' });
+        const stack = container.createDiv({ cls: 'sc-settings-stack' });
+        this.renderDefaultsCard(stack);
+        this.renderCommandsCard(stack);
 
-        this.renderDefaultsCard(leftCol);
-        this.renderBackupCard(leftCol);
-        this.renderSponsorCard(leftCol);
-        this.renderCommandsCard(rightCol);
+        const bottomGrid = this.createBentoGrid(stack, 2);
+        this.renderBackupCard(bottomGrid);
+        this.renderSponsorCard(bottomGrid);
     }
 
     private renderDefaultsCard(parent: HTMLElement): void {
@@ -191,7 +190,7 @@ export class DefaultsBentoView extends BaseSettingsSection {
 
         new Setting(defaultsCard)
             .setName('Continuous Icon Animation')
-            .setDesc('Loop single-shot animated icons (such as line-md) continuously in both Editing and Reading views.')
+            .setDesc('Loop single-shot animated icons (such as line-md) continuously in both Editing and Reading views. Supports animated icons from any Obsidian icon pack (including Iconize, Colorful Folders, or any plugin-registered icons).')
             .addToggle(t => t
                 .setValue(Boolean(this.plugin.settings.continuousIconAnimation))
                 .onChange((val) => {

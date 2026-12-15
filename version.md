@@ -14,6 +14,8 @@
 - **Add to Command Palette Toggle**: Save Preset dialogs now include an **Add to Command Palette** toggle for Single, Dashboard, and Inline Pill presets.
 - **Outer Neon Glow & Auto-Scroll Picker**: Decoupled neon glow (`box-shadow` only) from border color/width/style, fixed Live Preview paint clipping, and added smooth auto-scroll when opening the Color Picker or Gradient Studio.
 - **Scoped UI Icon Animations**: Hovering or clicking a Settings/Studio button animates only that specific icon without re-triggering sibling icons.
+- **Redesigned 3-Tab Bento Settings UI**: Streamlined top navigation (*Presets & Palettes*, *Defaults & Commands*, *Syntax Guide*), moved **Standard Callouts** into the *Presets & Palettes* sub-tabs (`Single Styles | Multi-Callout Layouts | Inline Pills | Standard Callouts | Color Palette`), and added horizontal multi-column layouts for **Color Palette** and **Defaults & Commands**.
+
 
 ---
 
@@ -66,5 +68,5 @@
 ---
 
 ## 🧪 Quality & Test Coverage
-- **142 Automated Unit Tests across 38 Suites** passing (`npm test`).
+- **148 Automated Unit Tests across 40 Suites** passing (`npm test`).
 - **0 ESLint Errors/Warnings** (`eslint main.ts src --max-warnings 0`) and clean `tsc --noEmit` production build.

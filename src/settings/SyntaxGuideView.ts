@@ -51,7 +51,7 @@ export class SyntaxGuideView extends BaseSettingsSection {
                 ['bs:dashed / dotted / double / solid', 'Border line style'],
                 ['radius:12px or radius:8', 'Corner radius (0 to 30px)'],
                 ['no-icon', 'Hide callout icon'],
-                ['icon:sparkles', 'Custom Lucide icon']
+                ['icon:sparkles', 'Custom Lucide, animated, or Obsidian-registered icon (Iconize, Colorful Folders, etc.)']
             ]);
         });
 

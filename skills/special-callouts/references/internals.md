@@ -25,20 +25,31 @@ main.ts                        plugin class, command registration, post-processo
                                live-preview observer, editor-menu item
 src/types.ts                   CalloutStyle, CustomLayout, SpecialCalloutsSettings,
                                CalloutConfig, GridConfig
-src/constants.ts               palettes, default styles, font tables, BG_TINT_OPACITY=15
+src/constants.ts               palettes, default styles, starter inline pills, font tables,
+                               BG_TINT_OPACITY=15
 src/parser.ts                  extractMetadata, parseMetadata (LRU cache 500),
                                serializeMetadata, parseGridLayout, findMetadataSpan,
                                isLikelyMetadata
+src/core/InlineCalloutParser.ts  mid-line [!type (meta): label] scanner (code/link-safe)
+src/core/StyleTokenEngine.ts   shared token & CSS prop resolver (LRU cache 200) for pills/previews
+src/rendering/InlineCalloutEngine.ts  CM6 ViewPlugin + Reading View post-processor for inline pills
 src/processor.ts               CalloutProcessor: processCallout, applyConfig,
                                applyStyleObject, column layout, grid layout, custom layouts,
                                icon application, observer lifecycle
 src/utils.ts                   resolveColor, neonStyles, createTransparentBg, toPx,
                                debounce, smartSplit, clearUtilsCaches, unwrapNestedSvg,
                                normalizeSmilAnimation
-src/settings/SettingsTab.ts    the entire settings UI, incl. the Visual Layout Builder
-src/modals/*.ts                BaseScModal, InsertCalloutModal, MultiColumnBuilderModal,
-                               IconPickerModal, ChangelogModal
-src/ui/*.ts                    UIComponents, VirtualizedIconGrid, iconUtils
+src/utils/colorMath.ts         HSV/Hex color conversion helpers
+src/settings/SettingsTab.ts    Slim 3-tab orchestrator + StyleEditorModal, StandardStyleEditorModal,
+                               ImportSettingsModal, ConfirmResetModal
+src/settings/PresetSectionController.ts  Presets & Palettes (Single, Multi, Inline, Standard, Colors)
+src/settings/StandardAndDefaultsView.ts Standard Callouts & Defaults/Commands Bento views
+src/settings/SyntaxGuideView.ts Collapsible Syntax Guide view
+src/settings/SettingsContext.ts Shared BaseSettingsSection primitives & tab/sub-tab types
+src/modals/*.ts                BaseScModal, InsertCalloutModal (Single/Inline),
+                               MultiColumnBuilderModal, IconPickerModal, ChangelogModal
+src/ui/*.ts                    UIComponents, VirtualizedIconGrid, iconUtils, animatedIcons,
+                               CalloutEditorSuggest (>[! and [! autocomplete)
 styles.css                     every visual rule; the only place !important lives
 ```
 
@@ -223,12 +234,19 @@ Older command IDs (`insert-special-callout-modal`, `insert-special-callout-singl
 
 ## Settings UI Map
 
-**Settings → Community plugins → Callout Atelier** (4-tab Bento UI):
+**Settings → Community plugins → Callout Atelier** (3-tab Bento UI):
 
-1. **Presets & Palettes (`palette`)** — Sub-tabs for **Single Styles** (searchable preset cards, Starter Presets, Bento `StyleEditorModal`), **Multi-Callout Layouts** (Starter Layouts, opens `MultiColumnBuilderModal` in preset mode), and **Color Palette** (standard hex overrides + custom named colors with hex picker).
-2. **Standard Callouts (`bookmark`)** — Live-tinted 2-column cards for built-in callout types (`note`, `tip`, `warning`, `danger`, etc.).
-3. **Defaults & Commands (`sliders-horizontal`)** — **New Callout Defaults** (`Default Studio Preset` selector defaulting to `obsidian-glass` + `Continuous Icon Animation` toggle), **Command Palette & Hotkeys** (per-style and per-layout `showInCommandPalette` toggles with Enable/Disable All), **Backup & Data** (Export JSON, Import JSON, Reset All Settings), and Sponsor card.
-4. **Syntax Guide (`book-open`)** — Collapsible sections covering Core Syntax, Colors & Gradients, Typography & Readability, Borders & Icons, and Multi-Callout Grids.
+1. **Presets & Palettes (`line-md-paint-drop-half-filled`)** — Centered sub-tabs:
+   - **Single Styles (`line-md-single-callout`)**: searchable preset cards, Starter Presets, Bento `StyleEditorModal`.
+   - **Multi-Callout Layouts (`line-md-grid-3`)**: Starter Layouts, opens `MultiColumnBuilderModal` in preset mode.
+   - **Inline Pills (`generative-pill`)**: searchable `inlinePresets` cards, Starter Pills, Inline Pill editor.
+   - **Standard Callouts (`line-md-star-alt`)**: cards for Obsidian's 13 canonical callout types (`note`, `tip`, `warning`, `danger`, etc.).
+   - **Color Palette (`line-md-paint-drop-filled`)**: full-width horizontal grids for standard hex overrides + custom named colors.
+2. **Defaults & Commands (`line-md-cog-loop`)** — Full-width horizontal Bento layout:
+   - **Studio & Behavior Defaults**: `Default Studio Preset` (`obsidian-glass`), `Continuous Icon Animation` toggle with **`i` info panel** (documenting Obsidian icon registry / Iconize / Colorful Folders animated icons), and `Inline Callout Pills` toggle (`enableInlineCallouts`).
+   - **Command Palette & Hotkeys**: tabbed (`Styles` | `Layouts` | `Inline Pills`) multi-column grid of `showInCommandPalette` toggles with Enable/Disable All.
+   - **Backup & Data** + **Support Callout Atelier** side-by-side at the bottom.
+3. **Syntax Guide (`line-md-text-box-multiple`)** — Collapsible sections covering Block Callouts (`>[!`), Inline Callout Pills (`[!`), Colors & Gradients, Typography & Readability, Borders & Icons, and Multi-Callout Grids.
 
 ---
 

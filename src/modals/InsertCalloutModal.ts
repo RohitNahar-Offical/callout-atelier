@@ -174,7 +174,9 @@ export class InsertCalloutModal extends BaseScModal {
             this.borderColor = std.border;
             this.iconName = std.icon;
         }
-        const custom = (this.settings.customStyles || []).find(s => s.name.toLowerCase() === lower);
+        const custom =
+            (this.settings.customStyles || []).find(s => s.name.toLowerCase() === lower) ||
+            (this.settings.inlinePresets || []).find(s => s.name.toLowerCase() === lower);
         if (custom) {
             this.bgColor = custom.bg || '#448aff';
             this.borderColor = custom.border || '#448aff';
@@ -334,16 +336,23 @@ export class InsertCalloutModal extends BaseScModal {
                     const defaultName = this.calloutType && !['note', 'tip', 'info', 'warning', 'danger', 'success', 'question', 'quote', 'bug', 'example', 'summary', 'important', 'caution', 'todo'].includes(this.calloutType.toLowerCase())
                         ? this.calloutType
                         : '';
+                    const existingSaved =
+                        (this.isInlineMode
+                            ? (this.settings.inlinePresets || []).find(s => s.name.toLowerCase() === defaultName.toLowerCase())
+                            : (this.settings.customStyles || []).find(s => s.name.toLowerCase() === defaultName.toLowerCase()));
                     new SavePresetDialogModal(
                         this.app,
                         defaultName,
-                        async (name) => {
-                            await this.saveCurrentAsPreset(name);
+                        async (name, showInCmd) => {
+                            await this.saveCurrentAsPreset(name, showInCmd);
                         },
                         {
-                            title: 'Save Callout Style Preset',
-                            desc: 'Enter a name for this custom callout style to reuse it via > [!your-preset] and in settings.',
-                            placeholder: 'my-custom-style'
+                            title: this.isInlineMode ? 'Save Inline Pill Preset' : 'Save Callout Style Preset',
+                            desc: this.isInlineMode
+                                ? 'Enter a name for this inline pill preset to reuse it via [!your-pill: Label] and in settings.'
+                                : 'Enter a name for this custom callout style to reuse it via > [!your-preset] and in settings.',
+                            placeholder: this.isInlineMode ? 'my-inline-pill' : 'my-custom-style',
+                            showInCommandPalette: existingSaved?.showInCommandPalette
                         }
                     ).open();
                 }
@@ -360,7 +369,7 @@ export class InsertCalloutModal extends BaseScModal {
         });
     }
 
-    private async saveCurrentAsPreset(name: string): Promise<void> {
+    private async saveCurrentAsPreset(name: string, showInCommandPalette = false): Promise<void> {
         const cleanName = name.trim().toLowerCase().replace(/\s+/g, '-');
         if (!cleanName) {
             new Notice('Please enter a valid preset name.');
@@ -387,20 +396,33 @@ export class InsertCalloutModal extends BaseScModal {
             center: !!this.center,
             titleCenter: !!this.titleCenter,
             noIcon: !!this.noIcon,
-            showInCommandPalette: false
+            showInCommandPalette
         };
 
-        if (!this.settings.customStyles) {
-            this.settings.customStyles = [];
-        }
-
-        const existingIdx = this.settings.customStyles.findIndex(s => s.name.toLowerCase() === cleanName);
-        if (existingIdx >= 0) {
-            this.settings.customStyles[existingIdx] = newStyle;
-            new Notice(`Updated custom style preset "${cleanName}"!`);
+        if (this.isInlineMode) {
+            if (!this.settings.inlinePresets) {
+                this.settings.inlinePresets = [];
+            }
+            const existingIdx = this.settings.inlinePresets.findIndex(s => s.name.toLowerCase() === cleanName);
+            if (existingIdx >= 0) {
+                this.settings.inlinePresets[existingIdx] = newStyle;
+                new Notice(`Updated inline pill preset "${cleanName}"!`);
+            } else {
+                this.settings.inlinePresets.push(newStyle);
+                new Notice(`Saved inline pill preset "${cleanName}"!`);
+            }
         } else {
-            this.settings.customStyles.push(newStyle);
-            new Notice(`Saved custom style preset "${cleanName}"!`);
+            if (!this.settings.customStyles) {
+                this.settings.customStyles = [];
+            }
+            const existingIdx = this.settings.customStyles.findIndex(s => s.name.toLowerCase() === cleanName);
+            if (existingIdx >= 0) {
+                this.settings.customStyles[existingIdx] = newStyle;
+                new Notice(`Updated custom style preset "${cleanName}"!`);
+            } else {
+                this.settings.customStyles.push(newStyle);
+                new Notice(`Saved custom style preset "${cleanName}"!`);
+            }
         }
 
         if (this.plugin && typeof this.plugin.saveSettings === 'function') {

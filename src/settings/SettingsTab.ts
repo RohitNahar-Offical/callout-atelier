@@ -15,11 +15,14 @@ import {
     DEFAULT_STANDARD_STYLES,
     DEFAULT_STANDARD_COLORS,
     buildStarterCalloutStyles,
-    buildStarterCustomLayouts
+    buildStarterCustomLayouts,
+    buildStarterInlinePresets
 } from '../constants';
 import { isValidHex, normalizeHex, resolveGradientCss } from '../utils';
 import { renderUnifiedCalloutNode } from '../ui/UIComponents';
-import { renderNormalizedIcon, renderUiIcon } from '../ui/iconUtils';
+import { StyleTokenEngine } from '../core/StyleTokenEngine';
+import { buildInlineCalloutPill } from '../rendering/InlineCalloutEngine';
+import { renderNormalizedIcon, renderUiIcon, setUiIconPlayOnMount } from '../ui/iconUtils';
 import { IconPickerModal } from '../modals/IconPickerModal';
 import { MultiColumnBuilderModal } from '../modals/MultiColumnBuilderModal';
 import { BaseScModal, UniversalCalloutDraft } from '../modals/BaseScModal';
@@ -30,7 +33,7 @@ interface PluginWithSettings {
 }
 
 type SettingsTabId = 'presets' | 'standard' | 'general' | 'guide';
-type PresetsSubTabId = 'single' | 'multi' | 'colors';
+type PresetsSubTabId = 'single' | 'multi' | 'inline' | 'colors';
 
 const STANDARD_CALLOUT_TYPES: ReadonlyArray<string> = [
     'note', 'tip', 'info', 'warning', 'danger',
@@ -44,6 +47,7 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
     presetsSubTab: PresetsSubTabId = 'single';
     searchQuery: string = '';
     private previewComponent: Component | null = null;
+    private hasPlayedIntro = false;
 
     constructor(app: App, plugin: PluginWithSettings) {
         super(app, plugin as unknown as Plugin);
@@ -55,6 +59,7 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
     }
 
     display(): void {
+        this.hasPlayedIntro = false;
         this.renderSettings();
     }
 
@@ -70,37 +75,43 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
         containerEl.empty();
         containerEl.addClass('special-callouts-ui');
 
-        this.createPillNav<SettingsTabId>(
-            containerEl,
-            'sc-nav-tabs',
-            'sc-nav-tab',
-            [
-                { id: 'presets', label: 'Presets & Palettes', icon: 'line-md-paint-drop-half-filled' },
-                { id: 'standard', label: 'Standard Callouts', icon: 'line-md-star-alt' },
-                { id: 'general', label: 'Defaults & Commands', icon: 'line-md-cog-loop' },
-                { id: 'guide', label: 'Syntax Guide', icon: 'line-md-text-box-multiple' }
-            ],
-            this.activeTab,
-            (nextTab) => {
-                this.activeTab = nextTab;
-                this.renderSettings();
-            }
-        );
+        setUiIconPlayOnMount(!this.hasPlayedIntro);
+        try {
+            this.createPillNav<SettingsTabId>(
+                containerEl,
+                'sc-nav-tabs',
+                'sc-nav-tab',
+                [
+                    { id: 'presets', label: 'Presets & Palettes', icon: 'line-md-paint-drop-half-filled' },
+                    { id: 'standard', label: 'Standard Callouts', icon: 'line-md-star-alt' },
+                    { id: 'general', label: 'Defaults & Commands', icon: 'line-md-cog-loop' },
+                    { id: 'guide', label: 'Syntax Guide', icon: 'line-md-text-box-multiple' }
+                ],
+                this.activeTab,
+                (nextTab) => {
+                    this.activeTab = nextTab;
+                    this.renderSettings();
+                }
+            );
 
-        const tabContent = containerEl.createDiv({ cls: 'sc-tab-content' });
-        switch (this.activeTab) {
-            case 'presets':
-                this.renderPresetsTab(tabContent);
-                break;
-            case 'standard':
-                this.renderStandardStylesTab(tabContent);
-                break;
-            case 'general':
-                this.renderGeneralTab(tabContent);
-                break;
-            case 'guide':
-                this.renderGuideTab(tabContent);
-                break;
+            const tabContent = containerEl.createDiv({ cls: 'sc-tab-content' });
+            switch (this.activeTab) {
+                case 'presets':
+                    this.renderPresetsTab(tabContent);
+                    break;
+                case 'standard':
+                    this.renderStandardStylesTab(tabContent);
+                    break;
+                case 'general':
+                    this.renderGeneralTab(tabContent);
+                    break;
+                case 'guide':
+                    this.renderGuideTab(tabContent);
+                    break;
+            }
+        } finally {
+            this.hasPlayedIntro = true;
+            setUiIconPlayOnMount(true);
         }
     }
 
@@ -169,6 +180,7 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
             [
                 { id: 'single', label: 'Single Styles', icon: 'line-md-paint-drop' },
                 { id: 'multi', label: 'Multi-Callout Layouts', icon: 'line-md-grid-3' },
+                { id: 'inline', label: 'Inline Pills', icon: 'tag' },
                 { id: 'colors', label: 'Color Palette', icon: 'line-md-paint-drop-filled' }
             ],
             this.presetsSubTab,
@@ -190,7 +202,9 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
         studioTipText.createEl('code', { text: 'Callout Studio' });
         studioTipText.appendText(' to create/edit visually, or type ');
         studioTipText.createEl('code', { text: '>[!' });
-        studioTipText.appendText(' in any note for instant preset & layout autocomplete.');
+        studioTipText.appendText(' for callouts or ');
+        studioTipText.createEl('code', { text: '[!' });
+        studioTipText.appendText(' mid-line for inline pill autocomplete.');
 
         const subContent = container.createDiv({ cls: 'sc-subtab-content' });
         switch (this.presetsSubTab) {
@@ -199,6 +213,9 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
                 break;
             case 'multi':
                 this.renderLayoutPresetsTab(subContent);
+                break;
+            case 'inline':
+                this.renderInlinePresetsTab(subContent);
                 break;
             case 'colors':
                 this.renderColorsSection(subContent);
@@ -353,6 +370,161 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
                     this.renderSettings();
                 })();
             };
+        });
+    }
+
+    private renderInlinePresetsTab(container: HTMLElement): void {
+        const topBar = container.createDiv({ cls: 'sc-settings-topbar' });
+        const searchInput = topBar.createEl('input', {
+            type: 'search',
+            placeholder: 'Search inline pills...',
+            value: this.searchQuery,
+            cls: 'sc-settings-search'
+        });
+
+        const rightBtns = topBar.createDiv({ cls: 'sc-settings-actions' });
+        const newBtn = new ButtonComponent(rightBtns)
+            .setButtonText('+ New Inline Pill')
+            .setCta()
+            .onClick(() => this.openStyleEditorModal(undefined, undefined, true));
+        newBtn.buttonEl.addClass('sc-settings-cta-btn');
+
+        const cardsGrid = container.createDiv({ cls: 'sc-cards-grid' });
+        searchInput.oninput = (e) => {
+            this.searchQuery = (e.target as HTMLInputElement).value.toLowerCase();
+            this.renderInlinePresetCards(cardsGrid);
+        };
+
+        new ButtonComponent(rightBtns)
+            .setButtonText('Starter Pills')
+            .onClick(() => {
+                void (async () => {
+                    if (!this.plugin.settings.inlinePresets) {
+                        this.plugin.settings.inlinePresets = [];
+                    }
+                    let addedCount = 0;
+                    for (const preset of buildStarterInlinePresets()) {
+                        const exists = this.plugin.settings.inlinePresets.some(
+                            s => s.name.toLowerCase() === preset.name.toLowerCase()
+                        );
+                        if (!exists) {
+                            this.plugin.settings.inlinePresets.push(preset);
+                            addedCount++;
+                        }
+                    }
+                    if (addedCount > 0) {
+                        await this.plugin.saveSettings();
+                        new Notice(`Added ${addedCount} starter inline pill presets!`);
+                        this.renderSettings();
+                    } else {
+                        new Notice('All starter inline pill presets are already in your list.');
+                    }
+                })();
+            });
+
+        this.renderInlinePresetCards(cardsGrid);
+    }
+
+    private renderInlinePresetCards(container: HTMLElement): void {
+        container.empty();
+        const presets = this.plugin.settings.inlinePresets || [];
+        const filtered = presets.filter(
+            p => !this.searchQuery || p.name.toLowerCase().includes(this.searchQuery)
+        );
+
+        if (filtered.length === 0) {
+            const emptyCard = container.createDiv({ cls: 'sc-settings-empty' });
+            const emptyIcon = emptyCard.createDiv({ cls: 'sc-settings-empty-icon' });
+            setIcon(emptyIcon, 'tag');
+            emptyCard.createDiv({
+                text: presets.length === 0 ? 'No Inline Pill Presets' : 'No Matching Inline Pills',
+                cls: 'sc-settings-empty-title'
+            });
+            emptyCard.createEl('p', {
+                text: 'Create reusable inline pill styles with neon glows, gradients, custom fonts, and borders.',
+                cls: 'sc-section-desc'
+            });
+            new ButtonComponent(emptyCard)
+                .setButtonText('Create Inline Pill')
+                .setCta()
+                .onClick(() => this.openStyleEditorModal(undefined, undefined, true));
+            return;
+        }
+
+        const starterByName = new Map(
+            buildStarterInlinePresets().map(s => [s.name.toLowerCase(), s])
+        );
+        const tokenEngine = new StyleTokenEngine(this.plugin.settings);
+        const continuousAnim = Boolean(this.plugin.settings.continuousIconAnimation);
+
+        filtered.forEach((pill) => {
+            const actualIndex = presets.indexOf(pill);
+            const card = container.createDiv({ cls: 'sc-card-item' });
+
+            const top = card.createDiv({ cls: 'sc-card-top' });
+            const titleEl = top.createDiv({ cls: 'sc-card-title' });
+            titleEl.createSpan({ text: pill.name });
+
+            const previewWrap = card.createDiv({ cls: 'sc-inline-preview-row' });
+            const labelPreview = pill.name
+                .split(/[-_\s]+/)
+                .filter(Boolean)
+                .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+                .join(' ');
+            previewWrap.appendChild(
+                buildInlineCalloutPill(
+                    { from: 0, to: 0, type: pill.name, metadata: '', label: labelPreview || 'Label' },
+                    tokenEngine,
+                    continuousAnim
+                )
+            );
+
+            const footer = card.createDiv({ cls: 'sc-card-footer' });
+            footer.createEl('code', { cls: 'sc-card-syntax', text: `[!${pill.name}: ${labelPreview}]` });
+
+            const actions = footer.createDiv({ cls: 'sc-card-actions' });
+
+            const editBtn = actions.createEl('button', { type: 'button', cls: 'sc-action-btn', title: 'Edit Inline Pill' });
+            renderUiIcon(editBtn, 'line-md-edit');
+            editBtn.onclick = () => this.openStyleEditorModal(pill, actualIndex, true);
+
+            const cloneBtn = actions.createEl('button', { type: 'button', cls: 'sc-action-btn', title: 'Duplicate Inline Pill' });
+            setIcon(cloneBtn, 'copy');
+            cloneBtn.onclick = () => {
+                void (async () => {
+                    if (!this.plugin.settings.inlinePresets) this.plugin.settings.inlinePresets = [];
+                    this.plugin.settings.inlinePresets.push({ ...pill, name: `${pill.name}-copy` });
+                    await this.plugin.saveSettings();
+                    new Notice(`Duplicated inline pill "${pill.name}"`);
+                    this.renderSettings();
+                })();
+            };
+
+            const starterDefault = starterByName.get(pill.name.toLowerCase());
+            if (starterDefault) {
+                const resetBtn = actions.createEl('button', { type: 'button', cls: 'sc-action-btn', title: 'Reset to Default' });
+                renderUiIcon(resetBtn, 'generative-reset-preferences');
+                resetBtn.onclick = () => {
+                    void (async () => {
+                        if (!this.plugin.settings.inlinePresets) this.plugin.settings.inlinePresets = [];
+                        this.plugin.settings.inlinePresets[actualIndex] = { ...starterDefault };
+                        await this.plugin.saveSettings();
+                        new Notice(`Reset "${pill.name}" to default`);
+                        this.renderSettings();
+                    })();
+                };
+            } else {
+                const delBtn = actions.createEl('button', { type: 'button', cls: 'sc-action-btn is-danger', title: 'Delete Inline Pill' });
+                renderUiIcon(delBtn, 'line-md-trash');
+                delBtn.onclick = () => {
+                    void (async () => {
+                        this.plugin.settings.inlinePresets?.splice(actualIndex, 1);
+                        await this.plugin.saveSettings();
+                        new Notice(`Deleted inline pill "${pill.name}"`);
+                        this.renderSettings();
+                    })();
+                };
+            }
         });
     }
 
@@ -1011,10 +1183,10 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
     // =========================================================================
     // MODAL OPENERS
     // =========================================================================
-    private openStyleEditorModal(existingStyle?: CalloutStyle, editIndex?: number): void {
+    private openStyleEditorModal(existingStyle?: CalloutStyle, editIndex?: number, isInlinePreset = false): void {
         new StyleEditorModal(this.app, this.plugin, existingStyle, editIndex, () => {
             this.renderSettings();
-        }).open();
+        }, isInlinePreset).open();
     }
 
     private openStandardStyleEditorModal(styleName: string): void {
@@ -1033,22 +1205,27 @@ export class StyleEditorModal extends BaseScModal {
     existingStyle?: CalloutStyle;
     editIndex?: number;
     onSave: () => void;
+    isInlinePreset: boolean;
 
     style: CalloutStyle;
     private previewHost: HTMLElement | null = null;
+    private tokenEngine: StyleTokenEngine;
 
     constructor(
         app: App,
         plugin: PluginWithSettings,
         existingStyle?: CalloutStyle,
         editIndex?: number,
-        onSave: () => void = () => {}
+        onSave: () => void = () => {},
+        isInlinePreset = false
     ) {
         super(app);
         this.plugin = plugin;
         this.existingStyle = existingStyle;
         this.editIndex = editIndex;
         this.onSave = onSave;
+        this.isInlinePreset = isInlinePreset;
+        this.tokenEngine = new StyleTokenEngine(plugin.settings);
 
         this.style = existingStyle ? { ...existingStyle } : {
             name: '',
@@ -1082,9 +1259,11 @@ export class StyleEditorModal extends BaseScModal {
         contentEl.addClass('special-callouts-ui', 'sc-bento-shell');
 
         const header = this.renderStudioHeader(contentEl, {
-            icon: 'palette',
-            title: this.editIndex !== undefined ? `Edit Style: ${this.style.name || 'Custom'}` : 'New Callout Style',
-            subtitle: 'Reusable > [!style-name] preset'
+            icon: this.isInlinePreset ? 'tag' : 'palette',
+            title: this.editIndex !== undefined
+                ? `Edit ${this.isInlinePreset ? 'Inline Pill' : 'Style'}: ${this.style.name || 'Custom'}`
+                : (this.isInlinePreset ? 'New Inline Pill Preset' : 'New Callout Style'),
+            subtitle: this.isInlinePreset ? 'Reusable [!pill-name: Label] preset' : 'Reusable > [!style-name] preset'
         });
 
         this.previewHost = header.createDiv({ cls: 'sc-bento-preview-strip' });
@@ -1095,6 +1274,7 @@ export class StyleEditorModal extends BaseScModal {
         const draft = this.toDraft();
         this.renderUniversalCalloutBento(grid, draft, {
             settings: this.plugin.settings,
+            isInlineMode: this.isInlinePreset,
             onChange: () => {
                 this.syncFromDraft(draft);
                 this.updateLivePreview();
@@ -1102,15 +1282,18 @@ export class StyleEditorModal extends BaseScModal {
             showContentEditor: false,
             showColCount: false,
             customIdentityCard: (topSlot) => {
-                const idCard = this.createBentoCard(topSlot, 'Style Identity', 'tag');
+                const idCard = this.createBentoCard(topSlot, this.isInlinePreset ? 'Inline Pill Identity' : 'Style Identity', 'tag');
                 const row = idCard.createDiv({ cls: 'sc-bento-identity-row' });
                 const nameField = row.createDiv({ cls: 'sc-bento-field' });
-                nameField.createSpan({ cls: 'sc-bento-sublabel', text: 'Identifier (used in > [!name])' });
+                nameField.createSpan({
+                    cls: 'sc-bento-sublabel',
+                    text: this.isInlinePreset ? 'Identifier (used in [!name: Label])' : 'Identifier (used in > [!name])'
+                });
                 const nameInput = nameField.createEl('input', {
                     cls: 'sc-bento-input',
                     type: 'text',
                     value: this.style.name,
-                    attr: { placeholder: 'e.g. cyber-note' }
+                    attr: { placeholder: this.isInlinePreset ? 'e.g. verified-badge' : 'e.g. cyber-note' }
                 });
                 nameInput.oninput = () => {
                     this.style.name = nameInput.value.toLowerCase().replace(/\s+/g, '-');
@@ -1140,7 +1323,14 @@ export class StyleEditorModal extends BaseScModal {
                         new Notice('Please enter a valid style name.');
                         return;
                     }
-                    if (this.editIndex !== undefined) {
+                    if (this.isInlinePreset) {
+                        if (!this.plugin.settings.inlinePresets) this.plugin.settings.inlinePresets = [];
+                        if (this.editIndex !== undefined) {
+                            this.plugin.settings.inlinePresets[this.editIndex] = this.style;
+                        } else {
+                            this.plugin.settings.inlinePresets.push(this.style);
+                        }
+                    } else if (this.editIndex !== undefined) {
                         this.plugin.settings.customStyles[this.editIndex] = this.style;
                     } else {
                         this.plugin.settings.customStyles.push(this.style);
@@ -1212,6 +1402,34 @@ export class StyleEditorModal extends BaseScModal {
     private updateLivePreview(): void {
         if (!this.previewHost) return;
         this.previewHost.empty();
+        if (this.isInlinePreset) {
+            const row = this.previewHost.createDiv({ cls: 'sc-inline-preview-row' });
+            row.createSpan({ text: 'Preview: ' });
+            const tempSettings: SpecialCalloutsSettings = {
+                ...this.plugin.settings,
+                inlinePresets: [
+                    ...(this.plugin.settings.inlinePresets || []).filter(
+                        p => p.name.toLowerCase() !== (this.style.name || 'custom').toLowerCase()
+                    ),
+                    { ...this.style, name: this.style.name || 'custom' }
+                ]
+            };
+            this.tokenEngine.updateSettings(tempSettings);
+            row.appendChild(
+                buildInlineCalloutPill(
+                    {
+                        from: 0,
+                        to: 0,
+                        type: this.style.name || 'custom',
+                        metadata: '',
+                        label: this.style.name || 'Sample Pill'
+                    },
+                    this.tokenEngine,
+                    Boolean(this.plugin.settings.continuousIconAnimation)
+                )
+            );
+            return;
+        }
         renderUnifiedCalloutNode({
             app: this.app,
             component: this.resetPreviewComponent(),

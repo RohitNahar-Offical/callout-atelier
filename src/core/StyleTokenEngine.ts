@@ -25,6 +25,7 @@ export interface ResolvedInlineCalloutTokens {
  */
 export class StyleTokenEngine {
     private customStylesByKey = new Map<string, CalloutStyle>();
+    private inlinePresetsByKey = new Map<string, CalloutStyle>();
     private settings: SpecialCalloutsSettings;
 
     constructor(settings: SpecialCalloutsSettings) {
@@ -44,6 +45,12 @@ export class StyleTokenEngine {
                 this.customStylesByKey.set(style.name.toLowerCase(), style);
             }
         }
+        this.inlinePresetsByKey.clear();
+        for (const style of settings.inlinePresets || []) {
+            if (style?.name) {
+                this.inlinePresetsByKey.set(style.name.toLowerCase(), style);
+            }
+        }
     }
 
     /**
@@ -51,6 +58,10 @@ export class StyleTokenEngine {
      */
     resolveBaseStyle(typeName: string): { canonicalType: string; baseStyle: CalloutStyle | null } {
         const lower = (typeName || 'note').trim().toLowerCase();
+        const inlineMatch = this.inlinePresetsByKey.get(lower);
+        if (inlineMatch) {
+            return { canonicalType: lower, baseStyle: inlineMatch };
+        }
         const customMatch = this.customStylesByKey.get(lower);
         if (customMatch) {
             return { canonicalType: lower, baseStyle: customMatch };

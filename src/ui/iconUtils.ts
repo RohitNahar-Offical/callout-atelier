@@ -61,6 +61,15 @@ export function renderNormalizedIcon(
 const UI_TEMPLATE_CACHE_MAX = 100;
 const uiIconTemplateCache = new Map<string, SVGElement>();
 let uiSvgInstanceSeq = 0;
+let uiPlayOnMountEnabled = true;
+
+/**
+ * Controls whether newly mounted UI icons play their one-shot intro animation on mount.
+ * Set to `false` during settings re-renders so unrelated icons don't all replay together.
+ */
+export function setUiIconPlayOnMount(enabled: boolean): void {
+    uiPlayOnMountEnabled = enabled;
+}
 
 /**
  * Re-scopes internal SMIL animation `id`s and `begin`/`end` syncbase references
@@ -98,6 +107,22 @@ function cloneWithScopedSmilIds(template: SVGElement): SVGElement {
             }
             if (updated !== val) {
                 anim.setAttribute(attr, updated);
+            }
+        }
+    }
+
+    const urlRefNodes = clone.querySelectorAll('[mask], [clip-path], [fill], [stroke], [filter]');
+    for (let i = 0; i < urlRefNodes.length; i++) {
+        const node = urlRefNodes[i];
+        for (const attr of ['mask', 'clip-path', 'fill', 'stroke', 'filter']) {
+            const val = node.getAttribute(attr);
+            if (!val || !val.includes('url(#')) continue;
+            let updated = val;
+            for (const [oldId, newId] of idMap) {
+                updated = updated.split(`url(#${oldId})`).join(`url(#${newId})`);
+            }
+            if (updated !== val) {
+                node.setAttribute(attr, updated);
             }
         }
     }
@@ -146,8 +171,15 @@ export function renderUiIcon(iconEl: HTMLElement, iconName: string): RenderNorma
     let activeSvg = cloneWithScopedSmilIds(template);
     iconEl.appendChild(activeSvg);
 
+    if (!uiPlayOnMountEnabled) {
+        const svgRoot = activeSvg as unknown as { setCurrentTime?: (sec: number) => void };
+        if (typeof svgRoot.setCurrentTime === 'function') {
+            svgRoot.setCurrentTime(10);
+        }
+    }
+
     const triggerEl = iconEl.closest<HTMLElement>(
-        'button, .sc-nav-tab, .sc-sub-tab, .sc-action-btn, .sc-settings-bento-head, .sc-settings-alert, .sc-bento-card-head, .sc-bento-header-top, .sc-card-item, .sc-standard-card, .sc-settings-list-row'
+        'button, .sc-nav-tab, .sc-sub-tab, .sc-action-btn, .sc-settings-bento-head, .sc-bento-card-head'
     ) || iconEl;
 
     let lastReplayAt = 0;

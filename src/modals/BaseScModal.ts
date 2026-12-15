@@ -288,7 +288,9 @@ export abstract class BaseScModal extends Modal {
      */
     protected draftToCalloutConfig(draft: UniversalCalloutDraft, settings?: SpecialCalloutsSettings): Partial<CalloutConfig> {
         const typeLower = (draft.type || '').trim().toLowerCase();
-        const customBase = settings?.customStyles?.find(s => s.name.toLowerCase() === typeLower);
+        const customBase =
+            settings?.customStyles?.find(s => s.name.toLowerCase() === typeLower) ||
+            settings?.inlinePresets?.find(s => s.name.toLowerCase() === typeLower);
         const stdKey = resolveCalloutType(typeLower);
         const stdBase = !customBase ? (settings?.standardStyles?.[stdKey] || DEFAULT_STANDARD_STYLES[stdKey]) : undefined;
 
@@ -390,8 +392,8 @@ export abstract class BaseScModal extends Modal {
         const prevType = draft.type;
 
         const custom = isExplicitCustom
-            ? settings.customStyles?.find(s => s.name === rawName)
-            : settings.customStyles?.find(s => s.name.toLowerCase() === lowerName);
+            ? (settings.customStyles?.find(s => s.name === rawName) || settings.inlinePresets?.find(s => s.name === rawName))
+            : (settings.customStyles?.find(s => s.name.toLowerCase() === lowerName) || settings.inlinePresets?.find(s => s.name.toLowerCase() === lowerName));
 
         if (custom) {
             draft.type = custom.name;
@@ -1239,21 +1241,6 @@ export abstract class BaseScModal extends Modal {
         const topCtrl = contentCard.createDiv({ cls: 'sc-bento-type-row' });
         const typeField = topCtrl.createDiv({ cls: 'sc-bento-field' });
         typeField.createDiv({ text: 'Callout Type', cls: 'sc-bento-sublabel' });
-        const typeSelect = typeField.createEl('select', { cls: 'sc-bento-select' });
-
-        const stdGroup = typeSelect.createEl('optgroup', { attr: { label: 'Standard Callouts' } });
-        Object.keys(DEFAULT_STANDARD_STYLES).forEach(t => {
-            const opt = stdGroup.createEl('option', { value: t, text: t.charAt(0).toUpperCase() + t.slice(1) });
-            if (t.toLowerCase() === draft.type.toLowerCase()) opt.selected = true;
-        });
-
-        if (opts.settings.customStyles && opts.settings.customStyles.length > 0) {
-            const customGroup = typeSelect.createEl('optgroup', { attr: { label: 'Custom Styles' } });
-            opts.settings.customStyles.forEach(s => {
-                const opt = customGroup.createEl('option', { value: `custom:${s.name}`, text: s.name });
-                if (s.name.toLowerCase() === draft.type.toLowerCase()) opt.selected = true;
-            });
-        }
 
         const titleField = topCtrl.createDiv({ cls: 'sc-bento-field' });
         titleField.createDiv({ text: opts.isInlineMode ? 'Pill Label' : 'Header Title', cls: 'sc-bento-sublabel' });
@@ -1264,13 +1251,9 @@ export abstract class BaseScModal extends Modal {
             cls: 'sc-bento-input'
         });
 
-        typeSelect.onchange = () => {
-            if (opts.onTypeChange) {
-                opts.onTypeChange(typeSelect.value, draft);
-                titleInput.value = draft.title;
-            }
-            opts.onChange();
-        };
+        this.renderSearchableTypeCombobox(typeField, draft, opts, () => {
+            titleInput.value = draft.title;
+        });
 
         titleInput.oninput = () => {
             draft.title = titleInput.value;
@@ -1293,6 +1276,210 @@ export abstract class BaseScModal extends Modal {
             this.registerSuggesterCloser(editorComp.closeSuggester);
             opts.onSuggesterCreated?.(editorComp.closeSuggester);
         }
+    }
+
+    private renderSearchableTypeCombobox(
+        container: HTMLElement,
+        draft: UniversalCalloutDraft,
+        opts: {
+            settings: SpecialCalloutsSettings;
+            isInlineMode?: boolean;
+            onChange: () => void;
+            onTypeChange?: (nextType: string, draft: UniversalCalloutDraft) => void;
+        },
+        syncTitleInput: () => void
+    ): void {
+        interface TypeOption {
+            value: string;
+            label: string;
+            icon: string;
+            badge: string;
+        }
+
+        const allOptions: TypeOption[] = [];
+        if (opts.isInlineMode && opts.settings.inlinePresets) {
+            for (const s of opts.settings.inlinePresets) {
+                allOptions.push({
+                    value: `custom:${s.name}`,
+                    label: s.name,
+                    icon: s.icon || 'tag',
+                    badge: 'Inline Pill'
+                });
+            }
+        }
+        for (const s of opts.settings.customStyles || []) {
+            allOptions.push({
+                value: `custom:${s.name}`,
+                label: s.name,
+                icon: s.icon || 'sparkles',
+                badge: 'Preset'
+            });
+        }
+        for (const [key, style] of Object.entries(DEFAULT_STANDARD_STYLES)) {
+            allOptions.push({
+                value: key,
+                label: key,
+                icon: style.icon || 'pencil',
+                badge: 'Standard'
+            });
+        }
+
+        const combo = container.createDiv({ cls: 'sc-type-combo' });
+        const inputWrap = combo.createDiv({ cls: 'sc-type-combo-input-wrap' });
+        const input = inputWrap.createEl('input', {
+            type: 'text',
+            value: draft.type,
+            placeholder: 'Search or type callout...',
+            cls: 'sc-bento-input sc-type-combo-input'
+        });
+        const chevronBtn = inputWrap.createEl('button', {
+            type: 'button',
+            cls: 'sc-type-combo-toggle',
+            title: 'Show callout types'
+        });
+        setIcon(chevronBtn, 'chevron-down');
+
+        const menu = combo.createDiv({ cls: 'sc-type-combo-menu sc-hidden' });
+        let isOpen = false;
+        let activeIdx = 0;
+        let currentItems: TypeOption[] = [];
+
+        const closeMenu = () => {
+            if (!isOpen) return;
+            isOpen = false;
+            menu.addClass('sc-hidden');
+        };
+        this.registerSuggesterCloser(closeMenu);
+
+        const selectValue = (val: string, displayLabel: string) => {
+            input.value = displayLabel;
+            closeMenu();
+            if (opts.onTypeChange) {
+                opts.onTypeChange(val, draft);
+                syncTitleInput();
+            } else {
+                draft.type = displayLabel;
+            }
+            opts.onChange();
+        };
+
+        const renderMenu = (query: string) => {
+            menu.empty();
+            const q = query.trim().toLowerCase();
+            if (!q) {
+                currentItems = allOptions.slice();
+            } else {
+                const starts: TypeOption[] = [];
+                const contains: TypeOption[] = [];
+                for (const item of allOptions) {
+                    const lower = item.label.toLowerCase();
+                    if (lower.startsWith(q)) starts.push(item);
+                    else if (lower.includes(q)) contains.push(item);
+                }
+                currentItems = [...starts, ...contains];
+            }
+
+            const hasExact = q.length > 0 && allOptions.some(o => o.label.toLowerCase() === q);
+            if (q && !hasExact) {
+                currentItems.push({
+                    value: q,
+                    label: q,
+                    icon: 'plus',
+                    badge: 'Custom'
+                });
+            }
+
+            if (activeIdx >= currentItems.length) activeIdx = 0;
+
+            currentItems.forEach((item, idx) => {
+                const row = menu.createDiv({
+                    cls: `sc-type-combo-item${idx === activeIdx ? ' is-active' : ''}`
+                });
+                const ic = row.createSpan({ cls: 'sc-type-combo-ic' });
+                setIcon(ic, item.icon);
+                row.createSpan({ cls: 'sc-type-combo-label', text: item.label });
+                row.createSpan({ cls: 'sc-type-combo-badge', text: item.badge });
+                row.onmousedown = (evt) => {
+                    evt.preventDefault();
+                    selectValue(item.value, item.label);
+                };
+            });
+        };
+
+        const openMenu = (showAll = false) => {
+            isOpen = true;
+            activeIdx = 0;
+            renderMenu(showAll ? '' : input.value);
+            menu.removeClass('sc-hidden');
+        };
+
+        input.addEventListener('focus', () => {
+            input.select();
+            openMenu(true);
+        });
+        input.addEventListener('input', () => {
+            activeIdx = 0;
+            openMenu(false);
+        });
+        input.addEventListener('keydown', (evt) => {
+            if (!isOpen && (evt.key === 'ArrowDown' || evt.key === 'ArrowUp')) {
+                evt.preventDefault();
+                openMenu(true);
+                return;
+            }
+            if (!isOpen) return;
+
+            if (evt.key === 'ArrowDown') {
+                evt.preventDefault();
+                if (currentItems.length > 0) {
+                    activeIdx = (activeIdx + 1) % currentItems.length;
+                    renderMenu(input.value);
+                    menu.querySelector('.sc-type-combo-item.is-active')?.scrollIntoView({ block: 'nearest' });
+                }
+            } else if (evt.key === 'ArrowUp') {
+                evt.preventDefault();
+                if (currentItems.length > 0) {
+                    activeIdx = (activeIdx - 1 + currentItems.length) % currentItems.length;
+                    renderMenu(input.value);
+                    menu.querySelector('.sc-type-combo-item.is-active')?.scrollIntoView({ block: 'nearest' });
+                }
+            } else if (evt.key === 'Enter') {
+                evt.preventDefault();
+                const chosen = currentItems[activeIdx];
+                if (chosen) {
+                    selectValue(chosen.value, chosen.label);
+                } else if (input.value.trim()) {
+                    const clean = input.value.trim().toLowerCase().replace(/\s+/g, '-');
+                    selectValue(clean, clean);
+                }
+            } else if (evt.key === 'Escape') {
+                evt.preventDefault();
+                closeMenu();
+            }
+        });
+
+        chevronBtn.onmousedown = (evt) => {
+            evt.preventDefault();
+            if (isOpen) {
+                closeMenu();
+            } else {
+                input.focus();
+                openMenu(true);
+            }
+        };
+
+        const doc = container.ownerDocument;
+        const onDocClick = (evt: MouseEvent) => {
+            if (!combo.isConnected) {
+                doc.removeEventListener('mousedown', onDocClick);
+                return;
+            }
+            if (!combo.contains(evt.target as Node)) {
+                closeMenu();
+            }
+        };
+        doc.addEventListener('mousedown', onDocClick);
+        this.registerSuggesterCloser(() => doc.removeEventListener('mousedown', onDocClick));
     }
 
     private renderBentoTypographyCard(

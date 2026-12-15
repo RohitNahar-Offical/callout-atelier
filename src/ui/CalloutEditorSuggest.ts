@@ -105,6 +105,19 @@ export class CalloutEditorSuggest extends EditorSuggest<CalloutSuggestionItem> {
         const q = context.query.trim().toLowerCase();
         const items: CalloutSuggestionItem[] = [];
 
+        if (this.isInlineTrigger) {
+            for (const pill of settings.inlinePresets || []) {
+                if (!pill?.name) continue;
+                items.push({
+                    kind: 'preset',
+                    id: pill.name,
+                    icon: pill.icon || 'tag',
+                    color: pill.neon || pill.border || pill.bg || '#818cf8',
+                    badge: 'Inline Pill'
+                });
+            }
+        }
+
         for (const style of settings.customStyles || []) {
             if (!style?.name) continue;
             items.push({
@@ -182,9 +195,18 @@ export class CalloutEditorSuggest extends EditorSuggest<CalloutSuggestionItem> {
         }
 
         if (this.isInlineTrigger) {
-            const inserted = `[!${item.id}: ]`;
+            const defaultLabel = item.id
+                .split(/[-_\s]+/)
+                .filter(Boolean)
+                .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+                .join(' ') || 'Label';
+            const prefix = `[!${item.id}: `;
+            const inserted = `${prefix}${defaultLabel}]`;
             editor.replaceRange(inserted, start, replaceEnd);
-            editor.setCursor({ line: start.line, ch: start.ch + inserted.length - 1 });
+            editor.setSelection(
+                { line: start.line, ch: start.ch + prefix.length },
+                { line: start.line, ch: start.ch + prefix.length + defaultLabel.length }
+            );
             return;
         }
 

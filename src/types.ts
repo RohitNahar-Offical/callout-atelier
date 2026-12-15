@@ -79,6 +79,7 @@ export interface SpecialCalloutsSettings {
     customColors: Array<{ name: string; hex: string }>;
     standardColors: Record<string, string>;
     customStyles: Array<CalloutStyle>;
+    inlinePresets?: Array<CalloutStyle>;
     standardStyles: Record<string, CalloutStyle>;
     customLayouts: Array<CustomLayout>;
     defaultPreset?: string;

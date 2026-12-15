@@ -598,6 +598,135 @@ export function buildStarterCustomLayouts(): CustomLayout[] {
     }));
 }
 
+export const STARTER_INLINE_PRESETS: CalloutStyle[] = [
+    {
+        name: 'verified-badge',
+        bg: '#064e3b',
+        border: '#10b981',
+        titleColor: '#a7f3d0',
+        text: '#ecfdf5',
+        link: '#6ee7b7',
+        icon: 'check-circle-2',
+        iconColor: '#34d399',
+        neon: '#10b981',
+        fontSize: 2,
+        borderWidth: '1.5px',
+        borderStyle: 'solid',
+        borderRadius: '999px'
+    },
+    {
+        name: 'cyber-alert',
+        bg: '#090d16',
+        border: '#00f2ff',
+        titleColor: '#67e8f9',
+        text: '#ecfeff',
+        link: '#22d3ee',
+        icon: 'zap',
+        iconColor: '#00f2ff',
+        neon: '#00f2ff',
+        font: 'mono',
+        fontSize: 2,
+        borderWidth: '1.5px',
+        borderStyle: 'solid',
+        borderRadius: '6px'
+    },
+    {
+        name: 'glass-chip',
+        bg: '#1e1b4b',
+        border: '#818cf8',
+        titleColor: '#e0e7ff',
+        text: '#e2e8f0',
+        link: '#a5b4fc',
+        icon: 'sparkles',
+        iconColor: '#c084fc',
+        gradient: 'linear-gradient(135deg, rgba(99, 102, 241, 0.24) 0%, rgba(168, 85, 247, 0.16) 100%)',
+        fontSize: 3,
+        borderWidth: '1.5px',
+        borderStyle: 'solid',
+        borderRadius: '999px'
+    },
+    {
+        name: 'draft-note',
+        bg: '#451a03',
+        border: '#f59e0b',
+        titleColor: '#fde68a',
+        text: '#fef3c7',
+        link: '#fcd34d',
+        icon: 'pencil',
+        iconColor: '#fbbf24',
+        font: 'hand',
+        fontSize: 3,
+        borderWidth: '1.5px',
+        borderStyle: 'dashed',
+        borderRadius: '8px'
+    },
+    {
+        name: 'editorial-tag',
+        bg: '#1c1917',
+        border: '#a8a29e',
+        titleColor: '#f5f5f4',
+        text: '#e7e5e4',
+        link: '#d6d3d1',
+        icon: 'bookmark',
+        iconColor: '#d6d3d1',
+        font: 'serif',
+        fontSize: 3,
+        borderWidth: '3px',
+        borderStyle: 'double',
+        borderRadius: '4px'
+    },
+    {
+        name: 'hot-fix',
+        bg: '#4c0519',
+        border: '#fb7185',
+        titleColor: '#fecdd3',
+        text: '#fff1f2',
+        link: '#fda4af',
+        icon: 'flame',
+        iconColor: '#fb7185',
+        neon: '#fb7185',
+        fontSize: 2,
+        borderWidth: '1.5px',
+        borderStyle: 'solid',
+        borderRadius: '999px',
+        compact: true
+    },
+    {
+        name: 'aurora-pill',
+        bg: '#0f172a',
+        border: '#2dd4bf',
+        titleColor: '#ccfbf1',
+        text: '#f0fdfa',
+        link: '#5eead4',
+        icon: 'wand-2',
+        iconColor: '#5eead4',
+        gradient: 'linear-gradient(120deg, rgba(14, 165, 233, 0.24) 0%, rgba(45, 212, 191, 0.20) 50%, rgba(168, 85, 247, 0.22) 100%)',
+        fontSize: 3,
+        borderWidth: '1.5px',
+        borderStyle: 'solid',
+        borderRadius: '999px'
+    },
+    {
+        name: 'blueprint-ref',
+        bg: '#0f172a',
+        border: '#38bdf8',
+        titleColor: '#bae6fd',
+        text: '#e0f2fe',
+        link: '#7dd3fc',
+        icon: 'compass',
+        iconColor: '#38bdf8',
+        font: 'mono',
+        fontSize: 2,
+        borderWidth: '1.5px',
+        borderStyle: 'dashed',
+        borderRadius: '6px'
+    }
+];
+
+export function buildStarterInlinePresets(): CalloutStyle[] {
+    return STARTER_INLINE_PRESETS.map((preset) => ({ ...preset }));
+}
+
 /**
  * Default plugin settings
  */
@@ -605,6 +734,7 @@ export const DEFAULT_SETTINGS: SpecialCalloutsSettings = {
     customColors: [],
     standardColors: { ...DEFAULT_STANDARD_COLORS },
     customStyles: buildStarterCalloutStyles(),
+    inlinePresets: buildStarterInlinePresets(),
     standardStyles: { ...DEFAULT_STANDARD_STYLES },
     customLayouts: buildStarterCustomLayouts(),
     defaultPreset: 'obsidian-glass',

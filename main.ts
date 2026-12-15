@@ -10,7 +10,7 @@
 
 import { Plugin, Editor, Menu, MarkdownView } from 'obsidian';
 import { SpecialCalloutsSettings } from './src/types';
-import { DEFAULT_SETTINGS, buildStarterCustomLayouts } from './src/constants';
+import { DEFAULT_SETTINGS, buildStarterCustomLayouts, buildStarterInlinePresets } from './src/constants';
 import { CalloutProcessor } from './src/processor';
 import { clearMetadataCache } from './src/parser';
 import { isCursorInMultiCallout } from './src/utils';
@@ -313,6 +313,28 @@ export default class SpecialCallouts extends Plugin {
                     }
                 });
             });
+
+        (this.settings.inlinePresets || [])
+            .filter((pill) => pill.showInCommandPalette === true)
+            .forEach((pill) => {
+                const id = `insert-inline-${pill.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+                if (this.registeredStyleCommands.has(id)) return;
+                this.registeredStyleCommands.add(id);
+
+                this.addCommand({
+                    id,
+                    name: `Insert "${pill.name}" Inline Pill`,
+                    editorCallback: (editor) => {
+                        const sel = editor.getSelection().trim();
+                        const token = `[!${pill.name}: ${sel}]`;
+                        const cursor = editor.getCursor('from');
+                        editor.replaceSelection(token);
+                        if (!sel) {
+                            editor.setCursor({ line: cursor.line, ch: cursor.ch + token.length - 1 });
+                        }
+                    }
+                });
+            });
     }
 
     /**
@@ -345,6 +367,7 @@ export default class SpecialCallouts extends Plugin {
 
         this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
         this.settings.customStyles = Array.isArray(saved.customStyles) ? saved.customStyles : (DEFAULT_SETTINGS.customStyles || []);
+        this.settings.inlinePresets = Array.isArray(saved.inlinePresets) ? saved.inlinePresets : buildStarterInlinePresets();
         this.settings.customColors = Array.isArray(saved.customColors) ? saved.customColors : (DEFAULT_SETTINGS.customColors || []);
         this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : (DEFAULT_SETTINGS.customLayouts || []);
         const existingLayoutNames = new Set(this.settings.customLayouts.map(l => l.name.toLowerCase()));

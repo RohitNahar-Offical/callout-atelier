@@ -475,8 +475,8 @@ export abstract class BaseScModal extends Modal {
             title: string;
             subtitle?: string;
             badge?: string;
-            activeMode?: 'single' | 'multi';
-            onSwitchMode?: (mode: 'single' | 'multi') => void;
+            activeMode?: 'single' | 'multi' | 'inline';
+            onSwitchMode?: (mode: 'single' | 'multi' | 'inline') => void;
         }
     ): HTMLElement {
         const header = contentEl.createDiv({ cls: 'sc-bento-header' });
@@ -498,9 +498,10 @@ export abstract class BaseScModal extends Modal {
 
         if (opts.activeMode && opts.onSwitchMode) {
             const switcher = topRow.createDiv({ cls: 'sc-bento-mode-pill' });
-            const modes: Array<{ id: 'single' | 'multi'; label: string; icon: string }> = [
+            const modes: Array<{ id: 'single' | 'multi' | 'inline'; label: string; icon: string }> = [
                 { id: 'single', label: 'Single', icon: 'file-text' },
-                { id: 'multi', label: 'Dashboard', icon: 'generative-dashboard' }
+                { id: 'multi', label: 'Dashboard', icon: 'generative-dashboard' },
+                { id: 'inline', label: 'Inline Pill', icon: 'tag' }
             ];
             for (const m of modes) {
                 const btn = switcher.createEl('button', {
@@ -644,6 +645,13 @@ export abstract class BaseScModal extends Modal {
         };
 
         return row;
+    }
+
+    private scrollBoardIntoView(boardEl: HTMLElement): void {
+        window.requestAnimationFrame(() => {
+            if (!boardEl.isConnected) return;
+            boardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
     }
 
     private closeCurrentColorBoard(): void {
@@ -832,6 +840,7 @@ export abstract class BaseScModal extends Modal {
                     opts.onChange(picked);
                 }
             });
+            this.scrollBoardIntoView(boardHost);
         };
 
         textInput.addEventListener('input', () => {
@@ -907,6 +916,7 @@ export abstract class BaseScModal extends Modal {
             let activeStopIdx: number | null = null;
 
             const studio = opts.boardHost.createDiv({ cls: 'sc-grad-studio' });
+            this.scrollBoardIntoView(opts.boardHost);
 
             // Top bar: title + live gradient preview bar + close
             const head = studio.createDiv({ cls: 'sc-vcp-head' });
@@ -1175,6 +1185,7 @@ export abstract class BaseScModal extends Modal {
             editorRows?: number;
             onSuggesterCreated?: (closeFn: () => void) => void;
             showColCount?: boolean;
+            isInlineMode?: boolean;
             customIdentityCard?: (leftCol: HTMLElement) => void;
             contentHeaderAction?: { label: string; icon: string; onClick: () => void };
         }
@@ -1209,6 +1220,7 @@ export abstract class BaseScModal extends Modal {
             contentPlaceholder?: string;
             editorRows?: number;
             onSuggesterCreated?: (closeFn: () => void) => void;
+            isInlineMode?: boolean;
             contentHeaderAction?: { label: string; icon: string; onClick: () => void };
         }
     ): void {
@@ -1244,11 +1256,11 @@ export abstract class BaseScModal extends Modal {
         }
 
         const titleField = topCtrl.createDiv({ cls: 'sc-bento-field' });
-        titleField.createDiv({ text: 'Header Title', cls: 'sc-bento-sublabel' });
+        titleField.createDiv({ text: opts.isInlineMode ? 'Pill Label' : 'Header Title', cls: 'sc-bento-sublabel' });
         const titleInput = titleField.createEl('input', {
             type: 'text',
             value: draft.title,
-            placeholder: 'Callout Title',
+            placeholder: opts.isInlineMode ? 'Pill Label' : 'Callout Title',
             cls: 'sc-bento-input'
         });
 
@@ -1266,7 +1278,7 @@ export abstract class BaseScModal extends Modal {
             opts.onChange();
         };
 
-        if (opts.showContentEditor !== false) {
+        if (!opts.isInlineMode && opts.showContentEditor !== false) {
             const editorComp = createMarkdownEditorWithToolbar({
                 container: contentCard,
                 app: this.app,
@@ -1286,12 +1298,12 @@ export abstract class BaseScModal extends Modal {
     private renderBentoTypographyCard(
         leftCol: HTMLElement,
         draft: UniversalCalloutDraft,
-        opts: { onChange: () => void }
+        opts: { onChange: () => void; isInlineMode?: boolean }
     ): void {
         const typoCard = this.createBentoCard(leftCol, 'Icon & Typography', 'line-md-pencil-twotone');
 
         const iconField = typoCard.createDiv({ cls: 'sc-bento-field-row' });
-        iconField.createDiv({ text: 'Header Icon', cls: 'sc-bento-label' });
+        iconField.createDiv({ text: opts.isInlineMode ? 'Pill Icon' : 'Header Icon', cls: 'sc-bento-label' });
         const iconCtrls = iconField.createDiv({ cls: 'sc-bento-icon-ctrls' });
 
         const pickBtn = iconCtrls.createEl('button', { type: 'button', cls: 'sc-bento-icon-btn' });
@@ -1351,29 +1363,31 @@ export abstract class BaseScModal extends Modal {
             }
         );
 
-        const alignRow = typoCard.createDiv({ cls: 'sc-bento-field-row' });
-        alignRow.createDiv({ text: 'Alignment', cls: 'sc-bento-label' });
-        const currentAlign: 'left' | 'title' | 'all' = draft.center ? 'all' : (draft.titleCenter ? 'title' : 'left');
-        this.createSegmentedControl(
-            alignRow,
-            [
-                { value: 'left', label: 'Left' },
-                { value: 'title', label: 'Title' },
-                { value: 'all', label: 'All' }
-            ],
-            currentAlign,
-            (val) => {
-                draft.titleCenter = val === 'title';
-                draft.center = val === 'all';
-                opts.onChange();
-            }
-        );
+        if (!opts.isInlineMode) {
+            const alignRow = typoCard.createDiv({ cls: 'sc-bento-field-row' });
+            alignRow.createDiv({ text: 'Alignment', cls: 'sc-bento-label' });
+            const currentAlign: 'left' | 'title' | 'all' = draft.center ? 'all' : (draft.titleCenter ? 'title' : 'left');
+            this.createSegmentedControl(
+                alignRow,
+                [
+                    { value: 'left', label: 'Left' },
+                    { value: 'title', label: 'Title' },
+                    { value: 'all', label: 'All' }
+                ],
+                currentAlign,
+                (val) => {
+                    draft.titleCenter = val === 'title';
+                    draft.center = val === 'all';
+                    opts.onChange();
+                }
+            );
+        }
     }
 
     private renderBentoBordersCard(
         rightCol: HTMLElement,
         draft: UniversalCalloutDraft,
-        opts: { showColCount?: boolean; onChange: () => void }
+        opts: { showColCount?: boolean; onChange: () => void; isInlineMode?: boolean }
     ): void {
         const borderCard = this.createBentoCard(rightCol, 'Borders & Layout', 'line-md-grid-3-twotone');
 
@@ -1417,7 +1431,7 @@ export abstract class BaseScModal extends Modal {
             }
         });
 
-        if (opts.showColCount !== false) {
+        if (!opts.isInlineMode && opts.showColCount !== false) {
             const colRow = borderCard.createDiv({ cls: 'sc-bento-field-row' });
             colRow.createDiv({ text: 'List Columns', cls: 'sc-bento-label' });
             this.createSegmentedControl(
@@ -1446,21 +1460,23 @@ export abstract class BaseScModal extends Modal {
             }
         });
 
-        const foldRow = borderCard.createDiv({ cls: 'sc-bento-field-row' });
-        foldRow.createDiv({ text: 'Collapsible', cls: 'sc-bento-label' });
-        this.createSegmentedControl(
-            foldRow,
-            [
-                { value: '', label: 'None' },
-                { value: '+', label: 'Open (+)' },
-                { value: '-', label: 'Closed (-)' }
-            ],
-            draft.fold || '',
-            (val) => {
-                draft.fold = normalizeCalloutFold(val);
-                opts.onChange();
-            }
-        );
+        if (!opts.isInlineMode) {
+            const foldRow = borderCard.createDiv({ cls: 'sc-bento-field-row' });
+            foldRow.createDiv({ text: 'Collapsible', cls: 'sc-bento-label' });
+            this.createSegmentedControl(
+                foldRow,
+                [
+                    { value: '', label: 'None' },
+                    { value: '+', label: 'Open (+)' },
+                    { value: '-', label: 'Closed (-)' }
+                ],
+                draft.fold || '',
+                (val) => {
+                    draft.fold = normalizeCalloutFold(val);
+                    opts.onChange();
+                }
+            );
+        }
     }
 
     private renderBentoColorsCard(

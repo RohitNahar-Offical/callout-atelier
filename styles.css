@@ -355,10 +355,27 @@ body .callout .callout-title .callout-icon.sc-has-animated-icon svg animateMotio
     color: var(--text-normal);
 }
 
-/* Neon glow effect */
-.callout[data-sc-neon] {
-    border: var(--sc-neon-border);
+/* Neon glow effect (box-shadow only; preserves user border color/width/style) */
+body .callout.callout[data-sc-neon],
+.markdown-rendered .callout.callout[data-sc-neon],
+.markdown-preview-view .callout.callout[data-sc-neon],
+.cm-embed-block .callout.callout[data-sc-neon],
+.sc-live-callout[data-sc-neon] {
     box-shadow: var(--sc-neon-shadow);
+}
+
+body .callout.callout[data-sc-neon]:not([data-sc-border]):not([data-sc-no-border]),
+.sc-live-callout[data-sc-neon]:not([data-sc-border]):not([data-sc-no-border]) {
+    border: var(--sc-neon-border);
+}
+
+.markdown-source-view.mod-cm6 .cm-embed-block.cm-callout:has(.callout[data-sc-neon]),
+.markdown-source-view.mod-cm6 .cm-callout:has(.callout[data-sc-neon]),
+.cm-embed-block:has(.callout[data-sc-neon]),
+.cm-callout:has(.callout[data-sc-neon]) {
+    overflow: visible;
+    contain: layout style;
+    padding: 12px;
 }
 
 /* Compact mode */
@@ -5661,4 +5678,105 @@ p.sc-wrapper-p,
 
 .sc-suggest-badge.is-preset {
     color: var(--text-accent);
+}
+
+/* ── Inline Callout Pills ──────────────────────────────────────────────── */
+.sc-inline-callout {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    margin: 0 2px;
+    border-radius: var(--sc-inline-radius, 999px);
+    background: var(--sc-inline-bg, rgba(var(--interactive-accent-rgb, 100, 120, 255), 0.14));
+    border: var(--sc-inline-bw, 1px) var(--sc-inline-bs, solid) var(--sc-inline-border, rgba(var(--interactive-accent-rgb, 100, 120, 255), 0.4));
+    color: var(--sc-inline-text, var(--text-normal));
+    font-size: var(--sc-inline-font-size, 0.9em);
+    font-weight: 500;
+    line-height: 1.2;
+    vertical-align: middle;
+    transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.sc-inline-callout[data-sc-compact] {
+    padding: 1px 7px;
+    line-height: 1.1;
+}
+
+.sc-inline-callout[data-sc-gradient] {
+    background: var(--sc-inline-gradient);
+}
+
+.sc-inline-callout[data-sc-neon] {
+    box-shadow: var(--sc-inline-glow);
+}
+
+.sc-inline-callout[data-sc-no-border] {
+    border-color: transparent;
+}
+
+.sc-inline-callout[data-sc-font="mono"] {
+    font-family: var(--font-monospace);
+}
+
+.sc-inline-callout[data-sc-font="serif"] {
+    font-family: Georgia, Cambria, "Times New Roman", serif;
+}
+
+.sc-inline-callout[data-sc-font="sans"] {
+    font-family: var(--font-interface);
+}
+
+.sc-inline-callout[data-sc-font="hand"] {
+    font-family: "Segoe Print", "Bradley Hand", Chilanka, TSCu_Comic, cursive;
+}
+
+.sc-inline-callout[data-sc-font="marker"] {
+    font-family: "Marker Felt", "Comic Sans MS", cursive;
+}
+
+.sc-inline-callout-live {
+    cursor: pointer;
+}
+
+.sc-inline-callout-live:hover {
+    filter: brightness(1.06);
+}
+
+.sc-inline-callout-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--sc-inline-icon, var(--sc-inline-text, var(--text-accent)));
+    flex-shrink: 0;
+    line-height: 1;
+}
+
+.sc-inline-callout-icon svg {
+    width: 1.05em;
+    height: 1.05em;
+    display: block;
+}
+
+.sc-inline-callout-icon.sc-has-animated-icon svg {
+    transform: scale(1.12);
+    transform-origin: center center;
+}
+
+.sc-inline-callout-text {
+    white-space: pre-wrap;
+    line-height: 1.15;
+    display: inline-flex;
+    align-items: center;
+}
+
+.sc-inline-preview-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 12px;
+    font-size: 0.95em;
+    color: var(--text-muted);
 }

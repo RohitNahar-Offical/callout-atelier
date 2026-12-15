@@ -609,5 +609,6 @@ export const DEFAULT_SETTINGS: SpecialCalloutsSettings = {
     customLayouts: buildStarterCustomLayouts(),
     defaultPreset: 'obsidian-glass',
     lastVersion: '',
-    continuousIconAnimation: false
+    continuousIconAnimation: false,
+    enableInlineCallouts: true
 };

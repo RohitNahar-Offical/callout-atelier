@@ -732,6 +732,18 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
                     })();
                 }));
 
+        new Setting(defaultsCard)
+            .setName('Inline Callout Pills')
+            .setDesc('Render mid-sentence [!type: label] tokens as styled inline pills in Reading View and Live Preview.')
+            .addToggle(t => t
+                .setValue(this.plugin.settings.enableInlineCallouts !== false)
+                .onChange((val) => {
+                    void (async () => {
+                        this.plugin.settings.enableInlineCallouts = val;
+                        await this.plugin.saveSettings();
+                    })();
+                }));
+
         const cmdCard = this.createBentoSection(stack, {
             title: 'Command Palette & Hotkeys',
             icon: 'terminal',

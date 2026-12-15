@@ -21,6 +21,7 @@ import { CalloutEditorSuggest, buildLayoutMarkdown } from './src/ui/CalloutEdito
 import { registerAnimatedUiIcons } from './src/ui/animatedIcons';
 import { renderUiIcon } from './src/ui/iconUtils';
 import { ChangelogService } from './src/services/ChangelogService';
+import { InlineCalloutEngine } from './src/rendering/InlineCalloutEngine';
 
 /**
  * Main plugin class
@@ -28,6 +29,7 @@ import { ChangelogService } from './src/services/ChangelogService';
 export default class SpecialCallouts extends Plugin {
     settings: SpecialCalloutsSettings;
     private processor: CalloutProcessor;
+    private inlineEngine: InlineCalloutEngine;
     private changelogService: ChangelogService;
     private registeredStyleCommands: Set<string> = new Set();
 
@@ -35,8 +37,9 @@ export default class SpecialCallouts extends Plugin {
         registerAnimatedUiIcons();
         await this.loadSettings();
 
-        // Initialize callout processor & changelog service
+        // Initialize callout processor, inline pill engine & changelog service
         this.processor = new CalloutProcessor(this.settings);
+        this.inlineEngine = new InlineCalloutEngine(this.settings);
         this.changelogService = new ChangelogService({
             app: this.app,
             getVersion: () => this.manifest.version,
@@ -47,11 +50,12 @@ export default class SpecialCallouts extends Plugin {
         // Add settings tab
         this.addSettingTab(new SpecialCalloutsSettingTab(this.app, this));
 
-        // Register commands & >[! autocomplete suggest
+        // Register commands, >[! / [! autocomplete suggest & Live Preview inline pill extension
         this.registerCommands();
         this.registerEditorSuggest(new CalloutEditorSuggest(this.app, () => this.settings));
+        this.registerEditorExtension(this.inlineEngine.createEditorExtension());
 
-        // Register markdown post processor for callouts
+        // Register markdown post processor for callouts & inline pills
         this.registerMarkdownPostProcessor((element) => {
             if (element.classList?.contains('callout')) {
                 this.processor.processCallout(element);
@@ -60,6 +64,7 @@ export default class SpecialCallouts extends Plugin {
             for (let i = 0; i < nested.length; i++) {
                 this.processor.processCallout(nested[i]);
             }
+            this.inlineEngine.processReadingView(element);
         });
 
         // Live Preview (Editing Mode) observer for dynamic CodeMirror 6 widget additions with debounced RAF batching
@@ -363,6 +368,9 @@ export default class SpecialCallouts extends Plugin {
         if (this.processor) {
             this.processor.updateSettings(this.settings);
             this.processor.reprocessContainer(this.app.workspace.containerEl);
+        }
+        if (this.inlineEngine) {
+            this.inlineEngine.updateSettings(this.settings);
         }
     }
 }

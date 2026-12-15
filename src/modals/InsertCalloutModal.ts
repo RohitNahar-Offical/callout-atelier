@@ -10,6 +10,9 @@ import {
     normalizeCalloutFold
 } from '../utils';
 import { renderUnifiedCalloutNode } from '../ui/UIComponents';
+import { StyleTokenEngine } from '../core/StyleTokenEngine';
+import { findInlineCalloutMatches, InlineCalloutMatch } from '../core/InlineCalloutParser';
+import { buildInlineCalloutPill } from '../rendering/InlineCalloutEngine';
 import { BaseScModal, UniversalCalloutDraft } from './BaseScModal';
 import { MultiColumnBuilderModal, SavePresetDialogModal } from './MultiColumnBuilderModal';
 
@@ -24,6 +27,8 @@ export class InsertCalloutModal extends BaseScModal {
     private isEditingExisting: boolean = false;
     private targetLine?: number;
     private plugin?: { saveSettings?: () => Promise<void> };
+    private isInlineMode: boolean = false;
+    private tokenEngine: StyleTokenEngine;
 
     // Form State
     private calloutType: string = 'note';
@@ -55,20 +60,34 @@ export class InsertCalloutModal extends BaseScModal {
         settings: SpecialCalloutsSettings,
         editor: Editor,
         targetLine?: number,
-        plugin?: { saveSettings?: () => Promise<void> }
+        plugin?: { saveSettings?: () => Promise<void> },
+        initialInlineMode = false
     ) {
         super(app);
         this.settings = settings;
         this.editor = editor;
         this.targetLine = targetLine;
         this.plugin = plugin;
+        this.isInlineMode = initialInlineMode;
+        this.tokenEngine = new StyleTokenEngine(settings);
         this.selectedText = editor.getSelection().trim();
 
-        // Check if cursor or selection is inside an existing single callout
+        // Check if cursor or selection is inside an existing single callout or inline pill
         const detected = this.findCalloutAtCursor();
+        const inlineDetected = !detected ? this.findInlinePillAtCursor() : null;
         if (detected && this.parseExistingCallout(detected.text)) {
             this.existingRange = { from: detected.from, to: detected.to };
             this.isEditingExisting = true;
+        } else if (inlineDetected) {
+            this.isInlineMode = true;
+            this.isEditingExisting = true;
+            this.existingRange = {
+                from: { line: inlineDetected.line, ch: inlineDetected.match.from },
+                to: { line: inlineDetected.line, ch: inlineDetected.match.to }
+            };
+            this.calloutType = inlineDetected.match.type;
+            this.titleText = inlineDetected.match.label;
+            this.applyPresetAndMetadata(inlineDetected.match.type, inlineDetected.match.metadata);
         } else {
             this.contentText = this.selectedText || 'Callout content goes here...';
 
@@ -125,6 +144,88 @@ export class InsertCalloutModal extends BaseScModal {
         return findCalloutBlockAtCursor(this.editor, TOP_CALLOUT_HEADER_RE, this.targetLine);
     }
 
+    private findInlinePillAtCursor(): { match: InlineCalloutMatch; line: number } | null {
+        const cursor = this.editor.getCursor();
+        const lineNum = this.targetLine ?? cursor.line;
+        const lineText = this.editor.getLine(lineNum);
+        if (!lineText || !lineText.includes('[!')) return null;
+
+        const matches = findInlineCalloutMatches(lineText);
+        if (matches.length === 0) return null;
+
+        const fromCh = this.editor.getCursor('from').ch;
+        const toCh = this.editor.getCursor('to').ch;
+        for (const match of matches) {
+            if (cursor.ch >= match.from && cursor.ch <= match.to) {
+                return { match, line: lineNum };
+            }
+            if (fromCh !== toCh && fromCh <= match.to && toCh >= match.from) {
+                return { match, line: lineNum };
+            }
+        }
+        return null;
+    }
+
+    private applyPresetAndMetadata(typeName: string, metaStr: string): void {
+        const lower = typeName.toLowerCase();
+        const std = this.settings.standardStyles?.[lower] || DEFAULT_STANDARD_STYLES[lower];
+        if (std) {
+            this.bgColor = std.bg;
+            this.borderColor = std.border;
+            this.iconName = std.icon;
+        }
+        const custom = (this.settings.customStyles || []).find(s => s.name.toLowerCase() === lower);
+        if (custom) {
+            this.bgColor = custom.bg || '#448aff';
+            this.borderColor = custom.border || '#448aff';
+            this.textColor = custom.text || '';
+            this.linkColor = custom.link || '';
+            this.titleColor = custom.titleColor || '';
+            this.iconColor = custom.iconColor || '';
+            this.iconName = custom.icon || 'pencil';
+            this.font = custom.font || '';
+            this.fontSize = custom.fontSize ?? 3;
+            this.borderWidth = custom.borderWidth || '1px';
+            this.borderStyle = custom.borderStyle || 'solid';
+            this.borderRadius = custom.borderRadius || '8px';
+            this.neon = custom.neon || '';
+            this.gradient = custom.gradient || '';
+            this.compact = !!custom.compact;
+            this.center = !!custom.center;
+            this.titleCenter = !!custom.titleCenter;
+            this.noIcon = !!custom.noIcon;
+        }
+
+        if (metaStr) {
+            const parsed = parseMetadata(
+                metaStr,
+                this.settings.standardColors,
+                this.settings.customColors,
+                (this.settings.customLayouts || []).map(l => l.name)
+            );
+            const cfg = parsed.config;
+            if (cfg.bg) this.bgColor = cfg.bg;
+            if (cfg.border) this.borderColor = cfg.border;
+            if (cfg.text) this.textColor = cfg.text;
+            if (cfg.link) this.linkColor = cfg.link;
+            if (cfg.titleColor) this.titleColor = cfg.titleColor;
+            if (cfg.iconColor) this.iconColor = cfg.iconColor;
+            if (cfg.icon) this.iconName = cfg.icon;
+            if (cfg.font) this.font = cfg.font;
+            if (cfg.fontSize) this.fontSize = cfg.fontSize;
+            if (cfg.borderWidth) this.borderWidth = cfg.borderWidth;
+            if (cfg.borderStyle) this.borderStyle = cfg.borderStyle;
+            if (cfg.radius) this.borderRadius = cfg.radius;
+            if (cfg.neon) this.neon = cfg.neon;
+            if (cfg.gradient) this.gradient = cfg.gradient;
+            if (cfg.col) this.colCount = cfg.col;
+            if (cfg.compact !== undefined) this.compact = cfg.compact;
+            if (cfg.center !== undefined) this.center = cfg.center;
+            if (cfg.titleCenter !== undefined) this.titleCenter = cfg.titleCenter;
+            if (cfg.noIcon !== undefined) this.noIcon = cfg.noIcon;
+        }
+    }
+
     private parseExistingCallout(markdown: string): boolean {
         const lines = markdown.split('\n');
         if (lines.length === 0) return false;
@@ -157,64 +258,7 @@ export class InsertCalloutModal extends BaseScModal {
         const bodyLines = lines.slice(1).map(l => l.replace(/^\s*>\s?/, ''));
         this.contentText = bodyLines.join('\n');
 
-        // Apply metadata if found
-        if (metaStr) {
-            const parsed = parseMetadata(
-                metaStr,
-                this.settings.standardColors,
-                this.settings.customColors,
-                (this.settings.customLayouts || []).map(l => l.name)
-            );
-            const cfg = parsed.config;
-            if (cfg.bg) this.bgColor = cfg.bg;
-            if (cfg.border) this.borderColor = cfg.border;
-            if (cfg.text) this.textColor = cfg.text;
-            if (cfg.link) this.linkColor = cfg.link;
-            if (cfg.titleColor) this.titleColor = cfg.titleColor;
-            if (cfg.iconColor) this.iconColor = cfg.iconColor;
-            if (cfg.icon) this.iconName = cfg.icon;
-            if (cfg.font) this.font = cfg.font;
-            if (cfg.fontSize) this.fontSize = cfg.fontSize;
-            if (cfg.borderWidth) this.borderWidth = cfg.borderWidth;
-            if (cfg.borderStyle) this.borderStyle = cfg.borderStyle;
-            if (cfg.radius) this.borderRadius = cfg.radius;
-            if (cfg.neon) this.neon = cfg.neon;
-            if (cfg.gradient) this.gradient = cfg.gradient;
-            if (cfg.col) this.colCount = cfg.col;
-            if (cfg.compact !== undefined) this.compact = cfg.compact;
-            if (cfg.center !== undefined) this.center = cfg.center;
-            if (cfg.titleCenter !== undefined) this.titleCenter = cfg.titleCenter;
-            if (cfg.noIcon !== undefined) this.noIcon = cfg.noIcon;
-        } else {
-            const std = DEFAULT_STANDARD_STYLES[this.calloutType.toLowerCase()];
-            if (std) {
-                this.bgColor = std.bg;
-                this.borderColor = std.border;
-                this.iconName = std.icon;
-            }
-            const custom = this.settings.customStyles.find(s => s.name.toLowerCase() === this.calloutType.toLowerCase());
-            if (custom) {
-                this.bgColor = custom.bg || '#448aff';
-                this.borderColor = custom.border || '#448aff';
-                this.textColor = custom.text || '';
-                this.linkColor = custom.link || '';
-                this.titleColor = custom.titleColor || '';
-                this.iconColor = custom.iconColor || '';
-                this.iconName = custom.icon || 'pencil';
-                this.font = custom.font || '';
-                this.fontSize = custom.fontSize ?? 3;
-                this.borderWidth = custom.borderWidth || '1px';
-                this.borderStyle = custom.borderStyle || 'solid';
-                this.borderRadius = custom.borderRadius || '8px';
-                this.neon = custom.neon || '';
-                this.gradient = custom.gradient || '';
-                this.compact = !!custom.compact;
-                this.center = !!custom.center;
-                this.titleCenter = !!custom.titleCenter;
-                this.noIcon = !!custom.noIcon;
-            }
-        }
-
+        this.applyPresetAndMetadata(this.calloutType, metaStr);
         return true;
     }
 
@@ -233,10 +277,14 @@ export class InsertCalloutModal extends BaseScModal {
         // 1. Unified Studio Header + Sticky Live Preview
         const header = this.renderStudioHeader(contentEl, {
             icon: this.iconName || 'line-md-compass-loop',
-            title: this.isEditingExisting ? 'Edit Callout' : 'Callout Studio',
-            subtitle: `Type: [!${this.calloutType}]`,
+            title: this.isEditingExisting
+                ? (this.isInlineMode ? 'Edit Inline Pill' : 'Edit Callout')
+                : (this.isInlineMode ? 'Inline Callout Pill' : 'Callout Studio'),
+            subtitle: this.isInlineMode
+                ? `Inline: [!${this.calloutType}: ${this.titleText || 'Label'}]`
+                : `Type: [!${this.calloutType}]`,
             badge: this.isEditingExisting ? 'Editing' : undefined,
-            activeMode: 'single',
+            activeMode: this.isInlineMode ? 'inline' : 'single',
             onSwitchMode: (mode) => {
                 if (mode === 'multi') {
                     this.closeSuggesters();
@@ -246,6 +294,9 @@ export class InsertCalloutModal extends BaseScModal {
                         existingRange: this.existingRange,
                         plugin: this.plugin
                     }).open();
+                } else if (mode === 'inline' || mode === 'single') {
+                    this.isInlineMode = mode === 'inline';
+                    this.renderModal();
                 }
             }
         });
@@ -260,6 +311,7 @@ export class InsertCalloutModal extends BaseScModal {
         const draft = this.toDraft();
         this.renderUniversalCalloutBento(grid, draft, {
             settings: this.settings,
+            isInlineMode: this.isInlineMode,
             editorRows: 3,
             contentPlaceholder: 'Type callout content, [[links]], #tags, or lists...',
             onChange: () => {
@@ -296,7 +348,9 @@ export class InsertCalloutModal extends BaseScModal {
                     ).open();
                 }
             },
-            primaryLabel: this.isEditingExisting ? 'Update Callout' : 'Insert Into Note',
+            primaryLabel: this.isInlineMode
+                ? (this.isEditingExisting ? 'Update Inline Pill' : 'Insert Inline Pill')
+                : (this.isEditingExisting ? 'Update Callout' : 'Insert Into Note'),
             primaryIcon: 'line-md-document-add-twotone',
             onCancel: () => this.close(),
             onPrimary: () => {
@@ -416,6 +470,29 @@ export class InsertCalloutModal extends BaseScModal {
         if (!this.liveCalloutWrapper) return;
         this.liveCalloutWrapper.empty();
 
+        if (this.isInlineMode) {
+            const serialized = serializeMetadata(this.draftToCalloutConfig(this.toDraft(), this.settings));
+            const sub = this.modalEl.querySelector('.sc-bento-subtitle');
+            if (sub) {
+                sub.textContent = `Inline: [!${this.calloutType}: ${this.titleText || 'Label'}]`;
+            }
+            const previewSentence = this.liveCalloutWrapper.createDiv({ cls: 'sc-inline-preview-row' });
+            previewSentence.createSpan({ text: 'Preview in sentence: ' });
+            const pill = buildInlineCalloutPill(
+                {
+                    from: 0,
+                    to: 0,
+                    type: this.calloutType,
+                    metadata: serialized,
+                    label: this.titleText || 'Label'
+                },
+                this.tokenEngine,
+                Boolean(this.settings.continuousIconAnimation)
+            );
+            previewSentence.appendChild(pill);
+            return;
+        }
+
         renderUnifiedCalloutNode({
             app: this.app,
             component: this.resetPreviewComponent(),
@@ -432,6 +509,19 @@ export class InsertCalloutModal extends BaseScModal {
     private insertCallout(): void {
         const serialized = serializeMetadata(this.draftToCalloutConfig(this.toDraft(), this.settings));
         const metaStr = serialized ? ` (${serialized})` : '';
+
+        if (this.isInlineMode) {
+            const pillMarkdown = `[!${this.calloutType}${metaStr}: ${this.titleText || 'Label'}]`;
+            if (this.existingRange) {
+                this.editor.replaceRange(pillMarkdown, this.existingRange.from, this.existingRange.to);
+                new Notice('Inline Callout Pill updated!');
+            } else {
+                this.editor.replaceSelection(pillMarkdown);
+                new Notice('Inserted Inline Callout Pill!');
+            }
+            return;
+        }
+
         const foldToken = normalizeCalloutFold(this.fold);
         const header = `> [!${this.calloutType}]${foldToken}${metaStr} ${this.titleText}\n`;
         const body = this.contentText

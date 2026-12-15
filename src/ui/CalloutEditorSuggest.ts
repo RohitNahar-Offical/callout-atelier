@@ -63,6 +63,7 @@ export function buildLayoutMarkdown(layout: CustomLayout): string {
  */
 export class CalloutEditorSuggest extends EditorSuggest<CalloutSuggestionItem> {
     private getSettings: () => SpecialCalloutsSettings;
+    private isInlineTrigger = false;
 
     constructor(app: App, getSettings: () => SpecialCalloutsSettings) {
         super(app);
@@ -72,14 +73,31 @@ export class CalloutEditorSuggest extends EditorSuggest<CalloutSuggestionItem> {
     onTrigger(cursor: EditorPosition, editor: Editor, _file: TFile | null): EditorSuggestTriggerInfo | null {
         const line = editor.getLine(cursor.line);
         const beforeCursor = line.slice(0, cursor.ch);
-        const match = /^(\s*(?:>\s*)+)\[!([^\s\]|()]*)$/.exec(beforeCursor);
-        if (!match) return null;
+        const blockMatch = /^(\s*(?:>\s*)+)\[!([^\s\]|()]*)$/.exec(beforeCursor);
+        if (blockMatch) {
+            this.isInlineTrigger = false;
+            return {
+                start: { line: cursor.line, ch: blockMatch[1].length },
+                end: cursor,
+                query: blockMatch[2] || ''
+            };
+        }
 
-        return {
-            start: { line: cursor.line, ch: match[1].length },
-            end: cursor,
-            query: match[2] || ''
-        };
+        if (this.getSettings().enableInlineCallouts !== false) {
+            const inlineMatch = /\[!([^\s\]|():]*)$/.exec(beforeCursor);
+            if (inlineMatch) {
+                const startCh = beforeCursor.length - inlineMatch[0].length;
+                if (startCh > 0 && beforeCursor[startCh - 1] === '\\') return null;
+                this.isInlineTrigger = true;
+                return {
+                    start: { line: cursor.line, ch: startCh },
+                    end: cursor,
+                    query: inlineMatch[1] || ''
+                };
+            }
+        }
+
+        return null;
     }
 
     getSuggestions(context: EditorSuggestContext): CalloutSuggestionItem[] {
@@ -98,16 +116,18 @@ export class CalloutEditorSuggest extends EditorSuggest<CalloutSuggestionItem> {
             });
         }
 
-        for (const layout of settings.customLayouts || []) {
-            if (!layout?.name) continue;
-            items.push({
-                kind: 'layout',
-                id: layout.name,
-                icon: 'layout-grid',
-                color: '#818cf8',
-                badge: `${layout.cols}×${layout.rows} Layout`,
-                layout
-            });
+        if (!this.isInlineTrigger) {
+            for (const layout of settings.customLayouts || []) {
+                if (!layout?.name) continue;
+                items.push({
+                    kind: 'layout',
+                    id: layout.name,
+                    icon: 'layout-grid',
+                    color: '#818cf8',
+                    badge: `${layout.cols}×${layout.rows} Layout`,
+                    layout
+                });
+            }
         }
 
         const stdMap = { ...DEFAULT_STANDARD_STYLES, ...(settings.standardStyles || {}) };
@@ -158,6 +178,13 @@ export class CalloutEditorSuggest extends EditorSuggest<CalloutSuggestionItem> {
             const markdown = buildLayoutMarkdown(item.layout);
             const lineStart = { line: start.line, ch: 0 };
             editor.replaceRange(markdown, lineStart, replaceEnd);
+            return;
+        }
+
+        if (this.isInlineTrigger) {
+            const inserted = `[!${item.id}: ]`;
+            editor.replaceRange(inserted, start, replaceEnd);
+            editor.setCursor({ line: start.line, ch: start.ch + inserted.length - 1 });
             return;
         }
 

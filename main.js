@@ -560,7 +560,8 @@ var DEFAULT_SETTINGS = {
   customLayouts: buildStarterCustomLayouts(),
   defaultPreset: "obsidian-glass",
   lastVersion: "",
-  continuousIconAnimation: false
+  continuousIconAnimation: false,
+  enableInlineCallouts: true
 };
 
 // src/utils.ts
@@ -637,8 +638,8 @@ function neonStyles(color) {
   const glow = (percent) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
   const result = {
     "--sc-neon-border": `2px solid ${color}`,
-    // 25% / 12% match the alpha the old hex suffixes produced (0x40, 0x20)
-    "--sc-neon-shadow": `0 0 8px 2px ${glow(25)}, inset 0 0 8px 2px ${glow(12)}`
+    // Two-layer outer glow radiating outside the border without eating into inner colors
+    "--sc-neon-shadow": `0 0 6px 1px ${glow(45)}, 0 0 14px 3px ${glow(28)}`
   };
   if (neonCache.size >= 100) {
     for (const firstKey of neonCache.keys()) {
@@ -3084,6 +3085,529 @@ var import_obsidian6 = require("obsidian");
 // src/modals/InsertCalloutModal.ts
 var import_obsidian5 = require("obsidian");
 
+// src/core/StyleTokenEngine.ts
+var INLINE_FONT_SIZES = {
+  1: "0.76em",
+  2: "0.84em",
+  3: "0.92em",
+  4: "1.05em",
+  5: "1.18em"
+};
+var StyleTokenEngine = class {
+  constructor(settings) {
+    this.customStylesByKey = /* @__PURE__ */ new Map();
+    this.settings = settings;
+    this.rebuildStyleIndex(settings);
+  }
+  updateSettings(settings) {
+    this.settings = settings;
+    this.rebuildStyleIndex(settings);
+  }
+  rebuildStyleIndex(settings) {
+    this.customStylesByKey.clear();
+    for (const style of settings.customStyles || []) {
+      if (style == null ? void 0 : style.name) {
+        this.customStylesByKey.set(style.name.toLowerCase(), style);
+      }
+    }
+  }
+  /**
+   * Resolves a callout type / preset name to its base CalloutStyle if one exists.
+   */
+  resolveBaseStyle(typeName) {
+    var _a;
+    const lower = (typeName || "note").trim().toLowerCase();
+    const customMatch = this.customStylesByKey.get(lower);
+    if (customMatch) {
+      return { canonicalType: lower, baseStyle: customMatch };
+    }
+    const canonical = resolveCalloutType(lower);
+    const stdMatch = ((_a = this.settings.standardStyles) == null ? void 0 : _a[canonical]) || DEFAULT_STANDARD_STYLES[canonical] || null;
+    return { canonicalType: canonical, baseStyle: stdMatch };
+  }
+  /**
+   * Resolves complete CSS custom properties, attributes, and icon for an inline callout token.
+   */
+  resolveInlineCallout(typeName, rawMetadata = "") {
+    const { canonicalType, baseStyle } = this.resolveBaseStyle(typeName);
+    let config = null;
+    let styleOverride = baseStyle;
+    if (rawMetadata.trim()) {
+      const parsed = parseMetadata(
+        rawMetadata,
+        this.settings.standardColors,
+        this.settings.customColors
+      );
+      config = parsed.config;
+      if (parsed.styleParam) {
+        const manual = this.customStylesByKey.get(parsed.styleParam.toLowerCase());
+        if (manual) styleOverride = manual;
+      }
+    }
+    const cssProps = {};
+    const attrs = {
+      "data-callout": canonicalType
+    };
+    const resolveVal = (val) => val ? resolveColor(val, this.settings.standardColors, this.settings.customColors) : "";
+    if (styleOverride) {
+      if (styleOverride.bg) {
+        cssProps["--sc-inline-bg"] = createTransparentBg(resolveVal(styleOverride.bg), BG_TINT_OPACITY);
+      }
+      if (styleOverride.border) {
+        cssProps["--sc-inline-border"] = resolveVal(styleOverride.border);
+      }
+      const effectiveText = styleOverride.titleColor || styleOverride.text;
+      if (effectiveText) {
+        cssProps["--sc-inline-text"] = resolveVal(effectiveText);
+      }
+      if (styleOverride.iconColor || styleOverride.titleColor || styleOverride.border) {
+        cssProps["--sc-inline-icon"] = resolveVal(
+          styleOverride.iconColor || styleOverride.titleColor || styleOverride.border
+        );
+      }
+      if (styleOverride.gradient) {
+        const grad = resolveGradientCss(
+          styleOverride.gradient,
+          this.settings.standardColors,
+          this.settings.customColors
+        );
+        if (grad) {
+          cssProps["--sc-inline-gradient"] = grad;
+          attrs["data-sc-gradient"] = "";
+        }
+      }
+      if (styleOverride.neon) {
+        const neonColor = resolveVal(styleOverride.neon);
+        const neon = neonStyles(neonColor);
+        if (!cssProps["--sc-inline-border"]) {
+          cssProps["--sc-inline-border"] = neonColor;
+        }
+        cssProps["--sc-inline-glow"] = neon["--sc-neon-shadow"];
+        attrs["data-sc-neon"] = "";
+      }
+      if (styleOverride.font && styleOverride.font !== "default") {
+        attrs["data-sc-font"] = styleOverride.font;
+      }
+      if (styleOverride.fontSize && INLINE_FONT_SIZES[styleOverride.fontSize]) {
+        cssProps["--sc-inline-font-size"] = INLINE_FONT_SIZES[styleOverride.fontSize];
+      }
+      if (styleOverride.borderWidth) {
+        cssProps["--sc-inline-bw"] = toPx(styleOverride.borderWidth);
+      }
+      if (styleOverride.borderStyle) {
+        cssProps["--sc-inline-bs"] = styleOverride.borderStyle;
+      }
+      if (styleOverride.borderRadius) {
+        cssProps["--sc-inline-radius"] = toPx(styleOverride.borderRadius);
+      }
+      if (styleOverride.compact) {
+        attrs["data-sc-compact"] = "";
+      }
+    }
+    if (config) {
+      if (config.bg) {
+        cssProps["--sc-inline-bg"] = createTransparentBg(config.bg, BG_TINT_OPACITY);
+      }
+      if (config.border) {
+        if (config.border === "none") {
+          attrs["data-sc-no-border"] = "";
+        } else {
+          cssProps["--sc-inline-border"] = config.border;
+        }
+      }
+      if (config.titleColor || config.text) {
+        cssProps["--sc-inline-text"] = config.titleColor || config.text;
+      }
+      if (config.iconColor) {
+        cssProps["--sc-inline-icon"] = config.iconColor;
+      }
+      if (config.gradient) {
+        const grad = resolveGradientCss(
+          config.gradient,
+          this.settings.standardColors,
+          this.settings.customColors
+        );
+        if (grad) {
+          cssProps["--sc-inline-gradient"] = grad;
+          attrs["data-sc-gradient"] = "";
+        }
+      }
+      if (config.neon) {
+        const neon = neonStyles(config.neon);
+        if (!cssProps["--sc-inline-border"]) {
+          cssProps["--sc-inline-border"] = config.neon;
+        }
+        cssProps["--sc-inline-glow"] = neon["--sc-neon-shadow"];
+        attrs["data-sc-neon"] = "";
+      }
+      if (config.font && config.font !== "default") {
+        attrs["data-sc-font"] = config.font;
+      }
+      if (config.fontSize && INLINE_FONT_SIZES[config.fontSize]) {
+        cssProps["--sc-inline-font-size"] = INLINE_FONT_SIZES[config.fontSize];
+      }
+      if (config.borderWidth) {
+        cssProps["--sc-inline-bw"] = toPx(config.borderWidth);
+      }
+      if (config.borderStyle) {
+        cssProps["--sc-inline-bs"] = config.borderStyle;
+      }
+      if (config.radius) {
+        cssProps["--sc-inline-radius"] = toPx(config.radius);
+      }
+      if (config.compact) {
+        attrs["data-sc-compact"] = "";
+      }
+    }
+    const noIcon = Boolean((config == null ? void 0 : config.noIcon) || (styleOverride == null ? void 0 : styleOverride.noIcon));
+    const icon = noIcon ? "" : (config == null ? void 0 : config.icon) || (styleOverride == null ? void 0 : styleOverride.icon) || "info";
+    return { canonicalType, icon, noIcon, cssProps, attrs };
+  }
+};
+
+// src/core/InlineCalloutParser.ts
+function getInlineCodeRanges(text) {
+  const ranges = [];
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    if (text[i] !== "`") {
+      i++;
+      continue;
+    }
+    let tickCount = 0;
+    const start = i;
+    while (i < text.length && text[i] === "`") {
+      tickCount++;
+      i++;
+    }
+    let closeIdx = -1;
+    let scan = i;
+    while (scan < text.length) {
+      if (text[scan] === "`") {
+        let run = 0;
+        const runStart = scan;
+        while (scan < text.length && text[scan] === "`") {
+          run++;
+          scan++;
+        }
+        if (run === tickCount) {
+          closeIdx = runStart + run;
+          break;
+        }
+      } else {
+        scan++;
+      }
+    }
+    if (closeIdx !== -1) {
+      ranges.push([start, closeIdx]);
+      i = closeIdx;
+    }
+  }
+  return ranges;
+}
+function isInsideRanges(pos, ranges) {
+  for (let i = 0; i < ranges.length; i++) {
+    if (pos >= ranges[i][0] && pos < ranges[i][1]) return true;
+  }
+  return false;
+}
+function findInlineCalloutMatches(text) {
+  if (!text.includes("[!")) return [];
+  const codeRanges = getInlineCodeRanges(text);
+  const matches = [];
+  let idx = 0;
+  while (idx < text.length) {
+    const openIdx = text.indexOf("[!", idx);
+    if (openIdx === -1) break;
+    if (openIdx > 0 && text[openIdx - 1] === "\\" || isInsideRanges(openIdx, codeRanges)) {
+      idx = openIdx + 2;
+      continue;
+    }
+    let cursor = openIdx + 2;
+    const typeStart = cursor;
+    while (cursor < text.length && /[A-Za-z0-9_-]/.test(text[cursor])) {
+      cursor++;
+    }
+    if (cursor === typeStart) {
+      idx = openIdx + 2;
+      continue;
+    }
+    const type = text.slice(typeStart, cursor);
+    while (cursor < text.length && (text[cursor] === " " || text[cursor] === "	")) {
+      cursor++;
+    }
+    let metadata = "";
+    if (cursor < text.length && text[cursor] === "(") {
+      let depth = 0;
+      const metaStart = cursor + 1;
+      let metaEnd = -1;
+      for (let j = cursor; j < text.length; j++) {
+        const ch = text[j];
+        if (ch === "\n" || ch === "\r") break;
+        if (ch === "(") depth++;
+        else if (ch === ")") {
+          depth--;
+          if (depth === 0) {
+            metaEnd = j;
+            break;
+          }
+        }
+      }
+      if (metaEnd === -1) {
+        idx = openIdx + 2;
+        continue;
+      }
+      metadata = text.slice(metaStart, metaEnd).trim();
+      cursor = metaEnd + 1;
+      while (cursor < text.length && (text[cursor] === " " || text[cursor] === "	")) {
+        cursor++;
+      }
+    }
+    if (cursor >= text.length || text[cursor] !== ":") {
+      idx = openIdx + 2;
+      continue;
+    }
+    cursor++;
+    const closeIdx = text.indexOf("]", cursor);
+    if (closeIdx === -1) {
+      idx = openIdx + 2;
+      continue;
+    }
+    const rawBetween = text.slice(cursor, closeIdx);
+    if (rawBetween.includes("\n") || rawBetween.includes("\r")) {
+      idx = openIdx + 2;
+      continue;
+    }
+    if (closeIdx + 1 < text.length && text[closeIdx + 1] === "(") {
+      idx = closeIdx + 1;
+      continue;
+    }
+    const label = rawBetween.trim();
+    if (!label) {
+      idx = closeIdx + 1;
+      continue;
+    }
+    matches.push({
+      from: openIdx,
+      to: closeIdx + 1,
+      type,
+      metadata,
+      label
+    });
+    idx = closeIdx + 1;
+  }
+  return matches;
+}
+
+// src/rendering/InlineCalloutEngine.ts
+var import_state = require("@codemirror/state");
+var import_view = require("@codemirror/view");
+function buildInlineCalloutPill(match, engine, continuousAnim) {
+  const tokens = engine.resolveInlineCallout(match.type, match.metadata);
+  const pill = createSpan({ cls: "sc-inline-callout" });
+  for (const [k, v] of Object.entries(tokens.attrs)) {
+    pill.setAttribute(k, v);
+  }
+  if (Object.keys(tokens.cssProps).length > 0) {
+    pill.setCssProps(tokens.cssProps);
+  }
+  if (!tokens.noIcon && tokens.icon) {
+    const iconSpan = pill.createSpan({ cls: "sc-inline-callout-icon" });
+    renderNormalizedIcon(iconSpan, tokens.icon, {
+      standardSizeClass: true,
+      continuous: continuousAnim
+    });
+  }
+  pill.createSpan({ cls: "sc-inline-callout-text", text: match.label });
+  return pill;
+}
+var InlineCalloutWidget = class extends import_view.WidgetType {
+  constructor(match, engine, continuousAnim, signature) {
+    super();
+    this.match = match;
+    this.engine = engine;
+    this.continuousAnim = continuousAnim;
+    this.signature = signature;
+  }
+  eq(other) {
+    return other.match.type === this.match.type && other.match.metadata === this.match.metadata && other.match.label === this.match.label && other.continuousAnim === this.continuousAnim && other.signature === this.signature;
+  }
+  toDOM(view) {
+    const pill = buildInlineCalloutPill(this.match, this.engine, this.continuousAnim);
+    pill.addClass("sc-inline-callout-live");
+    pill.setAttribute("title", "Click to edit inline callout");
+    pill.addEventListener("mousedown", (evt) => {
+      evt.preventDefault();
+      try {
+        const pos = view.posAtDOM(pill);
+        view.dispatch({ selection: { anchor: pos + 2 } });
+        view.focus();
+      } catch (e) {
+      }
+    });
+    return pill;
+  }
+  ignoreEvent() {
+    return false;
+  }
+};
+var InlineCalloutEngine = class {
+  constructor(settings) {
+    this.settingsVersion = 0;
+    this.settings = settings;
+    this.tokenEngine = new StyleTokenEngine(settings);
+  }
+  updateSettings(settings) {
+    this.settings = settings;
+    this.tokenEngine.updateSettings(settings);
+    this.settingsVersion++;
+  }
+  getTokenEngine() {
+    return this.tokenEngine;
+  }
+  /**
+   * Reading View post-processor: walks text nodes once, skipping code/link elements.
+   */
+  processReadingView(rootEl) {
+    var _a;
+    if (this.settings.enableInlineCallouts === false) return;
+    if (!rootEl.textContent || !rootEl.textContent.includes("[!")) return;
+    const doc = rootEl.ownerDocument;
+    const walker = doc.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => {
+        const parent = node.parentElement;
+        if (!parent) return NodeFilter.FILTER_REJECT;
+        if (parent.closest("code, pre, a, textarea, script, style, .sc-inline-callout")) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return node.nodeValue && node.nodeValue.includes("[!") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      }
+    });
+    const textNodes = [];
+    let current = walker.nextNode();
+    while (current) {
+      textNodes.push(current);
+      current = walker.nextNode();
+    }
+    const continuous = Boolean(this.settings.continuousIconAnimation);
+    for (let i = 0; i < textNodes.length; i++) {
+      const textNode = textNodes[i];
+      const value = textNode.nodeValue || "";
+      const matches = findInlineCalloutMatches(value);
+      if (matches.length === 0) continue;
+      const frag = createFragment();
+      let cursor = 0;
+      for (let m = 0; m < matches.length; m++) {
+        const match = matches[m];
+        if (match.from > cursor) {
+          frag.appendChild(doc.createTextNode(value.slice(cursor, match.from)));
+        }
+        frag.appendChild(buildInlineCalloutPill(match, this.tokenEngine, continuous));
+        cursor = match.to;
+      }
+      if (cursor < value.length) {
+        frag.appendChild(doc.createTextNode(value.slice(cursor)));
+      }
+      (_a = textNode.parentNode) == null ? void 0 : _a.replaceChild(frag, textNode);
+    }
+  }
+  /**
+   * Builds the CodeMirror 6 Live Preview ViewPlugin for Inline Callouts.
+   */
+  createEditorExtension() {
+    const tokenEngine = this.tokenEngine;
+    const getSnapshot = () => ({
+      settings: this.settings,
+      version: this.settingsVersion
+    });
+    return import_view.ViewPlugin.fromClass(
+      class {
+        constructor(view) {
+          this.lastSettingsVersion = getSnapshot().version;
+          this.decorations = this.buildDecorations(view);
+        }
+        update(update) {
+          const snap = getSnapshot();
+          if (update.docChanged || update.viewportChanged || update.selectionSet || this.lastSettingsVersion !== snap.version) {
+            this.lastSettingsVersion = snap.version;
+            this.decorations = this.buildDecorations(update.view);
+          }
+        }
+        buildDecorations(view) {
+          const snap = getSnapshot();
+          if (snap.settings.enableInlineCallouts === false || view.composing) {
+            return import_view.Decoration.none;
+          }
+          const builder = new import_state.RangeSetBuilder();
+          const doc = view.state.doc;
+          const selections = view.state.selection.ranges;
+          const continuous = Boolean(snap.settings.continuousIconAnimation);
+          const sig = String(snap.version);
+          const processedLines = /* @__PURE__ */ new Set();
+          for (const { from, to } of view.visibleRanges) {
+            let inFencedCode = false;
+            const startLineNum = doc.lineAt(from).number;
+            const fenceScanStart = Math.max(1, startLineNum - 120);
+            for (let ln = fenceScanStart; ln < startLineNum; ln++) {
+              if (/^\s*(?:```|~~~)/.test(doc.line(ln).text)) {
+                inFencedCode = !inFencedCode;
+              }
+            }
+            let line = doc.line(startLineNum);
+            while (line.from <= to) {
+              const lineText = line.text;
+              if (/^\s*(?:```|~~~)/.test(lineText)) {
+                inFencedCode = !inFencedCode;
+              } else if (!inFencedCode && !processedLines.has(line.number)) {
+                processedLines.add(line.number);
+                if (lineText.includes("[!") && !/^\s*(?:>\s*)+\[!/.test(lineText)) {
+                  const matches = findInlineCalloutMatches(lineText);
+                  for (let i = 0; i < matches.length; i++) {
+                    const m = matches[i];
+                    const absFrom = line.from + m.from;
+                    const absTo = line.from + m.to;
+                    let overlapsCursor = false;
+                    for (let s = 0; s < selections.length; s++) {
+                      const sel = selections[s];
+                      if (sel.from <= absTo && sel.to >= absFrom) {
+                        overlapsCursor = true;
+                        break;
+                      }
+                    }
+                    if (overlapsCursor) continue;
+                    builder.add(
+                      absFrom,
+                      absTo,
+                      import_view.Decoration.replace({
+                        widget: new InlineCalloutWidget(
+                          m,
+                          tokenEngine,
+                          continuous,
+                          sig
+                        )
+                      })
+                    );
+                  }
+                }
+              }
+              if (line.to >= doc.length) break;
+              line = doc.line(line.number + 1);
+            }
+          }
+          return builder.finish();
+        }
+      },
+      {
+        decorations: (v) => v.decorations
+      }
+    );
+  }
+};
+
 // src/modals/BaseScModal.ts
 var import_obsidian4 = require("obsidian");
 
@@ -3530,7 +4054,8 @@ var BaseScModal = class extends import_obsidian4.Modal {
       const switcher = topRow.createDiv({ cls: "sc-bento-mode-pill" });
       const modes = [
         { id: "single", label: "Single", icon: "file-text" },
-        { id: "multi", label: "Dashboard", icon: "generative-dashboard" }
+        { id: "multi", label: "Dashboard", icon: "generative-dashboard" },
+        { id: "inline", label: "Inline Pill", icon: "tag" }
       ];
       for (const m of modes) {
         const btn = switcher.createEl("button", {
@@ -3637,6 +4162,12 @@ var BaseScModal = class extends import_obsidian4.Modal {
       opts.onChange(next);
     };
     return row;
+  }
+  scrollBoardIntoView(boardEl) {
+    window.requestAnimationFrame(() => {
+      if (!boardEl.isConnected) return;
+      boardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
   }
   closeCurrentColorBoard() {
     if (this._activeColorBoardHost) {
@@ -3785,6 +4316,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
           opts.onChange(picked);
         }
       });
+      this.scrollBoardIntoView(boardHost);
     };
     textInput.addEventListener("input", () => {
       const v = textInput.value.trim();
@@ -3840,6 +4372,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
       const state = parseGradientIntoState(textInput.value);
       let activeStopIdx = null;
       const studio = opts.boardHost.createDiv({ cls: "sc-grad-studio" });
+      this.scrollBoardIntoView(opts.boardHost);
       const head = studio.createDiv({ cls: "sc-vcp-head" });
       head.createSpan({ text: "Gradient Studio \xB7 Multi-Stop Mixer", cls: "sc-vcp-head-title" });
       const liveBar = head.createDiv({ cls: "sc-grad-live-bar" });
@@ -4107,11 +4640,11 @@ var BaseScModal = class extends import_obsidian4.Modal {
       });
     }
     const titleField = topCtrl.createDiv({ cls: "sc-bento-field" });
-    titleField.createDiv({ text: "Header Title", cls: "sc-bento-sublabel" });
+    titleField.createDiv({ text: opts.isInlineMode ? "Pill Label" : "Header Title", cls: "sc-bento-sublabel" });
     const titleInput = titleField.createEl("input", {
       type: "text",
       value: draft.title,
-      placeholder: "Callout Title",
+      placeholder: opts.isInlineMode ? "Pill Label" : "Callout Title",
       cls: "sc-bento-input"
     });
     typeSelect.onchange = () => {
@@ -4127,7 +4660,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
       (_a2 = opts.onTitleInput) == null ? void 0 : _a2.call(opts, draft.title);
       opts.onChange();
     };
-    if (opts.showContentEditor !== false) {
+    if (!opts.isInlineMode && opts.showContentEditor !== false) {
       const editorComp = createMarkdownEditorWithToolbar({
         container: contentCard,
         app: this.app,
@@ -4146,7 +4679,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
   renderBentoTypographyCard(leftCol, draft, opts) {
     const typoCard = this.createBentoCard(leftCol, "Icon & Typography", "line-md-pencil-twotone");
     const iconField = typoCard.createDiv({ cls: "sc-bento-field-row" });
-    iconField.createDiv({ text: "Header Icon", cls: "sc-bento-label" });
+    iconField.createDiv({ text: opts.isInlineMode ? "Pill Icon" : "Header Icon", cls: "sc-bento-label" });
     const iconCtrls = iconField.createDiv({ cls: "sc-bento-icon-ctrls" });
     const pickBtn = iconCtrls.createEl("button", { type: "button", cls: "sc-bento-icon-btn" });
     const renderPickBtn = () => {
@@ -4201,23 +4734,25 @@ var BaseScModal = class extends import_obsidian4.Modal {
         opts.onChange();
       }
     );
-    const alignRow = typoCard.createDiv({ cls: "sc-bento-field-row" });
-    alignRow.createDiv({ text: "Alignment", cls: "sc-bento-label" });
-    const currentAlign = draft.center ? "all" : draft.titleCenter ? "title" : "left";
-    this.createSegmentedControl(
-      alignRow,
-      [
-        { value: "left", label: "Left" },
-        { value: "title", label: "Title" },
-        { value: "all", label: "All" }
-      ],
-      currentAlign,
-      (val) => {
-        draft.titleCenter = val === "title";
-        draft.center = val === "all";
-        opts.onChange();
-      }
-    );
+    if (!opts.isInlineMode) {
+      const alignRow = typoCard.createDiv({ cls: "sc-bento-field-row" });
+      alignRow.createDiv({ text: "Alignment", cls: "sc-bento-label" });
+      const currentAlign = draft.center ? "all" : draft.titleCenter ? "title" : "left";
+      this.createSegmentedControl(
+        alignRow,
+        [
+          { value: "left", label: "Left" },
+          { value: "title", label: "Title" },
+          { value: "all", label: "All" }
+        ],
+        currentAlign,
+        (val) => {
+          draft.titleCenter = val === "title";
+          draft.center = val === "all";
+          opts.onChange();
+        }
+      );
+    }
   }
   renderBentoBordersCard(rightCol, draft, opts) {
     const borderCard = this.createBentoCard(rightCol, "Borders & Layout", "line-md-grid-3-twotone");
@@ -4258,7 +4793,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
         opts.onChange();
       }
     });
-    if (opts.showColCount !== false) {
+    if (!opts.isInlineMode && opts.showColCount !== false) {
       const colRow = borderCard.createDiv({ cls: "sc-bento-field-row" });
       colRow.createDiv({ text: "List Columns", cls: "sc-bento-label" });
       this.createSegmentedControl(
@@ -4285,21 +4820,23 @@ var BaseScModal = class extends import_obsidian4.Modal {
         opts.onChange();
       }
     });
-    const foldRow = borderCard.createDiv({ cls: "sc-bento-field-row" });
-    foldRow.createDiv({ text: "Collapsible", cls: "sc-bento-label" });
-    this.createSegmentedControl(
-      foldRow,
-      [
-        { value: "", label: "None" },
-        { value: "+", label: "Open (+)" },
-        { value: "-", label: "Closed (-)" }
-      ],
-      draft.fold || "",
-      (val) => {
-        draft.fold = normalizeCalloutFold(val);
-        opts.onChange();
-      }
-    );
+    if (!opts.isInlineMode) {
+      const foldRow = borderCard.createDiv({ cls: "sc-bento-field-row" });
+      foldRow.createDiv({ text: "Collapsible", cls: "sc-bento-label" });
+      this.createSegmentedControl(
+        foldRow,
+        [
+          { value: "", label: "None" },
+          { value: "+", label: "Open (+)" },
+          { value: "-", label: "Closed (-)" }
+        ],
+        draft.fold || "",
+        (val) => {
+          draft.fold = normalizeCalloutFold(val);
+          opts.onChange();
+        }
+      );
+    }
   }
   renderBentoColorsCard(bottomSlot, draft, opts) {
     const paletteEntries = this.buildPaletteEntries(opts.settings);
@@ -4369,13 +4906,14 @@ var BaseScModal = class extends import_obsidian4.Modal {
 
 // src/modals/InsertCalloutModal.ts
 var InsertCalloutModal = class extends BaseScModal {
-  constructor(app, settings, editor, targetLine, plugin) {
+  constructor(app, settings, editor, targetLine, plugin, initialInlineMode = false) {
     var _a, _b, _c;
     super(app);
     this.liveCalloutWrapper = null;
     // Existing Callout Detection State
     this.existingRange = null;
     this.isEditingExisting = false;
+    this.isInlineMode = false;
     // Form State
     this.calloutType = "note";
     this.titleText = "Note";
@@ -4404,11 +4942,24 @@ var InsertCalloutModal = class extends BaseScModal {
     this.editor = editor;
     this.targetLine = targetLine;
     this.plugin = plugin;
+    this.isInlineMode = initialInlineMode;
+    this.tokenEngine = new StyleTokenEngine(settings);
     this.selectedText = editor.getSelection().trim();
     const detected = this.findCalloutAtCursor();
+    const inlineDetected = !detected ? this.findInlinePillAtCursor() : null;
     if (detected && this.parseExistingCallout(detected.text)) {
       this.existingRange = { from: detected.from, to: detected.to };
       this.isEditingExisting = true;
+    } else if (inlineDetected) {
+      this.isInlineMode = true;
+      this.isEditingExisting = true;
+      this.existingRange = {
+        from: { line: inlineDetected.line, ch: inlineDetected.match.from },
+        to: { line: inlineDetected.line, ch: inlineDetected.match.to }
+      };
+      this.calloutType = inlineDetected.match.type;
+      this.titleText = inlineDetected.match.label;
+      this.applyPresetAndMetadata(inlineDetected.match.type, inlineDetected.match.metadata);
     } else {
       this.contentText = this.selectedText || "Callout content goes here...";
       const presetKey = ((_a = this.settings.defaultPreset) != null ? _a : "obsidian-glass").trim().toLowerCase();
@@ -4452,30 +5003,56 @@ var InsertCalloutModal = class extends BaseScModal {
     }
     return findCalloutBlockAtCursor(this.editor, TOP_CALLOUT_HEADER_RE, this.targetLine);
   }
-  parseExistingCallout(markdown) {
+  findInlinePillAtCursor() {
     var _a;
-    const lines = markdown.split("\n");
-    if (lines.length === 0) return false;
-    const headerLine = lines[0];
-    const headMatch = headerLine.match(SINGLE_CALLOUT_HEADER_RE);
-    if (!headMatch) return false;
-    const rawType = headMatch[1].trim();
-    if (rawType.toLowerCase() === "multi-callout") {
-      return false;
+    const cursor = this.editor.getCursor();
+    const lineNum = (_a = this.targetLine) != null ? _a : cursor.line;
+    const lineText = this.editor.getLine(lineNum);
+    if (!lineText || !lineText.includes("[!")) return null;
+    const matches = findInlineCalloutMatches(lineText);
+    if (matches.length === 0) return null;
+    const fromCh = this.editor.getCursor("from").ch;
+    const toCh = this.editor.getCursor("to").ch;
+    for (const match of matches) {
+      if (cursor.ch >= match.from && cursor.ch <= match.to) {
+        return { match, line: lineNum };
+      }
+      if (fromCh !== toCh && fromCh <= match.to && toCh >= match.from) {
+        return { match, line: lineNum };
+      }
     }
-    this.calloutType = rawType;
-    const pipeMeta = headMatch[2] ? headMatch[2].trim() : "";
-    this.fold = normalizeCalloutFold(headMatch[3]);
-    let rawTitle = headMatch[4] ? headMatch[4].trim() : "";
-    let metaStr = pipeMeta;
-    const extracted = extractMetadata(rawTitle, (this.settings.customLayouts || []).map((l) => l.name));
-    if (extracted) {
-      metaStr = metaStr ? `${metaStr}, ${extracted.content}` : extracted.content;
-      rawTitle = extracted.title;
+    return null;
+  }
+  applyPresetAndMetadata(typeName, metaStr) {
+    var _a, _b;
+    const lower = typeName.toLowerCase();
+    const std = ((_a = this.settings.standardStyles) == null ? void 0 : _a[lower]) || DEFAULT_STANDARD_STYLES[lower];
+    if (std) {
+      this.bgColor = std.bg;
+      this.borderColor = std.border;
+      this.iconName = std.icon;
     }
-    this.titleText = rawTitle || this.calloutType.charAt(0).toUpperCase() + this.calloutType.slice(1);
-    const bodyLines = lines.slice(1).map((l) => l.replace(/^\s*>\s?/, ""));
-    this.contentText = bodyLines.join("\n");
+    const custom = (this.settings.customStyles || []).find((s) => s.name.toLowerCase() === lower);
+    if (custom) {
+      this.bgColor = custom.bg || "#448aff";
+      this.borderColor = custom.border || "#448aff";
+      this.textColor = custom.text || "";
+      this.linkColor = custom.link || "";
+      this.titleColor = custom.titleColor || "";
+      this.iconColor = custom.iconColor || "";
+      this.iconName = custom.icon || "pencil";
+      this.font = custom.font || "";
+      this.fontSize = (_b = custom.fontSize) != null ? _b : 3;
+      this.borderWidth = custom.borderWidth || "1px";
+      this.borderStyle = custom.borderStyle || "solid";
+      this.borderRadius = custom.borderRadius || "8px";
+      this.neon = custom.neon || "";
+      this.gradient = custom.gradient || "";
+      this.compact = !!custom.compact;
+      this.center = !!custom.center;
+      this.titleCenter = !!custom.titleCenter;
+      this.noIcon = !!custom.noIcon;
+    }
     if (metaStr) {
       const parsed = parseMetadata(
         metaStr,
@@ -4503,35 +5080,32 @@ var InsertCalloutModal = class extends BaseScModal {
       if (cfg.center !== void 0) this.center = cfg.center;
       if (cfg.titleCenter !== void 0) this.titleCenter = cfg.titleCenter;
       if (cfg.noIcon !== void 0) this.noIcon = cfg.noIcon;
-    } else {
-      const std = DEFAULT_STANDARD_STYLES[this.calloutType.toLowerCase()];
-      if (std) {
-        this.bgColor = std.bg;
-        this.borderColor = std.border;
-        this.iconName = std.icon;
-      }
-      const custom = this.settings.customStyles.find((s) => s.name.toLowerCase() === this.calloutType.toLowerCase());
-      if (custom) {
-        this.bgColor = custom.bg || "#448aff";
-        this.borderColor = custom.border || "#448aff";
-        this.textColor = custom.text || "";
-        this.linkColor = custom.link || "";
-        this.titleColor = custom.titleColor || "";
-        this.iconColor = custom.iconColor || "";
-        this.iconName = custom.icon || "pencil";
-        this.font = custom.font || "";
-        this.fontSize = (_a = custom.fontSize) != null ? _a : 3;
-        this.borderWidth = custom.borderWidth || "1px";
-        this.borderStyle = custom.borderStyle || "solid";
-        this.borderRadius = custom.borderRadius || "8px";
-        this.neon = custom.neon || "";
-        this.gradient = custom.gradient || "";
-        this.compact = !!custom.compact;
-        this.center = !!custom.center;
-        this.titleCenter = !!custom.titleCenter;
-        this.noIcon = !!custom.noIcon;
-      }
     }
+  }
+  parseExistingCallout(markdown) {
+    const lines = markdown.split("\n");
+    if (lines.length === 0) return false;
+    const headerLine = lines[0];
+    const headMatch = headerLine.match(SINGLE_CALLOUT_HEADER_RE);
+    if (!headMatch) return false;
+    const rawType = headMatch[1].trim();
+    if (rawType.toLowerCase() === "multi-callout") {
+      return false;
+    }
+    this.calloutType = rawType;
+    const pipeMeta = headMatch[2] ? headMatch[2].trim() : "";
+    this.fold = normalizeCalloutFold(headMatch[3]);
+    let rawTitle = headMatch[4] ? headMatch[4].trim() : "";
+    let metaStr = pipeMeta;
+    const extracted = extractMetadata(rawTitle, (this.settings.customLayouts || []).map((l) => l.name));
+    if (extracted) {
+      metaStr = metaStr ? `${metaStr}, ${extracted.content}` : extracted.content;
+      rawTitle = extracted.title;
+    }
+    this.titleText = rawTitle || this.calloutType.charAt(0).toUpperCase() + this.calloutType.slice(1);
+    const bodyLines = lines.slice(1).map((l) => l.replace(/^\s*>\s?/, ""));
+    this.contentText = bodyLines.join("\n");
+    this.applyPresetAndMetadata(this.calloutType, metaStr);
     return true;
   }
   onOpen() {
@@ -4545,10 +5119,10 @@ var InsertCalloutModal = class extends BaseScModal {
     this.closeSuggesters();
     const header = this.renderStudioHeader(contentEl, {
       icon: this.iconName || "line-md-compass-loop",
-      title: this.isEditingExisting ? "Edit Callout" : "Callout Studio",
-      subtitle: `Type: [!${this.calloutType}]`,
+      title: this.isEditingExisting ? this.isInlineMode ? "Edit Inline Pill" : "Edit Callout" : this.isInlineMode ? "Inline Callout Pill" : "Callout Studio",
+      subtitle: this.isInlineMode ? `Inline: [!${this.calloutType}: ${this.titleText || "Label"}]` : `Type: [!${this.calloutType}]`,
       badge: this.isEditingExisting ? "Editing" : void 0,
-      activeMode: "single",
+      activeMode: this.isInlineMode ? "inline" : "single",
       onSwitchMode: (mode) => {
         if (mode === "multi") {
           this.closeSuggesters();
@@ -4558,6 +5132,9 @@ var InsertCalloutModal = class extends BaseScModal {
             existingRange: this.existingRange,
             plugin: this.plugin
           }).open();
+        } else if (mode === "inline" || mode === "single") {
+          this.isInlineMode = mode === "inline";
+          this.renderModal();
         }
       }
     });
@@ -4569,6 +5146,7 @@ var InsertCalloutModal = class extends BaseScModal {
     const draft = this.toDraft();
     this.renderUniversalCalloutBento(grid, draft, {
       settings: this.settings,
+      isInlineMode: this.isInlineMode,
       editorRows: 3,
       contentPlaceholder: "Type callout content, [[links]], #tags, or lists...",
       onChange: () => {
@@ -4601,7 +5179,7 @@ var InsertCalloutModal = class extends BaseScModal {
           ).open();
         }
       },
-      primaryLabel: this.isEditingExisting ? "Update Callout" : "Insert Into Note",
+      primaryLabel: this.isInlineMode ? this.isEditingExisting ? "Update Inline Pill" : "Insert Inline Pill" : this.isEditingExisting ? "Update Callout" : "Insert Into Note",
       primaryIcon: "line-md-document-add-twotone",
       onCancel: () => this.close(),
       onPrimary: () => {
@@ -4712,6 +5290,28 @@ var InsertCalloutModal = class extends BaseScModal {
   updateLivePreview() {
     if (!this.liveCalloutWrapper) return;
     this.liveCalloutWrapper.empty();
+    if (this.isInlineMode) {
+      const serialized = serializeMetadata(this.draftToCalloutConfig(this.toDraft(), this.settings));
+      const sub = this.modalEl.querySelector(".sc-bento-subtitle");
+      if (sub) {
+        sub.textContent = `Inline: [!${this.calloutType}: ${this.titleText || "Label"}]`;
+      }
+      const previewSentence = this.liveCalloutWrapper.createDiv({ cls: "sc-inline-preview-row" });
+      previewSentence.createSpan({ text: "Preview in sentence: " });
+      const pill = buildInlineCalloutPill(
+        {
+          from: 0,
+          to: 0,
+          type: this.calloutType,
+          metadata: serialized,
+          label: this.titleText || "Label"
+        },
+        this.tokenEngine,
+        Boolean(this.settings.continuousIconAnimation)
+      );
+      previewSentence.appendChild(pill);
+      return;
+    }
     renderUnifiedCalloutNode({
       app: this.app,
       component: this.resetPreviewComponent(),
@@ -4727,6 +5327,17 @@ var InsertCalloutModal = class extends BaseScModal {
   insertCallout() {
     const serialized = serializeMetadata(this.draftToCalloutConfig(this.toDraft(), this.settings));
     const metaStr = serialized ? ` (${serialized})` : "";
+    if (this.isInlineMode) {
+      const pillMarkdown = `[!${this.calloutType}${metaStr}: ${this.titleText || "Label"}]`;
+      if (this.existingRange) {
+        this.editor.replaceRange(pillMarkdown, this.existingRange.from, this.existingRange.to);
+        new import_obsidian5.Notice("Inline Callout Pill updated!");
+      } else {
+        this.editor.replaceSelection(pillMarkdown);
+        new import_obsidian5.Notice("Inserted Inline Callout Pill!");
+      }
+      return;
+    }
     const foldToken = normalizeCalloutFold(this.fold);
     const header = `> [!${this.calloutType}]${foldToken}${metaStr} ${this.titleText}
 `;
@@ -5783,10 +6394,17 @@ var MultiColumnBuilderModal = class extends BaseScModal {
       badge: badgeText,
       activeMode: this.editor ? "multi" : void 0,
       onSwitchMode: this.editor ? (mode) => {
-        if (mode === "single") {
+        if (mode === "single" || mode === "inline") {
           this.closeSuggesters();
           this.close();
-          new InsertCalloutModal(this.app, this.settings, this.editor, void 0, this.pluginInstance).open();
+          new InsertCalloutModal(
+            this.app,
+            this.settings,
+            this.editor,
+            void 0,
+            this.pluginInstance,
+            mode === "inline"
+          ).open();
         }
       } : void 0
     });
@@ -6877,6 +7495,12 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
         await this.plugin.saveSettings();
       })();
     }));
+    new import_obsidian7.Setting(defaultsCard).setName("Inline Callout Pills").setDesc("Render mid-sentence [!type: label] tokens as styled inline pills in Reading View and Live Preview.").addToggle((t) => t.setValue(this.plugin.settings.enableInlineCallouts !== false).onChange((val) => {
+      void (async () => {
+        this.plugin.settings.enableInlineCallouts = val;
+        await this.plugin.saveSettings();
+      })();
+    }));
     const cmdCard = this.createBentoSection(stack, {
       title: "Command Palette & Hotkeys",
       icon: "terminal",
@@ -7529,18 +8153,35 @@ ${boxLines}
 var CalloutEditorSuggest = class extends import_obsidian8.EditorSuggest {
   constructor(app, getSettings) {
     super(app);
+    this.isInlineTrigger = false;
     this.getSettings = getSettings;
   }
   onTrigger(cursor, editor, _file) {
     const line = editor.getLine(cursor.line);
     const beforeCursor = line.slice(0, cursor.ch);
-    const match = /^(\s*(?:>\s*)+)\[!([^\s\]|()]*)$/.exec(beforeCursor);
-    if (!match) return null;
-    return {
-      start: { line: cursor.line, ch: match[1].length },
-      end: cursor,
-      query: match[2] || ""
-    };
+    const blockMatch = /^(\s*(?:>\s*)+)\[!([^\s\]|()]*)$/.exec(beforeCursor);
+    if (blockMatch) {
+      this.isInlineTrigger = false;
+      return {
+        start: { line: cursor.line, ch: blockMatch[1].length },
+        end: cursor,
+        query: blockMatch[2] || ""
+      };
+    }
+    if (this.getSettings().enableInlineCallouts !== false) {
+      const inlineMatch = /\[!([^\s\]|():]*)$/.exec(beforeCursor);
+      if (inlineMatch) {
+        const startCh = beforeCursor.length - inlineMatch[0].length;
+        if (startCh > 0 && beforeCursor[startCh - 1] === "\\") return null;
+        this.isInlineTrigger = true;
+        return {
+          start: { line: cursor.line, ch: startCh },
+          end: cursor,
+          query: inlineMatch[1] || ""
+        };
+      }
+    }
+    return null;
   }
   getSuggestions(context) {
     const settings = this.getSettings();
@@ -7556,16 +8197,18 @@ var CalloutEditorSuggest = class extends import_obsidian8.EditorSuggest {
         badge: "Preset"
       });
     }
-    for (const layout of settings.customLayouts || []) {
-      if (!(layout == null ? void 0 : layout.name)) continue;
-      items.push({
-        kind: "layout",
-        id: layout.name,
-        icon: "layout-grid",
-        color: "#818cf8",
-        badge: `${layout.cols}\xD7${layout.rows} Layout`,
-        layout
-      });
+    if (!this.isInlineTrigger) {
+      for (const layout of settings.customLayouts || []) {
+        if (!(layout == null ? void 0 : layout.name)) continue;
+        items.push({
+          kind: "layout",
+          id: layout.name,
+          icon: "layout-grid",
+          color: "#818cf8",
+          badge: `${layout.cols}\xD7${layout.rows} Layout`,
+          layout
+        });
+      }
     }
     const stdMap = { ...DEFAULT_STANDARD_STYLES, ...settings.standardStyles || {} };
     for (const [key, style] of Object.entries(stdMap)) {
@@ -7608,6 +8251,12 @@ var CalloutEditorSuggest = class extends import_obsidian8.EditorSuggest {
       const markdown = buildLayoutMarkdown(item.layout);
       const lineStart = { line: start.line, ch: 0 };
       editor.replaceRange(markdown, lineStart, replaceEnd);
+      return;
+    }
+    if (this.isInlineTrigger) {
+      const inserted2 = `[!${item.id}: ]`;
+      editor.replaceRange(inserted2, start, replaceEnd);
+      editor.setCursor({ line: start.line, ch: start.ch + inserted2.length - 1 });
       return;
     }
     const afterBracket = lineText.slice(replaceEnd.ch);
@@ -7754,6 +8403,7 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
     registerAnimatedUiIcons();
     await this.loadSettings();
     this.processor = new CalloutProcessor(this.settings);
+    this.inlineEngine = new InlineCalloutEngine(this.settings);
     this.changelogService = new ChangelogService({
       app: this.app,
       getVersion: () => this.manifest.version,
@@ -7763,6 +8413,7 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
     this.addSettingTab(new SpecialCalloutsSettingTab(this.app, this));
     this.registerCommands();
     this.registerEditorSuggest(new CalloutEditorSuggest(this.app, () => this.settings));
+    this.registerEditorExtension(this.inlineEngine.createEditorExtension());
     this.registerMarkdownPostProcessor((element) => {
       var _a;
       if ((_a = element.classList) == null ? void 0 : _a.contains("callout")) {
@@ -7772,6 +8423,7 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
       for (let i = 0; i < nested.length; i++) {
         this.processor.processCallout(nested[i]);
       }
+      this.inlineEngine.processReadingView(element);
     });
     const pendingNodes = /* @__PURE__ */ new Set();
     let rafId = null;
@@ -8011,6 +8663,9 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
     if (this.processor) {
       this.processor.updateSettings(this.settings);
       this.processor.reprocessContainer(this.app.workspace.containerEl);
+    }
+    if (this.inlineEngine) {
+      this.inlineEngine.updateSettings(this.settings);
     }
   }
 };

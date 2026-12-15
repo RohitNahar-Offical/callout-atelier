@@ -1042,10 +1042,17 @@ export class MultiColumnBuilderModal extends BaseScModal {
             activeMode: this.editor ? 'multi' : undefined,
             onSwitchMode: this.editor
                 ? (mode) => {
-                    if (mode === 'single') {
+                    if (mode === 'single' || mode === 'inline') {
                         this.closeSuggesters();
                         this.close();
-                        new InsertCalloutModal(this.app, this.settings, this.editor, undefined, this.pluginInstance).open();
+                        new InsertCalloutModal(
+                            this.app,
+                            this.settings,
+                            this.editor,
+                            undefined,
+                            this.pluginInstance,
+                            mode === 'inline'
+                        ).open();
                     }
                 }
                 : undefined

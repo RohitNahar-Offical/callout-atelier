@@ -84,6 +84,7 @@ export interface SpecialCalloutsSettings {
     defaultPreset?: string;
     lastVersion?: string;
     continuousIconAnimation?: boolean;
+    enableInlineCallouts?: boolean;
 }
 
 /**

@@ -27,7 +27,7 @@ __export(main_exports, {
   default: () => SpecialCallouts
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian12 = require("obsidian");
+var import_obsidian15 = require("obsidian");
 
 // src/constants.ts
 var BG_TINT_OPACITY = 15;
@@ -552,15 +552,144 @@ function buildStarterCustomLayouts() {
     boxes: layout.boxes ? layout.boxes.map((box) => ({ ...box })) : void 0
   }));
 }
+var STARTER_INLINE_PRESETS = [
+  {
+    name: "verified-badge",
+    bg: "#064e3b",
+    border: "#10b981",
+    titleColor: "#a7f3d0",
+    text: "#ecfdf5",
+    link: "#6ee7b7",
+    icon: "check-circle-2",
+    iconColor: "#34d399",
+    neon: "#10b981",
+    fontSize: 2,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderRadius: "999px"
+  },
+  {
+    name: "cyber-alert",
+    bg: "#090d16",
+    border: "#00f2ff",
+    titleColor: "#67e8f9",
+    text: "#ecfeff",
+    link: "#22d3ee",
+    icon: "zap",
+    iconColor: "#00f2ff",
+    neon: "#00f2ff",
+    font: "mono",
+    fontSize: 2,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderRadius: "6px"
+  },
+  {
+    name: "glass-chip",
+    bg: "#1e1b4b",
+    border: "#818cf8",
+    titleColor: "#e0e7ff",
+    text: "#e2e8f0",
+    link: "#a5b4fc",
+    icon: "sparkles",
+    iconColor: "#c084fc",
+    gradient: "linear-gradient(135deg, rgba(99, 102, 241, 0.24) 0%, rgba(168, 85, 247, 0.16) 100%)",
+    fontSize: 3,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderRadius: "999px"
+  },
+  {
+    name: "draft-note",
+    bg: "#451a03",
+    border: "#f59e0b",
+    titleColor: "#fde68a",
+    text: "#fef3c7",
+    link: "#fcd34d",
+    icon: "pencil",
+    iconColor: "#fbbf24",
+    font: "hand",
+    fontSize: 3,
+    borderWidth: "1.5px",
+    borderStyle: "dashed",
+    borderRadius: "8px"
+  },
+  {
+    name: "editorial-tag",
+    bg: "#1c1917",
+    border: "#a8a29e",
+    titleColor: "#f5f5f4",
+    text: "#e7e5e4",
+    link: "#d6d3d1",
+    icon: "bookmark",
+    iconColor: "#d6d3d1",
+    font: "serif",
+    fontSize: 3,
+    borderWidth: "3px",
+    borderStyle: "double",
+    borderRadius: "4px"
+  },
+  {
+    name: "hot-fix",
+    bg: "#4c0519",
+    border: "#fb7185",
+    titleColor: "#fecdd3",
+    text: "#fff1f2",
+    link: "#fda4af",
+    icon: "flame",
+    iconColor: "#fb7185",
+    neon: "#fb7185",
+    fontSize: 2,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderRadius: "999px",
+    compact: true
+  },
+  {
+    name: "aurora-pill",
+    bg: "#0f172a",
+    border: "#2dd4bf",
+    titleColor: "#ccfbf1",
+    text: "#f0fdfa",
+    link: "#5eead4",
+    icon: "wand-2",
+    iconColor: "#5eead4",
+    gradient: "linear-gradient(120deg, rgba(14, 165, 233, 0.24) 0%, rgba(45, 212, 191, 0.20) 50%, rgba(168, 85, 247, 0.22) 100%)",
+    fontSize: 3,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderRadius: "999px"
+  },
+  {
+    name: "blueprint-ref",
+    bg: "#0f172a",
+    border: "#38bdf8",
+    titleColor: "#bae6fd",
+    text: "#e0f2fe",
+    link: "#7dd3fc",
+    icon: "compass",
+    iconColor: "#38bdf8",
+    font: "mono",
+    fontSize: 2,
+    borderWidth: "1.5px",
+    borderStyle: "dashed",
+    borderRadius: "6px"
+  }
+];
+function buildStarterInlinePresets() {
+  return STARTER_INLINE_PRESETS.map((preset) => ({ ...preset }));
+}
 var DEFAULT_SETTINGS = {
   customColors: [],
   standardColors: { ...DEFAULT_STANDARD_COLORS },
   customStyles: buildStarterCalloutStyles(),
+  inlinePresets: buildStarterInlinePresets(),
   standardStyles: { ...DEFAULT_STANDARD_STYLES },
   customLayouts: buildStarterCustomLayouts(),
   defaultPreset: "obsidian-glass",
   lastVersion: "",
-  continuousIconAnimation: false
+  continuousIconAnimation: false,
+  enableInlineCallouts: true
 };
 
 // src/utils.ts
@@ -637,8 +766,8 @@ function neonStyles(color) {
   const glow = (percent) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
   const result = {
     "--sc-neon-border": `2px solid ${color}`,
-    // 25% / 12% match the alpha the old hex suffixes produced (0x40, 0x20)
-    "--sc-neon-shadow": `0 0 8px 2px ${glow(25)}, inset 0 0 8px 2px ${glow(12)}`
+    // Two-layer outer glow radiating outside the border without eating into inner colors
+    "--sc-neon-shadow": `0 0 6px 1px ${glow(45)}, 0 0 14px 3px ${glow(28)}`
   };
   if (neonCache.size >= 100) {
     for (const firstKey of neonCache.keys()) {
@@ -1442,6 +1571,13 @@ function renderNormalizedIcon(iconEl, iconName, options) {
 var UI_TEMPLATE_CACHE_MAX = 100;
 var uiIconTemplateCache = /* @__PURE__ */ new Map();
 var uiSvgInstanceSeq = 0;
+var uiPlayOnMountEnabled = true;
+function clearUiIconCache() {
+  uiIconTemplateCache.clear();
+}
+function setUiIconPlayOnMount(enabled) {
+  uiPlayOnMountEnabled = enabled;
+}
 function cloneWithScopedSmilIds(template) {
   const clone = template.cloneNode(true);
   const idNodes = clone.querySelectorAll("[id]");
@@ -1471,6 +1607,21 @@ function cloneWithScopedSmilIds(template) {
       }
       if (updated !== val) {
         anim.setAttribute(attr, updated);
+      }
+    }
+  }
+  const urlRefNodes = clone.querySelectorAll("[mask], [clip-path], [fill], [stroke], [filter]");
+  for (let i = 0; i < urlRefNodes.length; i++) {
+    const node = urlRefNodes[i];
+    for (const attr of ["mask", "clip-path", "fill", "stroke", "filter"]) {
+      const val = node.getAttribute(attr);
+      if (!val || !val.includes("url(#")) continue;
+      let updated = val;
+      for (const [oldId, newId] of idMap) {
+        updated = updated.split(`url(#${oldId})`).join(`url(#${newId})`);
+      }
+      if (updated !== val) {
+        node.setAttribute(attr, updated);
       }
     }
   }
@@ -1509,8 +1660,14 @@ function renderUiIcon(iconEl, iconName) {
   iconEl.addClass("sc-has-animated-icon");
   let activeSvg = cloneWithScopedSmilIds(template);
   iconEl.appendChild(activeSvg);
+  if (!uiPlayOnMountEnabled) {
+    const svgRoot = activeSvg;
+    if (typeof svgRoot.setCurrentTime === "function") {
+      svgRoot.setCurrentTime(10);
+    }
+  }
   const triggerEl = iconEl.closest(
-    "button, .sc-nav-tab, .sc-sub-tab, .sc-action-btn, .sc-settings-bento-head, .sc-settings-alert, .sc-bento-card-head, .sc-bento-header-top, .sc-card-item, .sc-standard-card, .sc-settings-list-row"
+    "button, .sc-nav-tab, .sc-sub-tab, .sc-action-btn, .sc-settings-bento-head, .sc-bento-card-head"
   ) || iconEl;
   let lastReplayAt = 0;
   const replay = () => {
@@ -1924,6 +2081,7 @@ var CalloutProcessor = class {
    * Applies configuration to callout element with single-pass batched setCssProps
    */
   applyConfig(calloutEl, config) {
+    var _a, _b;
     const cssProps = {};
     if (config.bg) {
       cssProps["--sc-bg-color"] = createTransparentBg(config.bg, BG_TINT_OPACITY);
@@ -2003,6 +2161,9 @@ var CalloutProcessor = class {
     if (config.neon) {
       Object.assign(cssProps, neonStyles(config.neon));
       calloutEl.setAttribute("data-sc-neon", "");
+      (_a = calloutEl.closest(".cm-callout, .cm-embed-block")) == null ? void 0 : _a.setAttribute("data-sc-neon-host", "");
+    } else {
+      (_b = calloutEl.closest(".cm-callout, .cm-embed-block")) == null ? void 0 : _b.removeAttribute("data-sc-neon-host");
     }
     if (config.gradient) {
       const grad = this.resolveGradientValue(config.gradient);
@@ -2339,7 +2500,224 @@ var CalloutProcessor = class {
 };
 
 // src/settings/SettingsTab.ts
-var import_obsidian7 = require("obsidian");
+var import_obsidian10 = require("obsidian");
+
+// src/core/StyleTokenEngine.ts
+var INLINE_FONT_SIZES = {
+  1: "0.76em",
+  2: "0.84em",
+  3: "0.92em",
+  4: "1.05em",
+  5: "1.18em"
+};
+var TOKEN_CACHE_MAX = 200;
+var StyleTokenEngine = class {
+  constructor(settings) {
+    this.customStylesByKey = /* @__PURE__ */ new Map();
+    this.inlinePresetsByKey = /* @__PURE__ */ new Map();
+    this.tokenCache = /* @__PURE__ */ new Map();
+    this.settings = settings;
+    this.rebuildStyleIndex(settings);
+  }
+  updateSettings(settings) {
+    this.settings = settings;
+    this.tokenCache.clear();
+    this.rebuildStyleIndex(settings);
+  }
+  cleanup() {
+    this.tokenCache.clear();
+    this.customStylesByKey.clear();
+    this.inlinePresetsByKey.clear();
+  }
+  rebuildStyleIndex(settings) {
+    this.customStylesByKey.clear();
+    for (const style of settings.customStyles || []) {
+      if (style == null ? void 0 : style.name) {
+        this.customStylesByKey.set(style.name.toLowerCase(), style);
+      }
+    }
+    this.inlinePresetsByKey.clear();
+    for (const style of settings.inlinePresets || []) {
+      if (style == null ? void 0 : style.name) {
+        this.inlinePresetsByKey.set(style.name.toLowerCase(), style);
+      }
+    }
+  }
+  /**
+   * Resolves a callout type / preset name to its base CalloutStyle if one exists.
+   */
+  resolveBaseStyle(typeName) {
+    var _a;
+    const lower = (typeName || "note").trim().toLowerCase();
+    const inlineMatch = this.inlinePresetsByKey.get(lower);
+    if (inlineMatch) {
+      return { canonicalType: lower, baseStyle: inlineMatch };
+    }
+    const customMatch = this.customStylesByKey.get(lower);
+    if (customMatch) {
+      return { canonicalType: lower, baseStyle: customMatch };
+    }
+    const canonical = resolveCalloutType(lower);
+    const stdMatch = ((_a = this.settings.standardStyles) == null ? void 0 : _a[canonical]) || DEFAULT_STANDARD_STYLES[canonical] || null;
+    return { canonicalType: canonical, baseStyle: stdMatch };
+  }
+  /**
+   * Resolves complete CSS custom properties, attributes, and icon for an inline callout token.
+   */
+  resolveInlineCallout(typeName, rawMetadata = "") {
+    const cacheKey = `${typeName}\0${rawMetadata}`;
+    const cached = this.tokenCache.get(cacheKey);
+    if (cached) {
+      this.tokenCache.delete(cacheKey);
+      this.tokenCache.set(cacheKey, cached);
+      return cached;
+    }
+    const { canonicalType, baseStyle } = this.resolveBaseStyle(typeName);
+    let config = null;
+    let styleOverride = baseStyle;
+    if (rawMetadata.trim()) {
+      const parsed = parseMetadata(
+        rawMetadata,
+        this.settings.standardColors,
+        this.settings.customColors
+      );
+      config = parsed.config;
+      if (parsed.styleParam) {
+        const manual = this.customStylesByKey.get(parsed.styleParam.toLowerCase());
+        if (manual) styleOverride = manual;
+      }
+    }
+    const cssProps = {};
+    const attrs = {
+      "data-callout": canonicalType
+    };
+    const resolveVal = (val) => val ? resolveColor(val, this.settings.standardColors, this.settings.customColors) : "";
+    if (styleOverride) {
+      if (styleOverride.bg) {
+        cssProps["--sc-inline-bg"] = createTransparentBg(resolveVal(styleOverride.bg), BG_TINT_OPACITY);
+      }
+      if (styleOverride.border) {
+        cssProps["--sc-inline-border"] = resolveVal(styleOverride.border);
+      }
+      const effectiveText = styleOverride.titleColor || styleOverride.text;
+      if (effectiveText) {
+        cssProps["--sc-inline-text"] = resolveVal(effectiveText);
+      }
+      if (styleOverride.iconColor || styleOverride.titleColor || styleOverride.border) {
+        cssProps["--sc-inline-icon"] = resolveVal(
+          styleOverride.iconColor || styleOverride.titleColor || styleOverride.border
+        );
+      }
+      if (styleOverride.gradient) {
+        const grad = resolveGradientCss(
+          styleOverride.gradient,
+          this.settings.standardColors,
+          this.settings.customColors
+        );
+        if (grad) {
+          cssProps["--sc-inline-gradient"] = grad;
+          attrs["data-sc-gradient"] = "";
+        }
+      }
+      if (styleOverride.neon) {
+        const neonColor = resolveVal(styleOverride.neon);
+        const neon = neonStyles(neonColor);
+        if (!cssProps["--sc-inline-border"]) {
+          cssProps["--sc-inline-border"] = neonColor;
+        }
+        cssProps["--sc-inline-glow"] = neon["--sc-neon-shadow"];
+        attrs["data-sc-neon"] = "";
+      }
+      if (styleOverride.font && styleOverride.font !== "default") {
+        attrs["data-sc-font"] = styleOverride.font;
+      }
+      if (styleOverride.fontSize && INLINE_FONT_SIZES[styleOverride.fontSize]) {
+        cssProps["--sc-inline-font-size"] = INLINE_FONT_SIZES[styleOverride.fontSize];
+      }
+      if (styleOverride.borderWidth) {
+        cssProps["--sc-inline-bw"] = toPx(styleOverride.borderWidth);
+      }
+      if (styleOverride.borderStyle) {
+        cssProps["--sc-inline-bs"] = styleOverride.borderStyle;
+      }
+      if (styleOverride.borderRadius) {
+        cssProps["--sc-inline-radius"] = toPx(styleOverride.borderRadius);
+      }
+      if (styleOverride.compact) {
+        attrs["data-sc-compact"] = "";
+      }
+    }
+    if (config) {
+      if (config.bg) {
+        cssProps["--sc-inline-bg"] = createTransparentBg(config.bg, BG_TINT_OPACITY);
+      }
+      if (config.border) {
+        if (config.border === "none") {
+          attrs["data-sc-no-border"] = "";
+        } else {
+          cssProps["--sc-inline-border"] = config.border;
+        }
+      }
+      if (config.titleColor || config.text) {
+        cssProps["--sc-inline-text"] = config.titleColor || config.text;
+      }
+      if (config.iconColor) {
+        cssProps["--sc-inline-icon"] = config.iconColor;
+      }
+      if (config.gradient) {
+        const grad = resolveGradientCss(
+          config.gradient,
+          this.settings.standardColors,
+          this.settings.customColors
+        );
+        if (grad) {
+          cssProps["--sc-inline-gradient"] = grad;
+          attrs["data-sc-gradient"] = "";
+        }
+      }
+      if (config.neon) {
+        const neon = neonStyles(config.neon);
+        if (!cssProps["--sc-inline-border"]) {
+          cssProps["--sc-inline-border"] = config.neon;
+        }
+        cssProps["--sc-inline-glow"] = neon["--sc-neon-shadow"];
+        attrs["data-sc-neon"] = "";
+      }
+      if (config.font && config.font !== "default") {
+        attrs["data-sc-font"] = config.font;
+      }
+      if (config.fontSize && INLINE_FONT_SIZES[config.fontSize]) {
+        cssProps["--sc-inline-font-size"] = INLINE_FONT_SIZES[config.fontSize];
+      }
+      if (config.borderWidth) {
+        cssProps["--sc-inline-bw"] = toPx(config.borderWidth);
+      }
+      if (config.borderStyle) {
+        cssProps["--sc-inline-bs"] = config.borderStyle;
+      }
+      if (config.radius) {
+        cssProps["--sc-inline-radius"] = toPx(config.radius);
+      }
+      if (config.compact) {
+        attrs["data-sc-compact"] = "";
+      }
+    }
+    const noIcon = Boolean((config == null ? void 0 : config.noIcon) || (styleOverride == null ? void 0 : styleOverride.noIcon));
+    const icon = noIcon ? "" : (config == null ? void 0 : config.icon) || (styleOverride == null ? void 0 : styleOverride.icon) || "info";
+    const result = { canonicalType, icon, noIcon, cssProps, attrs };
+    if (this.tokenCache.size >= TOKEN_CACHE_MAX) {
+      for (const firstKey of this.tokenCache.keys()) {
+        this.tokenCache.delete(firstKey);
+        break;
+      }
+    }
+    this.tokenCache.set(cacheKey, result);
+    return result;
+  }
+};
+
+// src/modals/BaseScModal.ts
+var import_obsidian4 = require("obsidian");
 
 // src/ui/UIComponents.ts
 var import_obsidian2 = require("obsidian");
@@ -2795,6 +3173,60 @@ function formatListColumns(container, colCount) {
   }
 }
 
+// src/utils/colorMath.ts
+function hexToHsv(hex) {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return { h: 217, s: 73, v: 100 };
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = (g - b) / d % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  const s = max === 0 ? 0 : d / max * 100;
+  const v = max * 100;
+  return { h: Math.round(h), s: Math.round(s), v: Math.round(v) };
+}
+function hsvToHex(h, s, v) {
+  const sNorm = Math.max(0, Math.min(100, s)) / 100;
+  const vNorm = Math.max(0, Math.min(100, v)) / 100;
+  const c = vNorm * sNorm;
+  const x = c * (1 - Math.abs(h / 60 % 2 - 1));
+  const m = vNorm - c;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (h < 60) {
+    r = c;
+    g = x;
+  } else if (h < 120) {
+    r = x;
+    g = c;
+  } else if (h < 180) {
+    g = c;
+    b = x;
+  } else if (h < 240) {
+    g = x;
+    b = c;
+  } else if (h < 300) {
+    r = x;
+    b = c;
+  } else {
+    r = c;
+    b = x;
+  }
+  const toHex = (n) => Math.round((n + m) * 255).toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
 // src/modals/IconPickerModal.ts
 var import_obsidian3 = require("obsidian");
 
@@ -2965,6 +3397,10 @@ var VirtualizedIconGrid = class {
 // src/modals/IconPickerModal.ts
 var cachedIconIds = null;
 var cachedRawIconCount = -1;
+function clearIconPickerCache() {
+  cachedIconIds = null;
+  cachedRawIconCount = -1;
+}
 function getNormalizedLucideIcons() {
   const raw = typeof import_obsidian3.getIconIds === "function" ? (0, import_obsidian3.getIconIds)() : [];
   if (!cachedIconIds || raw.length !== cachedRawIconCount) {
@@ -3077,69 +3513,6 @@ var IconPickerModal = class extends import_obsidian3.Modal {
     this.contentEl.empty();
   }
 };
-
-// src/modals/MultiColumnBuilderModal.ts
-var import_obsidian6 = require("obsidian");
-
-// src/modals/InsertCalloutModal.ts
-var import_obsidian5 = require("obsidian");
-
-// src/modals/BaseScModal.ts
-var import_obsidian4 = require("obsidian");
-
-// src/utils/colorMath.ts
-function hexToHsv(hex) {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return { h: 217, s: 73, v: 100 };
-  const r = parseInt(clean.slice(0, 2), 16) / 255;
-  const g = parseInt(clean.slice(2, 4), 16) / 255;
-  const b = parseInt(clean.slice(4, 6), 16) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  let h = 0;
-  if (d !== 0) {
-    if (max === r) h = (g - b) / d % 6;
-    else if (max === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
-    h *= 60;
-    if (h < 0) h += 360;
-  }
-  const s = max === 0 ? 0 : d / max * 100;
-  const v = max * 100;
-  return { h: Math.round(h), s: Math.round(s), v: Math.round(v) };
-}
-function hsvToHex(h, s, v) {
-  const sNorm = Math.max(0, Math.min(100, s)) / 100;
-  const vNorm = Math.max(0, Math.min(100, v)) / 100;
-  const c = vNorm * sNorm;
-  const x = c * (1 - Math.abs(h / 60 % 2 - 1));
-  const m = vNorm - c;
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  if (h < 60) {
-    r = c;
-    g = x;
-  } else if (h < 120) {
-    r = x;
-    g = c;
-  } else if (h < 180) {
-    g = c;
-    b = x;
-  } else if (h < 240) {
-    g = x;
-    b = c;
-  } else if (h < 300) {
-    r = x;
-    b = c;
-  } else {
-    r = c;
-    b = x;
-  }
-  const toHex = (n) => Math.round((n + m) * 255).toString(16).padStart(2, "0");
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-}
 
 // src/modals/BaseScModal.ts
 var ALIAS_ICON_MAP = {
@@ -3353,11 +3726,11 @@ var BaseScModal = class extends import_obsidian4.Modal {
    * the matching custom preset or standard callout defaults (emitting only overrides).
    */
   draftToCalloutConfig(draft, settings) {
-    var _a, _b, _c, _d, _e, _f, _g;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     const typeLower = (draft.type || "").trim().toLowerCase();
-    const customBase = (_a = settings == null ? void 0 : settings.customStyles) == null ? void 0 : _a.find((s) => s.name.toLowerCase() === typeLower);
+    const customBase = ((_a = settings == null ? void 0 : settings.customStyles) == null ? void 0 : _a.find((s) => s.name.toLowerCase() === typeLower)) || ((_b = settings == null ? void 0 : settings.inlinePresets) == null ? void 0 : _b.find((s) => s.name.toLowerCase() === typeLower));
     const stdKey = resolveCalloutType(typeLower);
-    const stdBase = !customBase ? ((_b = settings == null ? void 0 : settings.standardStyles) == null ? void 0 : _b[stdKey]) || DEFAULT_STANDARD_STYLES[stdKey] : void 0;
+    const stdBase = !customBase ? ((_c = settings == null ? void 0 : settings.standardStyles) == null ? void 0 : _c[stdKey]) || DEFAULT_STANDARD_STYLES[stdKey] : void 0;
     const norm = (val) => (val || "").trim().toLowerCase();
     const normPx = (val) => {
       const s = (val || "").trim().toLowerCase();
@@ -3367,7 +3740,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
       const baseWidth = normPx(customBase.borderWidth || "1px");
       const baseStyle = norm(customBase.borderStyle || "solid");
       const baseRadius = normPx(customBase.borderRadius || "8px");
-      const baseFontSize = (_c = customBase.fontSize) != null ? _c : 3;
+      const baseFontSize = (_d = customBase.fontSize) != null ? _d : 3;
       return {
         bg: norm(draft.bgColor) !== norm(customBase.bg) ? draft.bgColor : "",
         border: norm(draft.borderColor) !== norm(customBase.border) ? draft.borderColor : "",
@@ -3377,13 +3750,13 @@ var BaseScModal = class extends import_obsidian4.Modal {
         iconColor: norm(draft.iconColor) !== norm(customBase.iconColor) ? draft.iconColor : "",
         icon: norm(draft.iconName) !== norm(customBase.icon) ? draft.iconName : "",
         font: norm(draft.font) !== norm(customBase.font) ? draft.font : "",
-        fontSize: ((_d = draft.fontSize) != null ? _d : 3) !== baseFontSize ? draft.fontSize : null,
+        fontSize: ((_e = draft.fontSize) != null ? _e : 3) !== baseFontSize ? draft.fontSize : null,
         borderWidth: normPx(draft.borderWidth || "1px") !== baseWidth ? draft.borderWidth : "",
         borderStyle: norm(draft.borderStyle || "solid") !== baseStyle ? draft.borderStyle : "",
         radius: normPx(draft.borderRadius || "8px") !== baseRadius ? draft.borderRadius : "",
         neon: norm(draft.neon) !== norm(customBase.neon) ? draft.neon : "",
         gradient: (draft.gradient || "").trim() !== (customBase.gradient || "").trim() ? draft.gradient : "",
-        col: (_e = draft.colCount) != null ? _e : null,
+        col: (_f = draft.colCount) != null ? _f : null,
         compact: Boolean(draft.compact) && !customBase.compact,
         center: Boolean(draft.center) && !customBase.center,
         titleCenter: Boolean(draft.titleCenter) && !customBase.titleCenter,
@@ -3406,7 +3779,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
         radius: draft.borderRadius !== "8px" ? draft.borderRadius : "",
         neon: draft.neon,
         gradient: draft.gradient,
-        col: (_f = draft.colCount) != null ? _f : null,
+        col: (_g = draft.colCount) != null ? _g : null,
         compact: draft.compact,
         center: draft.center,
         titleCenter: draft.titleCenter,
@@ -3428,7 +3801,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
       radius: draft.borderRadius !== "8px" ? draft.borderRadius : "",
       neon: draft.neon,
       gradient: draft.gradient,
-      col: (_g = draft.colCount) != null ? _g : null,
+      col: (_h = draft.colCount) != null ? _h : null,
       compact: draft.compact,
       center: draft.center,
       titleCenter: draft.titleCenter,
@@ -3440,12 +3813,12 @@ var BaseScModal = class extends import_obsidian4.Modal {
    * Supports both `custom:<name>` and plain names identically across Single and Dashboard modes.
    */
   applyPresetToDraft(draft, typeOrCustom, settings, opts) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e, _f;
     const isExplicitCustom = typeOrCustom.startsWith("custom:");
     const rawName = isExplicitCustom ? typeOrCustom.slice(7) : typeOrCustom;
     const lowerName = rawName.toLowerCase();
     const prevType = draft.type;
-    const custom = isExplicitCustom ? (_a = settings.customStyles) == null ? void 0 : _a.find((s) => s.name === rawName) : (_b = settings.customStyles) == null ? void 0 : _b.find((s) => s.name.toLowerCase() === lowerName);
+    const custom = isExplicitCustom ? ((_a = settings.customStyles) == null ? void 0 : _a.find((s) => s.name === rawName)) || ((_b = settings.inlinePresets) == null ? void 0 : _b.find((s) => s.name === rawName)) : ((_c = settings.customStyles) == null ? void 0 : _c.find((s) => s.name.toLowerCase() === lowerName)) || ((_d = settings.inlinePresets) == null ? void 0 : _d.find((s) => s.name.toLowerCase() === lowerName));
     if (custom) {
       draft.type = custom.name;
       if ((opts == null ? void 0 : opts.updateTitle) && (!draft.title || draft.title.toLowerCase() === "note" || draft.title.toLowerCase() === prevType.toLowerCase())) {
@@ -3459,7 +3832,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
       draft.iconColor = custom.iconColor || "";
       draft.iconName = custom.icon || "pencil";
       draft.font = custom.font || "";
-      draft.fontSize = (_c = custom.fontSize) != null ? _c : 3;
+      draft.fontSize = (_e = custom.fontSize) != null ? _e : 3;
       draft.borderWidth = custom.borderWidth || "1px";
       draft.borderStyle = custom.borderStyle || "solid";
       draft.borderRadius = custom.borderRadius || "8px";
@@ -3476,7 +3849,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
     if ((opts == null ? void 0 : opts.updateTitle) && (!draft.title || draft.title.toLowerCase() === prevType.toLowerCase())) {
       draft.title = rawName.charAt(0).toUpperCase() + rawName.slice(1);
     }
-    const std = ((_d = settings.standardStyles) == null ? void 0 : _d[lowerName]) || DEFAULT_STANDARD_STYLES[lowerName];
+    const std = ((_f = settings.standardStyles) == null ? void 0 : _f[lowerName]) || DEFAULT_STANDARD_STYLES[lowerName];
     if (std) {
       draft.bgColor = std.bg || "#448aff";
       draft.borderColor = std.border || std.bg || "#448aff";
@@ -3530,7 +3903,8 @@ var BaseScModal = class extends import_obsidian4.Modal {
       const switcher = topRow.createDiv({ cls: "sc-bento-mode-pill" });
       const modes = [
         { id: "single", label: "Single", icon: "file-text" },
-        { id: "multi", label: "Dashboard", icon: "generative-dashboard" }
+        { id: "multi", label: "Dashboard", icon: "generative-dashboard" },
+        { id: "inline", label: "Inline Pill", icon: "tag" }
       ];
       for (const m of modes) {
         const btn = switcher.createEl("button", {
@@ -3637,6 +4011,12 @@ var BaseScModal = class extends import_obsidian4.Modal {
       opts.onChange(next);
     };
     return row;
+  }
+  scrollBoardIntoView(boardEl) {
+    window.requestAnimationFrame(() => {
+      if (!boardEl.isConnected) return;
+      boardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
   }
   closeCurrentColorBoard() {
     if (this._activeColorBoardHost) {
@@ -3785,6 +4165,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
           opts.onChange(picked);
         }
       });
+      this.scrollBoardIntoView(boardHost);
     };
     textInput.addEventListener("input", () => {
       const v = textInput.value.trim();
@@ -3840,6 +4221,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
       const state = parseGradientIntoState(textInput.value);
       let activeStopIdx = null;
       const studio = opts.boardHost.createDiv({ cls: "sc-grad-studio" });
+      this.scrollBoardIntoView(opts.boardHost);
       const head = studio.createDiv({ cls: "sc-vcp-head" });
       head.createSpan({ text: "Gradient Studio \xB7 Multi-Stop Mixer", cls: "sc-vcp-head-title" });
       const liveBar = head.createDiv({ cls: "sc-grad-live-bar" });
@@ -4093,41 +4475,24 @@ var BaseScModal = class extends import_obsidian4.Modal {
     const topCtrl = contentCard.createDiv({ cls: "sc-bento-type-row" });
     const typeField = topCtrl.createDiv({ cls: "sc-bento-field" });
     typeField.createDiv({ text: "Callout Type", cls: "sc-bento-sublabel" });
-    const typeSelect = typeField.createEl("select", { cls: "sc-bento-select" });
-    const stdGroup = typeSelect.createEl("optgroup", { attr: { label: "Standard Callouts" } });
-    Object.keys(DEFAULT_STANDARD_STYLES).forEach((t) => {
-      const opt = stdGroup.createEl("option", { value: t, text: t.charAt(0).toUpperCase() + t.slice(1) });
-      if (t.toLowerCase() === draft.type.toLowerCase()) opt.selected = true;
-    });
-    if (opts.settings.customStyles && opts.settings.customStyles.length > 0) {
-      const customGroup = typeSelect.createEl("optgroup", { attr: { label: "Custom Styles" } });
-      opts.settings.customStyles.forEach((s) => {
-        const opt = customGroup.createEl("option", { value: `custom:${s.name}`, text: s.name });
-        if (s.name.toLowerCase() === draft.type.toLowerCase()) opt.selected = true;
-      });
-    }
     const titleField = topCtrl.createDiv({ cls: "sc-bento-field" });
-    titleField.createDiv({ text: "Header Title", cls: "sc-bento-sublabel" });
+    titleField.createDiv({ text: opts.isInlineMode ? "Pill Label" : "Header Title", cls: "sc-bento-sublabel" });
     const titleInput = titleField.createEl("input", {
       type: "text",
       value: draft.title,
-      placeholder: "Callout Title",
+      placeholder: opts.isInlineMode ? "Pill Label" : "Callout Title",
       cls: "sc-bento-input"
     });
-    typeSelect.onchange = () => {
-      if (opts.onTypeChange) {
-        opts.onTypeChange(typeSelect.value, draft);
-        titleInput.value = draft.title;
-      }
-      opts.onChange();
-    };
+    this.renderSearchableTypeCombobox(typeField, draft, opts, () => {
+      titleInput.value = draft.title;
+    });
     titleInput.oninput = () => {
       var _a2;
       draft.title = titleInput.value;
       (_a2 = opts.onTitleInput) == null ? void 0 : _a2.call(opts, draft.title);
       opts.onChange();
     };
-    if (opts.showContentEditor !== false) {
+    if (!opts.isInlineMode && opts.showContentEditor !== false) {
       const editorComp = createMarkdownEditorWithToolbar({
         container: contentCard,
         app: this.app,
@@ -4143,10 +4508,184 @@ var BaseScModal = class extends import_obsidian4.Modal {
       (_b = opts.onSuggesterCreated) == null ? void 0 : _b.call(opts, editorComp.closeSuggester);
     }
   }
+  renderSearchableTypeCombobox(container, draft, opts, syncTitleInput) {
+    const allOptions = [];
+    if (opts.isInlineMode && opts.settings.inlinePresets) {
+      for (const s of opts.settings.inlinePresets) {
+        allOptions.push({
+          value: `custom:${s.name}`,
+          label: s.name,
+          icon: s.icon || "tag",
+          badge: "Inline Pill"
+        });
+      }
+    }
+    for (const s of opts.settings.customStyles || []) {
+      allOptions.push({
+        value: `custom:${s.name}`,
+        label: s.name,
+        icon: s.icon || "sparkles",
+        badge: "Preset"
+      });
+    }
+    for (const [key, style] of Object.entries(DEFAULT_STANDARD_STYLES)) {
+      allOptions.push({
+        value: key,
+        label: key,
+        icon: style.icon || "pencil",
+        badge: "Standard"
+      });
+    }
+    const combo = container.createDiv({ cls: "sc-type-combo" });
+    const inputWrap = combo.createDiv({ cls: "sc-type-combo-input-wrap" });
+    const input = inputWrap.createEl("input", {
+      type: "text",
+      value: draft.type,
+      placeholder: "Search or type callout...",
+      cls: "sc-bento-input sc-type-combo-input"
+    });
+    const chevronBtn = inputWrap.createEl("button", {
+      type: "button",
+      cls: "sc-type-combo-toggle",
+      title: "Show callout types"
+    });
+    (0, import_obsidian4.setIcon)(chevronBtn, "chevron-down");
+    const menu = combo.createDiv({ cls: "sc-type-combo-menu sc-hidden" });
+    let isOpen = false;
+    let activeIdx = 0;
+    let currentItems = [];
+    const closeMenu = () => {
+      if (!isOpen) return;
+      isOpen = false;
+      menu.addClass("sc-hidden");
+    };
+    this.registerSuggesterCloser(closeMenu);
+    const selectValue = (val, displayLabel) => {
+      input.value = displayLabel;
+      closeMenu();
+      if (opts.onTypeChange) {
+        opts.onTypeChange(val, draft);
+        syncTitleInput();
+      } else {
+        draft.type = displayLabel;
+      }
+      opts.onChange();
+    };
+    const renderMenu = (query) => {
+      menu.empty();
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        currentItems = allOptions.slice();
+      } else {
+        const starts = [];
+        const contains = [];
+        for (const item of allOptions) {
+          const lower = item.label.toLowerCase();
+          if (lower.startsWith(q)) starts.push(item);
+          else if (lower.includes(q)) contains.push(item);
+        }
+        currentItems = [...starts, ...contains];
+      }
+      const hasExact = q.length > 0 && allOptions.some((o) => o.label.toLowerCase() === q);
+      if (q && !hasExact) {
+        currentItems.push({
+          value: q,
+          label: q,
+          icon: "plus",
+          badge: "Custom"
+        });
+      }
+      if (activeIdx >= currentItems.length) activeIdx = 0;
+      currentItems.forEach((item, idx) => {
+        const row = menu.createDiv({
+          cls: `sc-type-combo-item${idx === activeIdx ? " is-active" : ""}`
+        });
+        const ic = row.createSpan({ cls: "sc-type-combo-ic" });
+        (0, import_obsidian4.setIcon)(ic, item.icon);
+        row.createSpan({ cls: "sc-type-combo-label", text: item.label });
+        row.createSpan({ cls: "sc-type-combo-badge", text: item.badge });
+        row.onmousedown = (evt) => {
+          evt.preventDefault();
+          selectValue(item.value, item.label);
+        };
+      });
+    };
+    const openMenu = (showAll = false) => {
+      isOpen = true;
+      activeIdx = 0;
+      renderMenu(showAll ? "" : input.value);
+      menu.removeClass("sc-hidden");
+    };
+    input.addEventListener("focus", () => {
+      input.select();
+      openMenu(true);
+    });
+    input.addEventListener("input", () => {
+      activeIdx = 0;
+      openMenu(false);
+    });
+    input.addEventListener("keydown", (evt) => {
+      var _a, _b;
+      if (!isOpen && (evt.key === "ArrowDown" || evt.key === "ArrowUp")) {
+        evt.preventDefault();
+        openMenu(true);
+        return;
+      }
+      if (!isOpen) return;
+      if (evt.key === "ArrowDown") {
+        evt.preventDefault();
+        if (currentItems.length > 0) {
+          activeIdx = (activeIdx + 1) % currentItems.length;
+          renderMenu(input.value);
+          (_a = menu.querySelector(".sc-type-combo-item.is-active")) == null ? void 0 : _a.scrollIntoView({ block: "nearest" });
+        }
+      } else if (evt.key === "ArrowUp") {
+        evt.preventDefault();
+        if (currentItems.length > 0) {
+          activeIdx = (activeIdx - 1 + currentItems.length) % currentItems.length;
+          renderMenu(input.value);
+          (_b = menu.querySelector(".sc-type-combo-item.is-active")) == null ? void 0 : _b.scrollIntoView({ block: "nearest" });
+        }
+      } else if (evt.key === "Enter") {
+        evt.preventDefault();
+        const chosen = currentItems[activeIdx];
+        if (chosen) {
+          selectValue(chosen.value, chosen.label);
+        } else if (input.value.trim()) {
+          const clean = input.value.trim().toLowerCase().replace(/\s+/g, "-");
+          selectValue(clean, clean);
+        }
+      } else if (evt.key === "Escape") {
+        evt.preventDefault();
+        closeMenu();
+      }
+    });
+    chevronBtn.onmousedown = (evt) => {
+      evt.preventDefault();
+      if (isOpen) {
+        closeMenu();
+      } else {
+        input.focus();
+        openMenu(true);
+      }
+    };
+    const doc = container.ownerDocument;
+    const onDocClick = (evt) => {
+      if (!combo.isConnected) {
+        doc.removeEventListener("mousedown", onDocClick);
+        return;
+      }
+      if (!combo.contains(evt.target)) {
+        closeMenu();
+      }
+    };
+    doc.addEventListener("mousedown", onDocClick);
+    this.registerSuggesterCloser(() => doc.removeEventListener("mousedown", onDocClick));
+  }
   renderBentoTypographyCard(leftCol, draft, opts) {
     const typoCard = this.createBentoCard(leftCol, "Icon & Typography", "line-md-pencil-twotone");
     const iconField = typoCard.createDiv({ cls: "sc-bento-field-row" });
-    iconField.createDiv({ text: "Header Icon", cls: "sc-bento-label" });
+    iconField.createDiv({ text: opts.isInlineMode ? "Pill Icon" : "Header Icon", cls: "sc-bento-label" });
     const iconCtrls = iconField.createDiv({ cls: "sc-bento-icon-ctrls" });
     const pickBtn = iconCtrls.createEl("button", { type: "button", cls: "sc-bento-icon-btn" });
     const renderPickBtn = () => {
@@ -4201,23 +4740,25 @@ var BaseScModal = class extends import_obsidian4.Modal {
         opts.onChange();
       }
     );
-    const alignRow = typoCard.createDiv({ cls: "sc-bento-field-row" });
-    alignRow.createDiv({ text: "Alignment", cls: "sc-bento-label" });
-    const currentAlign = draft.center ? "all" : draft.titleCenter ? "title" : "left";
-    this.createSegmentedControl(
-      alignRow,
-      [
-        { value: "left", label: "Left" },
-        { value: "title", label: "Title" },
-        { value: "all", label: "All" }
-      ],
-      currentAlign,
-      (val) => {
-        draft.titleCenter = val === "title";
-        draft.center = val === "all";
-        opts.onChange();
-      }
-    );
+    if (!opts.isInlineMode) {
+      const alignRow = typoCard.createDiv({ cls: "sc-bento-field-row" });
+      alignRow.createDiv({ text: "Alignment", cls: "sc-bento-label" });
+      const currentAlign = draft.center ? "all" : draft.titleCenter ? "title" : "left";
+      this.createSegmentedControl(
+        alignRow,
+        [
+          { value: "left", label: "Left" },
+          { value: "title", label: "Title" },
+          { value: "all", label: "All" }
+        ],
+        currentAlign,
+        (val) => {
+          draft.titleCenter = val === "title";
+          draft.center = val === "all";
+          opts.onChange();
+        }
+      );
+    }
   }
   renderBentoBordersCard(rightCol, draft, opts) {
     const borderCard = this.createBentoCard(rightCol, "Borders & Layout", "line-md-grid-3-twotone");
@@ -4258,7 +4799,7 @@ var BaseScModal = class extends import_obsidian4.Modal {
         opts.onChange();
       }
     });
-    if (opts.showColCount !== false) {
+    if (!opts.isInlineMode && opts.showColCount !== false) {
       const colRow = borderCard.createDiv({ cls: "sc-bento-field-row" });
       colRow.createDiv({ text: "List Columns", cls: "sc-bento-label" });
       this.createSegmentedControl(
@@ -4285,21 +4826,23 @@ var BaseScModal = class extends import_obsidian4.Modal {
         opts.onChange();
       }
     });
-    const foldRow = borderCard.createDiv({ cls: "sc-bento-field-row" });
-    foldRow.createDiv({ text: "Collapsible", cls: "sc-bento-label" });
-    this.createSegmentedControl(
-      foldRow,
-      [
-        { value: "", label: "None" },
-        { value: "+", label: "Open (+)" },
-        { value: "-", label: "Closed (-)" }
-      ],
-      draft.fold || "",
-      (val) => {
-        draft.fold = normalizeCalloutFold(val);
-        opts.onChange();
-      }
-    );
+    if (!opts.isInlineMode) {
+      const foldRow = borderCard.createDiv({ cls: "sc-bento-field-row" });
+      foldRow.createDiv({ text: "Collapsible", cls: "sc-bento-label" });
+      this.createSegmentedControl(
+        foldRow,
+        [
+          { value: "", label: "None" },
+          { value: "+", label: "Open (+)" },
+          { value: "-", label: "Closed (-)" }
+        ],
+        draft.fold || "",
+        (val) => {
+          draft.fold = normalizeCalloutFold(val);
+          opts.onChange();
+        }
+      );
+    }
   }
   renderBentoColorsCard(bottomSlot, draft, opts) {
     const paletteEntries = this.buildPaletteEntries(opts.settings);
@@ -4367,15 +4910,385 @@ var BaseScModal = class extends import_obsidian4.Modal {
   }
 };
 
+// src/modals/MultiColumnBuilderModal.ts
+var import_obsidian6 = require("obsidian");
+
+// src/modals/InsertCalloutModal.ts
+var import_obsidian5 = require("obsidian");
+
+// src/core/InlineCalloutParser.ts
+function getInlineCodeRanges(text) {
+  const ranges = [];
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    if (text[i] !== "`") {
+      i++;
+      continue;
+    }
+    let tickCount = 0;
+    const start = i;
+    while (i < text.length && text[i] === "`") {
+      tickCount++;
+      i++;
+    }
+    let closeIdx = -1;
+    let scan = i;
+    while (scan < text.length) {
+      if (text[scan] === "`") {
+        let run = 0;
+        const runStart = scan;
+        while (scan < text.length && text[scan] === "`") {
+          run++;
+          scan++;
+        }
+        if (run === tickCount) {
+          closeIdx = runStart + run;
+          break;
+        }
+      } else {
+        scan++;
+      }
+    }
+    if (closeIdx !== -1) {
+      ranges.push([start, closeIdx]);
+      i = closeIdx;
+    }
+  }
+  return ranges;
+}
+function isInsideRanges(pos, ranges) {
+  for (let i = 0; i < ranges.length; i++) {
+    if (pos >= ranges[i][0] && pos < ranges[i][1]) return true;
+  }
+  return false;
+}
+function findInlineCalloutMatches(text) {
+  if (!text.includes("[!")) return [];
+  const codeRanges = getInlineCodeRanges(text);
+  const matches = [];
+  let idx = 0;
+  while (idx < text.length) {
+    const openIdx = text.indexOf("[!", idx);
+    if (openIdx === -1) break;
+    if (openIdx > 0 && text[openIdx - 1] === "\\" || isInsideRanges(openIdx, codeRanges)) {
+      idx = openIdx + 2;
+      continue;
+    }
+    let cursor = openIdx + 2;
+    const typeStart = cursor;
+    while (cursor < text.length && /[A-Za-z0-9_-]/.test(text[cursor])) {
+      cursor++;
+    }
+    if (cursor === typeStart) {
+      idx = openIdx + 2;
+      continue;
+    }
+    const type = text.slice(typeStart, cursor);
+    while (cursor < text.length && (text[cursor] === " " || text[cursor] === "	")) {
+      cursor++;
+    }
+    let metadata = "";
+    if (cursor < text.length && text[cursor] === "(") {
+      let depth = 0;
+      const metaStart = cursor + 1;
+      let metaEnd = -1;
+      for (let j = cursor; j < text.length; j++) {
+        const ch = text[j];
+        if (ch === "\n" || ch === "\r") break;
+        if (ch === "(") depth++;
+        else if (ch === ")") {
+          depth--;
+          if (depth === 0) {
+            metaEnd = j;
+            break;
+          }
+        }
+      }
+      if (metaEnd === -1) {
+        idx = openIdx + 2;
+        continue;
+      }
+      metadata = text.slice(metaStart, metaEnd).trim();
+      cursor = metaEnd + 1;
+      while (cursor < text.length && (text[cursor] === " " || text[cursor] === "	")) {
+        cursor++;
+      }
+    }
+    if (cursor >= text.length || text[cursor] !== ":") {
+      idx = openIdx + 2;
+      continue;
+    }
+    cursor++;
+    const closeIdx = text.indexOf("]", cursor);
+    if (closeIdx === -1) {
+      idx = openIdx + 2;
+      continue;
+    }
+    const rawBetween = text.slice(cursor, closeIdx);
+    if (rawBetween.includes("\n") || rawBetween.includes("\r")) {
+      idx = openIdx + 2;
+      continue;
+    }
+    if (closeIdx + 1 < text.length && text[closeIdx + 1] === "(") {
+      idx = closeIdx + 1;
+      continue;
+    }
+    const label = rawBetween.trim();
+    if (!label) {
+      idx = closeIdx + 1;
+      continue;
+    }
+    matches.push({
+      from: openIdx,
+      to: closeIdx + 1,
+      type,
+      metadata,
+      label
+    });
+    idx = closeIdx + 1;
+  }
+  return matches;
+}
+
+// src/rendering/InlineCalloutEngine.ts
+var import_state = require("@codemirror/state");
+var import_view = require("@codemirror/view");
+function buildInlineCalloutPill(match, engine, continuousAnim) {
+  const tokens = engine.resolveInlineCallout(match.type, match.metadata);
+  const pill = createSpan({ cls: "sc-inline-callout" });
+  for (const [k, v] of Object.entries(tokens.attrs)) {
+    pill.setAttribute(k, v);
+  }
+  if (Object.keys(tokens.cssProps).length > 0) {
+    pill.setCssProps(tokens.cssProps);
+  }
+  if (!tokens.noIcon && tokens.icon) {
+    const iconSpan = pill.createSpan({ cls: "sc-inline-callout-icon" });
+    renderNormalizedIcon(iconSpan, tokens.icon, {
+      standardSizeClass: true,
+      continuous: continuousAnim
+    });
+  }
+  pill.createSpan({ cls: "sc-inline-callout-text", text: match.label });
+  return pill;
+}
+var InlineCalloutWidget = class extends import_view.WidgetType {
+  constructor(match, engine, continuousAnim, signature) {
+    super();
+    this.match = match;
+    this.engine = engine;
+    this.continuousAnim = continuousAnim;
+    this.signature = signature;
+  }
+  eq(other) {
+    return other.match.type === this.match.type && other.match.metadata === this.match.metadata && other.match.label === this.match.label && other.continuousAnim === this.continuousAnim && other.signature === this.signature;
+  }
+  toDOM(view) {
+    const pill = buildInlineCalloutPill(this.match, this.engine, this.continuousAnim);
+    pill.addClass("sc-inline-callout-live");
+    pill.setAttribute("title", "Click to edit inline callout");
+    pill.addEventListener("mousedown", (evt) => {
+      evt.preventDefault();
+      try {
+        const pos = view.posAtDOM(pill);
+        view.dispatch({ selection: { anchor: pos + 2 } });
+        view.focus();
+      } catch (e) {
+      }
+    });
+    return pill;
+  }
+  ignoreEvent() {
+    return false;
+  }
+};
+var InlineCalloutEngine = class {
+  constructor(settings) {
+    this.settingsVersion = 0;
+    this.settings = settings;
+    this.tokenEngine = new StyleTokenEngine(settings);
+  }
+  updateSettings(settings) {
+    this.settings = settings;
+    this.tokenEngine.updateSettings(settings);
+    this.settingsVersion++;
+  }
+  cleanup() {
+    this.tokenEngine.cleanup();
+  }
+  getTokenEngine() {
+    return this.tokenEngine;
+  }
+  /**
+   * Reading View post-processor: walks text nodes once, skipping code/link elements.
+   */
+  processReadingView(rootEl) {
+    var _a;
+    if (this.settings.enableInlineCallouts === false) return;
+    if (!rootEl.textContent || !rootEl.textContent.includes("[!")) return;
+    const doc = rootEl.ownerDocument;
+    const walker = doc.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => {
+        const parent = node.parentElement;
+        if (!parent) return NodeFilter.FILTER_REJECT;
+        if (parent.closest("code, pre, a, textarea, script, style, .sc-inline-callout")) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return node.nodeValue && node.nodeValue.includes("[!") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      }
+    });
+    const textNodes = [];
+    let current = walker.nextNode();
+    while (current) {
+      textNodes.push(current);
+      current = walker.nextNode();
+    }
+    const continuous = Boolean(this.settings.continuousIconAnimation);
+    for (let i = 0; i < textNodes.length; i++) {
+      const textNode = textNodes[i];
+      const value = textNode.nodeValue || "";
+      const matches = findInlineCalloutMatches(value);
+      if (matches.length === 0) continue;
+      const frag = createFragment();
+      let cursor = 0;
+      for (let m = 0; m < matches.length; m++) {
+        const match = matches[m];
+        if (match.from > cursor) {
+          frag.appendChild(doc.createTextNode(value.slice(cursor, match.from)));
+        }
+        frag.appendChild(buildInlineCalloutPill(match, this.tokenEngine, continuous));
+        cursor = match.to;
+      }
+      if (cursor < value.length) {
+        frag.appendChild(doc.createTextNode(value.slice(cursor)));
+      }
+      (_a = textNode.parentNode) == null ? void 0 : _a.replaceChild(frag, textNode);
+    }
+  }
+  /**
+   * Builds the CodeMirror 6 Live Preview ViewPlugin for Inline Callouts.
+   */
+  createEditorExtension() {
+    const tokenEngine = this.tokenEngine;
+    const getSnapshot = () => ({
+      settings: this.settings,
+      version: this.settingsVersion
+    });
+    return import_view.ViewPlugin.fromClass(
+      class {
+        constructor(view) {
+          this.lastSettingsVersion = getSnapshot().version;
+          this.hasVisibleInlineTokens = false;
+          this.decorations = this.buildDecorations(view);
+        }
+        update(update) {
+          const snap = getSnapshot();
+          const versionChanged = this.lastSettingsVersion !== snap.version;
+          if (update.docChanged || update.viewportChanged || versionChanged || update.selectionSet && this.hasVisibleInlineTokens) {
+            this.lastSettingsVersion = snap.version;
+            this.decorations = this.buildDecorations(update.view);
+          }
+        }
+        buildDecorations(view) {
+          const snap = getSnapshot();
+          if (snap.settings.enableInlineCallouts === false || view.composing) {
+            this.hasVisibleInlineTokens = false;
+            return import_view.Decoration.none;
+          }
+          const doc = view.state.doc;
+          let anyTokenInViewport = false;
+          for (const { from, to } of view.visibleRanges) {
+            if (doc.sliceString(from, to).includes("[!")) {
+              anyTokenInViewport = true;
+              break;
+            }
+          }
+          if (!anyTokenInViewport) {
+            this.hasVisibleInlineTokens = false;
+            return import_view.Decoration.none;
+          }
+          const builder = new import_state.RangeSetBuilder();
+          const selections = view.state.selection.ranges;
+          const continuous = Boolean(snap.settings.continuousIconAnimation);
+          const sig = String(snap.version);
+          const processedLines = /* @__PURE__ */ new Set();
+          let foundInline = false;
+          for (const { from, to } of view.visibleRanges) {
+            let inFencedCode = false;
+            const startLineNum = doc.lineAt(from).number;
+            const fenceScanStart = Math.max(1, startLineNum - 120);
+            for (let ln = fenceScanStart; ln < startLineNum; ln++) {
+              if (/^\s*(?:```|~~~)/.test(doc.line(ln).text)) {
+                inFencedCode = !inFencedCode;
+              }
+            }
+            let line = doc.line(startLineNum);
+            while (line.from <= to) {
+              const lineText = line.text;
+              if (/^\s*(?:```|~~~)/.test(lineText)) {
+                inFencedCode = !inFencedCode;
+              } else if (!inFencedCode && !processedLines.has(line.number)) {
+                processedLines.add(line.number);
+                if (lineText.includes("[!") && !/^\s*(?:>\s*)+\[!/.test(lineText)) {
+                  const matches = findInlineCalloutMatches(lineText);
+                  for (let i = 0; i < matches.length; i++) {
+                    foundInline = true;
+                    const m = matches[i];
+                    const absFrom = line.from + m.from;
+                    const absTo = line.from + m.to;
+                    let overlapsCursor = false;
+                    for (let s = 0; s < selections.length; s++) {
+                      const sel = selections[s];
+                      if (sel.from <= absTo && sel.to >= absFrom) {
+                        overlapsCursor = true;
+                        break;
+                      }
+                    }
+                    if (overlapsCursor) continue;
+                    builder.add(
+                      absFrom,
+                      absTo,
+                      import_view.Decoration.replace({
+                        widget: new InlineCalloutWidget(
+                          m,
+                          tokenEngine,
+                          continuous,
+                          sig
+                        )
+                      })
+                    );
+                  }
+                }
+              }
+              if (line.to >= doc.length) break;
+              line = doc.line(line.number + 1);
+            }
+          }
+          this.hasVisibleInlineTokens = foundInline;
+          return builder.finish();
+        }
+      },
+      {
+        decorations: (v) => v.decorations
+      }
+    );
+  }
+};
+
 // src/modals/InsertCalloutModal.ts
 var InsertCalloutModal = class extends BaseScModal {
-  constructor(app, settings, editor, targetLine, plugin) {
+  constructor(app, settings, editor, targetLine, plugin, initialInlineMode = false) {
     var _a, _b, _c;
     super(app);
     this.liveCalloutWrapper = null;
     // Existing Callout Detection State
     this.existingRange = null;
     this.isEditingExisting = false;
+    this.isInlineMode = false;
     // Form State
     this.calloutType = "note";
     this.titleText = "Note";
@@ -4404,11 +5317,24 @@ var InsertCalloutModal = class extends BaseScModal {
     this.editor = editor;
     this.targetLine = targetLine;
     this.plugin = plugin;
+    this.isInlineMode = initialInlineMode;
+    this.tokenEngine = new StyleTokenEngine(settings);
     this.selectedText = editor.getSelection().trim();
     const detected = this.findCalloutAtCursor();
+    const inlineDetected = !detected ? this.findInlinePillAtCursor() : null;
     if (detected && this.parseExistingCallout(detected.text)) {
       this.existingRange = { from: detected.from, to: detected.to };
       this.isEditingExisting = true;
+    } else if (inlineDetected) {
+      this.isInlineMode = true;
+      this.isEditingExisting = true;
+      this.existingRange = {
+        from: { line: inlineDetected.line, ch: inlineDetected.match.from },
+        to: { line: inlineDetected.line, ch: inlineDetected.match.to }
+      };
+      this.calloutType = inlineDetected.match.type;
+      this.titleText = inlineDetected.match.label;
+      this.applyPresetAndMetadata(inlineDetected.match.type, inlineDetected.match.metadata);
     } else {
       this.contentText = this.selectedText || "Callout content goes here...";
       const presetKey = ((_a = this.settings.defaultPreset) != null ? _a : "obsidian-glass").trim().toLowerCase();
@@ -4452,30 +5378,56 @@ var InsertCalloutModal = class extends BaseScModal {
     }
     return findCalloutBlockAtCursor(this.editor, TOP_CALLOUT_HEADER_RE, this.targetLine);
   }
-  parseExistingCallout(markdown) {
+  findInlinePillAtCursor() {
     var _a;
-    const lines = markdown.split("\n");
-    if (lines.length === 0) return false;
-    const headerLine = lines[0];
-    const headMatch = headerLine.match(SINGLE_CALLOUT_HEADER_RE);
-    if (!headMatch) return false;
-    const rawType = headMatch[1].trim();
-    if (rawType.toLowerCase() === "multi-callout") {
-      return false;
+    const cursor = this.editor.getCursor();
+    const lineNum = (_a = this.targetLine) != null ? _a : cursor.line;
+    const lineText = this.editor.getLine(lineNum);
+    if (!lineText || !lineText.includes("[!")) return null;
+    const matches = findInlineCalloutMatches(lineText);
+    if (matches.length === 0) return null;
+    const fromCh = this.editor.getCursor("from").ch;
+    const toCh = this.editor.getCursor("to").ch;
+    for (const match of matches) {
+      if (cursor.ch >= match.from && cursor.ch <= match.to) {
+        return { match, line: lineNum };
+      }
+      if (fromCh !== toCh && fromCh <= match.to && toCh >= match.from) {
+        return { match, line: lineNum };
+      }
     }
-    this.calloutType = rawType;
-    const pipeMeta = headMatch[2] ? headMatch[2].trim() : "";
-    this.fold = normalizeCalloutFold(headMatch[3]);
-    let rawTitle = headMatch[4] ? headMatch[4].trim() : "";
-    let metaStr = pipeMeta;
-    const extracted = extractMetadata(rawTitle, (this.settings.customLayouts || []).map((l) => l.name));
-    if (extracted) {
-      metaStr = metaStr ? `${metaStr}, ${extracted.content}` : extracted.content;
-      rawTitle = extracted.title;
+    return null;
+  }
+  applyPresetAndMetadata(typeName, metaStr) {
+    var _a, _b;
+    const lower = typeName.toLowerCase();
+    const std = ((_a = this.settings.standardStyles) == null ? void 0 : _a[lower]) || DEFAULT_STANDARD_STYLES[lower];
+    if (std) {
+      this.bgColor = std.bg;
+      this.borderColor = std.border;
+      this.iconName = std.icon;
     }
-    this.titleText = rawTitle || this.calloutType.charAt(0).toUpperCase() + this.calloutType.slice(1);
-    const bodyLines = lines.slice(1).map((l) => l.replace(/^\s*>\s?/, ""));
-    this.contentText = bodyLines.join("\n");
+    const custom = (this.settings.customStyles || []).find((s) => s.name.toLowerCase() === lower) || (this.settings.inlinePresets || []).find((s) => s.name.toLowerCase() === lower);
+    if (custom) {
+      this.bgColor = custom.bg || "#448aff";
+      this.borderColor = custom.border || "#448aff";
+      this.textColor = custom.text || "";
+      this.linkColor = custom.link || "";
+      this.titleColor = custom.titleColor || "";
+      this.iconColor = custom.iconColor || "";
+      this.iconName = custom.icon || "pencil";
+      this.font = custom.font || "";
+      this.fontSize = (_b = custom.fontSize) != null ? _b : 3;
+      this.borderWidth = custom.borderWidth || "1px";
+      this.borderStyle = custom.borderStyle || "solid";
+      this.borderRadius = custom.borderRadius || "8px";
+      this.neon = custom.neon || "";
+      this.gradient = custom.gradient || "";
+      this.compact = !!custom.compact;
+      this.center = !!custom.center;
+      this.titleCenter = !!custom.titleCenter;
+      this.noIcon = !!custom.noIcon;
+    }
     if (metaStr) {
       const parsed = parseMetadata(
         metaStr,
@@ -4503,35 +5455,32 @@ var InsertCalloutModal = class extends BaseScModal {
       if (cfg.center !== void 0) this.center = cfg.center;
       if (cfg.titleCenter !== void 0) this.titleCenter = cfg.titleCenter;
       if (cfg.noIcon !== void 0) this.noIcon = cfg.noIcon;
-    } else {
-      const std = DEFAULT_STANDARD_STYLES[this.calloutType.toLowerCase()];
-      if (std) {
-        this.bgColor = std.bg;
-        this.borderColor = std.border;
-        this.iconName = std.icon;
-      }
-      const custom = this.settings.customStyles.find((s) => s.name.toLowerCase() === this.calloutType.toLowerCase());
-      if (custom) {
-        this.bgColor = custom.bg || "#448aff";
-        this.borderColor = custom.border || "#448aff";
-        this.textColor = custom.text || "";
-        this.linkColor = custom.link || "";
-        this.titleColor = custom.titleColor || "";
-        this.iconColor = custom.iconColor || "";
-        this.iconName = custom.icon || "pencil";
-        this.font = custom.font || "";
-        this.fontSize = (_a = custom.fontSize) != null ? _a : 3;
-        this.borderWidth = custom.borderWidth || "1px";
-        this.borderStyle = custom.borderStyle || "solid";
-        this.borderRadius = custom.borderRadius || "8px";
-        this.neon = custom.neon || "";
-        this.gradient = custom.gradient || "";
-        this.compact = !!custom.compact;
-        this.center = !!custom.center;
-        this.titleCenter = !!custom.titleCenter;
-        this.noIcon = !!custom.noIcon;
-      }
     }
+  }
+  parseExistingCallout(markdown) {
+    const lines = markdown.split("\n");
+    if (lines.length === 0) return false;
+    const headerLine = lines[0];
+    const headMatch = headerLine.match(SINGLE_CALLOUT_HEADER_RE);
+    if (!headMatch) return false;
+    const rawType = headMatch[1].trim();
+    if (rawType.toLowerCase() === "multi-callout") {
+      return false;
+    }
+    this.calloutType = rawType;
+    const pipeMeta = headMatch[2] ? headMatch[2].trim() : "";
+    this.fold = normalizeCalloutFold(headMatch[3]);
+    let rawTitle = headMatch[4] ? headMatch[4].trim() : "";
+    let metaStr = pipeMeta;
+    const extracted = extractMetadata(rawTitle, (this.settings.customLayouts || []).map((l) => l.name));
+    if (extracted) {
+      metaStr = metaStr ? `${metaStr}, ${extracted.content}` : extracted.content;
+      rawTitle = extracted.title;
+    }
+    this.titleText = rawTitle || this.calloutType.charAt(0).toUpperCase() + this.calloutType.slice(1);
+    const bodyLines = lines.slice(1).map((l) => l.replace(/^\s*>\s?/, ""));
+    this.contentText = bodyLines.join("\n");
+    this.applyPresetAndMetadata(this.calloutType, metaStr);
     return true;
   }
   onOpen() {
@@ -4545,10 +5494,10 @@ var InsertCalloutModal = class extends BaseScModal {
     this.closeSuggesters();
     const header = this.renderStudioHeader(contentEl, {
       icon: this.iconName || "line-md-compass-loop",
-      title: this.isEditingExisting ? "Edit Callout" : "Callout Studio",
-      subtitle: `Type: [!${this.calloutType}]`,
+      title: this.isEditingExisting ? this.isInlineMode ? "Edit Inline Pill" : "Edit Callout" : this.isInlineMode ? "Inline Callout Pill" : "Callout Studio",
+      subtitle: this.isInlineMode ? `Inline: [!${this.calloutType}: ${this.titleText || "Label"}]` : `Type: [!${this.calloutType}]`,
       badge: this.isEditingExisting ? "Editing" : void 0,
-      activeMode: "single",
+      activeMode: this.isInlineMode ? "inline" : "single",
       onSwitchMode: (mode) => {
         if (mode === "multi") {
           this.closeSuggesters();
@@ -4558,6 +5507,9 @@ var InsertCalloutModal = class extends BaseScModal {
             existingRange: this.existingRange,
             plugin: this.plugin
           }).open();
+        } else if (mode === "inline" || mode === "single") {
+          this.isInlineMode = mode === "inline";
+          this.renderModal();
         }
       }
     });
@@ -4569,6 +5521,7 @@ var InsertCalloutModal = class extends BaseScModal {
     const draft = this.toDraft();
     this.renderUniversalCalloutBento(grid, draft, {
       settings: this.settings,
+      isInlineMode: this.isInlineMode,
       editorRows: 3,
       contentPlaceholder: "Type callout content, [[links]], #tags, or lists...",
       onChange: () => {
@@ -4587,21 +5540,23 @@ var InsertCalloutModal = class extends BaseScModal {
         icon: "bookmark-plus",
         onClick: () => {
           const defaultName = this.calloutType && !["note", "tip", "info", "warning", "danger", "success", "question", "quote", "bug", "example", "summary", "important", "caution", "todo"].includes(this.calloutType.toLowerCase()) ? this.calloutType : "";
+          const existingSaved = this.isInlineMode ? (this.settings.inlinePresets || []).find((s) => s.name.toLowerCase() === defaultName.toLowerCase()) : (this.settings.customStyles || []).find((s) => s.name.toLowerCase() === defaultName.toLowerCase());
           new SavePresetDialogModal(
             this.app,
             defaultName,
-            async (name) => {
-              await this.saveCurrentAsPreset(name);
+            async (name, showInCmd) => {
+              await this.saveCurrentAsPreset(name, showInCmd);
             },
             {
-              title: "Save Callout Style Preset",
-              desc: "Enter a name for this custom callout style to reuse it via > [!your-preset] and in settings.",
-              placeholder: "my-custom-style"
+              title: this.isInlineMode ? "Save Inline Pill Preset" : "Save Callout Style Preset",
+              desc: this.isInlineMode ? "Enter a name for this inline pill preset to reuse it via [!your-pill: Label] and in settings." : "Enter a name for this custom callout style to reuse it via > [!your-preset] and in settings.",
+              placeholder: this.isInlineMode ? "my-inline-pill" : "my-custom-style",
+              showInCommandPalette: existingSaved == null ? void 0 : existingSaved.showInCommandPalette
             }
           ).open();
         }
       },
-      primaryLabel: this.isEditingExisting ? "Update Callout" : "Insert Into Note",
+      primaryLabel: this.isInlineMode ? this.isEditingExisting ? "Update Inline Pill" : "Insert Inline Pill" : this.isEditingExisting ? "Update Callout" : "Insert Into Note",
       primaryIcon: "line-md-document-add-twotone",
       onCancel: () => this.close(),
       onPrimary: () => {
@@ -4610,7 +5565,7 @@ var InsertCalloutModal = class extends BaseScModal {
       }
     });
   }
-  async saveCurrentAsPreset(name) {
+  async saveCurrentAsPreset(name, showInCommandPalette = false) {
     const cleanName = name.trim().toLowerCase().replace(/\s+/g, "-");
     if (!cleanName) {
       new import_obsidian5.Notice("Please enter a valid preset name.");
@@ -4636,18 +5591,32 @@ var InsertCalloutModal = class extends BaseScModal {
       center: !!this.center,
       titleCenter: !!this.titleCenter,
       noIcon: !!this.noIcon,
-      showInCommandPalette: false
+      showInCommandPalette
     };
-    if (!this.settings.customStyles) {
-      this.settings.customStyles = [];
-    }
-    const existingIdx = this.settings.customStyles.findIndex((s) => s.name.toLowerCase() === cleanName);
-    if (existingIdx >= 0) {
-      this.settings.customStyles[existingIdx] = newStyle;
-      new import_obsidian5.Notice(`Updated custom style preset "${cleanName}"!`);
+    if (this.isInlineMode) {
+      if (!this.settings.inlinePresets) {
+        this.settings.inlinePresets = [];
+      }
+      const existingIdx = this.settings.inlinePresets.findIndex((s) => s.name.toLowerCase() === cleanName);
+      if (existingIdx >= 0) {
+        this.settings.inlinePresets[existingIdx] = newStyle;
+        new import_obsidian5.Notice(`Updated inline pill preset "${cleanName}"!`);
+      } else {
+        this.settings.inlinePresets.push(newStyle);
+        new import_obsidian5.Notice(`Saved inline pill preset "${cleanName}"!`);
+      }
     } else {
-      this.settings.customStyles.push(newStyle);
-      new import_obsidian5.Notice(`Saved custom style preset "${cleanName}"!`);
+      if (!this.settings.customStyles) {
+        this.settings.customStyles = [];
+      }
+      const existingIdx = this.settings.customStyles.findIndex((s) => s.name.toLowerCase() === cleanName);
+      if (existingIdx >= 0) {
+        this.settings.customStyles[existingIdx] = newStyle;
+        new import_obsidian5.Notice(`Updated custom style preset "${cleanName}"!`);
+      } else {
+        this.settings.customStyles.push(newStyle);
+        new import_obsidian5.Notice(`Saved custom style preset "${cleanName}"!`);
+      }
     }
     if (this.plugin && typeof this.plugin.saveSettings === "function") {
       await this.plugin.saveSettings();
@@ -4712,6 +5681,28 @@ var InsertCalloutModal = class extends BaseScModal {
   updateLivePreview() {
     if (!this.liveCalloutWrapper) return;
     this.liveCalloutWrapper.empty();
+    if (this.isInlineMode) {
+      const serialized = serializeMetadata(this.draftToCalloutConfig(this.toDraft(), this.settings));
+      const sub = this.modalEl.querySelector(".sc-bento-subtitle");
+      if (sub) {
+        sub.textContent = `Inline: [!${this.calloutType}: ${this.titleText || "Label"}]`;
+      }
+      const previewSentence = this.liveCalloutWrapper.createDiv({ cls: "sc-inline-preview-row" });
+      previewSentence.createSpan({ text: "Preview in sentence: " });
+      const pill = buildInlineCalloutPill(
+        {
+          from: 0,
+          to: 0,
+          type: this.calloutType,
+          metadata: serialized,
+          label: this.titleText || "Label"
+        },
+        this.tokenEngine,
+        Boolean(this.settings.continuousIconAnimation)
+      );
+      previewSentence.appendChild(pill);
+      return;
+    }
     renderUnifiedCalloutNode({
       app: this.app,
       component: this.resetPreviewComponent(),
@@ -4727,6 +5718,17 @@ var InsertCalloutModal = class extends BaseScModal {
   insertCallout() {
     const serialized = serializeMetadata(this.draftToCalloutConfig(this.toDraft(), this.settings));
     const metaStr = serialized ? ` (${serialized})` : "";
+    if (this.isInlineMode) {
+      const pillMarkdown = `[!${this.calloutType}${metaStr}: ${this.titleText || "Label"}]`;
+      if (this.existingRange) {
+        this.editor.replaceRange(pillMarkdown, this.existingRange.from, this.existingRange.to);
+        new import_obsidian5.Notice("Inline Callout Pill updated!");
+      } else {
+        this.editor.replaceSelection(pillMarkdown);
+        new import_obsidian5.Notice("Inserted Inline Callout Pill!");
+      }
+      return;
+    }
     const foldToken = normalizeCalloutFold(this.fold);
     const header = `> [!${this.calloutType}]${foldToken}${metaStr} ${this.titleText}
 `;
@@ -4762,6 +5764,7 @@ var SavePresetDialogModal = class extends BaseScModal {
     this.modalTitle = (opts == null ? void 0 : opts.title) || "Save Layout Preset";
     this.modalDesc = (opts == null ? void 0 : opts.desc) || "Enter a name for this custom preset to reuse it across notes and in settings.";
     this.placeholder = (opts == null ? void 0 : opts.placeholder) || "my-preset";
+    this.initialShowInCommandPalette = Boolean(opts == null ? void 0 : opts.showInCommandPalette);
   }
   onOpen() {
     const { contentEl, modalEl } = this;
@@ -4785,6 +5788,15 @@ var SavePresetDialogModal = class extends BaseScModal {
       cls: "sc-bento-input"
     });
     const errorEl = card.createDiv({ cls: "sc-dialog-error sc-hidden", text: "Please enter a name for the preset." });
+    let showInCommandPalette = this.initialShowInCommandPalette;
+    this.createToggleRow(card, {
+      label: "Add to Command Palette",
+      desc: "Register a quick-insert command (bindable to a hotkey)",
+      value: showInCommandPalette,
+      onChange: (val) => {
+        showInCommandPalette = val;
+      }
+    });
     const saveAction = async () => {
       const trimmed = presetName.trim();
       if (!trimmed) {
@@ -4793,7 +5805,7 @@ var SavePresetDialogModal = class extends BaseScModal {
         return;
       }
       this.close();
-      await this.onSave(trimmed);
+      await this.onSave(trimmed, showInCommandPalette);
     };
     input.addEventListener("input", () => {
       presetName = input.value;
@@ -4885,7 +5897,7 @@ var MultiColumnBuilderModal = class extends BaseScModal {
     );
     this.applyPresetLayout(hasEditorialSaved ? "custom-layout:editorial-bento" : "editorial_bento");
   }
-  async saveCurrentAsPreset(customName) {
+  async saveCurrentAsPreset(customName, showInCommandPalette) {
     var _a;
     let name = (customName == null ? void 0 : customName.trim()) || ((_a = this.presetLayoutName) == null ? void 0 : _a.trim());
     if (!name) {
@@ -4945,7 +5957,7 @@ var MultiColumnBuilderModal = class extends BaseScModal {
       rows: this.gridRows,
       gridAreas,
       boxes,
-      showInCommandPalette: existingIdx >= 0 ? Boolean(this.settings.customLayouts[existingIdx].showInCommandPalette) : false
+      showInCommandPalette: showInCommandPalette !== void 0 ? showInCommandPalette : existingIdx >= 0 ? Boolean(this.settings.customLayouts[existingIdx].showInCommandPalette) : false
     };
     if (existingIdx >= 0) {
       this.settings.customLayouts[existingIdx] = newLayout;
@@ -5783,10 +6795,17 @@ var MultiColumnBuilderModal = class extends BaseScModal {
       badge: badgeText,
       activeMode: this.editor ? "multi" : void 0,
       onSwitchMode: this.editor ? (mode) => {
-        if (mode === "single") {
+        if (mode === "single" || mode === "inline") {
           this.closeSuggesters();
           this.close();
-          new InsertCalloutModal(this.app, this.settings, this.editor, void 0, this.pluginInstance).open();
+          new InsertCalloutModal(
+            this.app,
+            this.settings,
+            this.editor,
+            void 0,
+            this.pluginInstance,
+            mode === "inline"
+          ).open();
         }
       } : void 0
     });
@@ -5855,9 +6874,9 @@ var MultiColumnBuilderModal = class extends BaseScModal {
           label: "Save as New",
           icon: "bookmark-plus",
           onClick: () => {
-            new SavePresetDialogModal(this.app, "", async (name) => {
+            new SavePresetDialogModal(this.app, "", async (name, showInCmd) => {
               this.presetLayoutName = name;
-              const saved = await this.saveCurrentAsPreset(name);
+              const saved = await this.saveCurrentAsPreset(name, showInCmd);
               if (saved) this.close();
             }).open();
           }
@@ -5867,9 +6886,9 @@ var MultiColumnBuilderModal = class extends BaseScModal {
         onPrimary: () => {
           void (async () => {
             if (!this.presetLayoutName.trim()) {
-              new SavePresetDialogModal(this.app, this.presetLayoutName, async (name) => {
+              new SavePresetDialogModal(this.app, this.presetLayoutName, async (name, showInCmd) => {
                 this.presetLayoutName = name;
-                const saved2 = await this.saveCurrentAsPreset(name);
+                const saved2 = await this.saveCurrentAsPreset(name, showInCmd);
                 if (saved2) this.close();
               }).open();
               return;
@@ -5885,11 +6904,20 @@ var MultiColumnBuilderModal = class extends BaseScModal {
           label: "Save as Preset",
           icon: "bookmark-plus",
           onClick: () => {
-            new SavePresetDialogModal(this.app, this.presetLayoutName, async (name) => {
-              this.presetLayoutName = name;
-              await this.saveCurrentAsPreset(name);
-              this.renderModal();
-            }).open();
+            var _a;
+            const existingLayout = (_a = this.settings.customLayouts) == null ? void 0 : _a.find(
+              (l) => l.name.toLowerCase() === (this.presetLayoutName || "").trim().toLowerCase()
+            );
+            new SavePresetDialogModal(
+              this.app,
+              this.presetLayoutName,
+              async (name, showInCmd) => {
+                this.presetLayoutName = name;
+                await this.saveCurrentAsPreset(name, showInCmd);
+                this.renderModal();
+              },
+              { showInCommandPalette: existingLayout == null ? void 0 : existingLayout.showInCommandPalette }
+            ).open();
           }
         },
         primaryLabel: this.isEditingExisting ? "Update Dashboard Callout" : "Insert Dashboard Callout",
@@ -6292,82 +7320,17 @@ var MultiColumnBuilderModal = class extends BaseScModal {
   }
 };
 
-// src/settings/SettingsTab.ts
-var STANDARD_CALLOUT_TYPES = [
-  "note",
-  "tip",
-  "info",
-  "warning",
-  "danger",
-  "success",
-  "question",
-  "quote",
-  "bug",
-  "example",
-  "todo",
-  "abstract",
-  "failure"
-];
-var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab {
-  constructor(app, plugin) {
-    super(app, plugin);
-    this.activeTab = "presets";
-    this.presetsSubTab = "single";
-    this.searchQuery = "";
-    this.previewComponent = null;
+// src/settings/PresetSectionController.ts
+var import_obsidian9 = require("obsidian");
+
+// src/settings/SettingsContext.ts
+var import_obsidian7 = require("obsidian");
+var BaseSettingsSection = class {
+  constructor(app, plugin, host) {
+    this.app = app;
     this.plugin = plugin;
+    this.host = host;
   }
-  getSettingDefinitions() {
-    return [];
-  }
-  display() {
-    this.renderSettings();
-  }
-  hide() {
-    if (this.previewComponent) {
-      this.previewComponent.unload();
-      this.previewComponent = null;
-    }
-  }
-  renderSettings() {
-    const { containerEl } = this;
-    containerEl.empty();
-    containerEl.addClass("special-callouts-ui");
-    this.createPillNav(
-      containerEl,
-      "sc-nav-tabs",
-      "sc-nav-tab",
-      [
-        { id: "presets", label: "Presets & Palettes", icon: "line-md-paint-drop-half-filled" },
-        { id: "standard", label: "Standard Callouts", icon: "line-md-star-alt" },
-        { id: "general", label: "Defaults & Commands", icon: "line-md-cog-loop" },
-        { id: "guide", label: "Syntax Guide", icon: "line-md-text-box-multiple" }
-      ],
-      this.activeTab,
-      (nextTab) => {
-        this.activeTab = nextTab;
-        this.renderSettings();
-      }
-    );
-    const tabContent = containerEl.createDiv({ cls: "sc-tab-content" });
-    switch (this.activeTab) {
-      case "presets":
-        this.renderPresetsTab(tabContent);
-        break;
-      case "standard":
-        this.renderStandardStylesTab(tabContent);
-        break;
-      case "general":
-        this.renderGeneralTab(tabContent);
-        break;
-      case "guide":
-        this.renderGuideTab(tabContent);
-        break;
-    }
-  }
-  // =========================================================================
-  // SHARED DRY PRIMITIVES
-  // =========================================================================
   createPillNav(parent, wrapCls, itemCls, items, activeId, onSelect) {
     const nav = parent.createDiv({ cls: wrapCls });
     for (const item of items) {
@@ -6375,8 +7338,8 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
         type: "button",
         cls: `${itemCls}${activeId === item.id ? " is-active" : ""}`
       });
-      const iconSpan = btn.createSpan();
-      renderUiIcon(iconSpan, item.icon);
+      const ic = btn.createSpan({ cls: "sc-nav-ic" });
+      renderUiIcon(ic, item.icon);
       btn.createSpan({ text: item.label });
       btn.onclick = () => onSelect(item.id);
     }
@@ -6396,279 +7359,754 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
     (_a = opts.rightSlot) == null ? void 0 : _a.call(opts, head);
     return card;
   }
-  openLayoutPresetModal(layoutToEdit) {
-    new MultiColumnBuilderModal(this.app, this.plugin.settings, null, {
-      isPresetMode: true,
-      layoutToEdit,
-      plugin: this.plugin,
-      onSavePreset: async () => {
-        await this.plugin.saveSettings();
-        this.renderSettings();
-      }
-    }).open();
+  createBentoGrid(parent, columns = 2) {
+    return parent.createDiv({
+      cls: columns === 3 ? "sc-settings-bento-grid is-cols-3" : "sc-settings-bento-grid"
+    });
   }
-  // =========================================================================
-  // TAB 1: PRESETS & PALETTES (SINGLE / MULTI-CALLOUT / COLORS)
-  // =========================================================================
-  renderPresetsTab(container) {
+  createSearchTopBar(parent, opts) {
+    const topBar = parent.createDiv({ cls: "sc-settings-topbar" });
+    const searchInput = topBar.createEl("input", {
+      type: "search",
+      placeholder: opts.placeholder,
+      value: opts.initialQuery,
+      cls: "sc-settings-search"
+    });
+    searchInput.oninput = (e) => opts.onSearch(e.target.value.toLowerCase());
+    const rightBtns = topBar.createDiv({ cls: "sc-settings-actions" });
+    const ctaBtn = new import_obsidian7.ButtonComponent(rightBtns).setButtonText(opts.ctaLabel).setCta().onClick(opts.onCta);
+    ctaBtn.buttonEl.addClass("sc-settings-cta-btn");
+    if (opts.secondaryLabel && opts.onSecondary) {
+      new import_obsidian7.ButtonComponent(rightBtns).setButtonText(opts.secondaryLabel).onClick(opts.onSecondary);
+    }
+  }
+  createEmptyStateCard(parent, opts) {
+    const emptyCard = parent.createDiv({ cls: "sc-settings-empty" });
+    const emptyIcon = emptyCard.createDiv({ cls: "sc-settings-empty-icon" });
+    (0, import_obsidian7.setIcon)(emptyIcon, opts.icon);
+    emptyCard.createDiv({ text: opts.title, cls: "sc-settings-empty-title" });
+    emptyCard.createEl("p", { text: opts.desc, cls: "sc-section-desc" });
+    new import_obsidian7.ButtonComponent(emptyCard).setButtonText(opts.ctaLabel).setCta().onClick(opts.onCta);
+  }
+  createCardActionBar(parent, actions) {
+    const bar = parent.createDiv({ cls: "sc-card-actions" });
+    for (const action of actions) {
+      const btn = bar.createEl("button", {
+        type: "button",
+        cls: `sc-action-btn${action.danger ? " is-danger" : ""}`,
+        title: action.title
+      });
+      if (action.animated) {
+        renderUiIcon(btn, action.icon);
+      } else {
+        (0, import_obsidian7.setIcon)(btn, action.icon);
+      }
+      btn.onclick = action.onClick;
+    }
+  }
+};
+
+// src/settings/StandardAndDefaultsView.ts
+var import_obsidian8 = require("obsidian");
+var STANDARD_CALLOUT_TYPES = [
+  "note",
+  "abstract",
+  "info",
+  "todo",
+  "tip",
+  "success",
+  "question",
+  "warning",
+  "failure",
+  "danger",
+  "bug",
+  "example",
+  "quote"
+];
+var StandardCalloutsView = class extends BaseSettingsSection {
+  constructor(app, plugin, host) {
+    super(app, plugin, host);
+  }
+  render(container) {
+    const grid = container.createDiv({ cls: "sc-standard-grid" });
+    STANDARD_CALLOUT_TYPES.forEach((typeName) => {
+      const currentStyle = this.plugin.settings.standardStyles[typeName] || DEFAULT_STANDARD_STYLES[typeName];
+      const card = grid.createDiv({ cls: "sc-standard-card" });
+      const preview = card.createDiv({ cls: "sc-standard-card-preview" });
+      const color = (currentStyle == null ? void 0 : currentStyle.border) || "var(--text-accent)";
+      preview.setCssProps({ "--sc-std-color": color });
+      const iconSpan = preview.createSpan({ cls: "sc-standard-icon" });
+      renderUiIcon(iconSpan, (currentStyle == null ? void 0 : currentStyle.icon) || "pencil");
+      preview.createSpan({ text: typeName.charAt(0).toUpperCase() + typeName.slice(1) });
+      const foot = card.createDiv({ cls: "sc-standard-card-foot" });
+      foot.createSpan({ cls: "sc-studio-badge sc-standard-badge", text: `[!${typeName}]` });
+      const actions = foot.createDiv({ cls: "sc-settings-actions" });
+      new import_obsidian8.ButtonComponent(actions).setButtonText("Customize").onClick(() => this.host.openStandardStyleEditor(typeName));
+      const resetBtn = actions.createEl("button", { type: "button", cls: "sc-action-btn", title: "Reset to default" });
+      renderUiIcon(resetBtn, "generative-reset-preferences");
+      resetBtn.onclick = () => {
+        void (async () => {
+          const defaultDef = DEFAULT_STANDARD_STYLES[typeName];
+          if (defaultDef) {
+            this.plugin.settings.standardStyles[typeName] = { ...defaultDef };
+            await this.plugin.saveSettings();
+            new import_obsidian8.Notice(`Reset "${typeName}" to default.`);
+            this.host.refresh();
+          }
+        })();
+      };
+    });
+  }
+};
+var DefaultsBentoView = class extends BaseSettingsSection {
+  constructor(app, plugin, host, modalCallbacks) {
+    super(app, plugin, host);
+    this.previewComponent = null;
+    this.activeCmdGroup = "styles";
+    this.onOpenImport = modalCallbacks.onOpenImport;
+    this.onOpenResetConfirm = modalCallbacks.onOpenResetConfirm;
+  }
+  cleanup() {
+    if (this.previewComponent) {
+      this.previewComponent.unload();
+      this.previewComponent = null;
+    }
+  }
+  render(container) {
+    const stack = container.createDiv({ cls: "sc-settings-stack" });
+    this.renderDefaultsCard(stack);
+    this.renderCommandsCard(stack);
+    const bottomGrid = this.createBentoGrid(stack, 2);
+    this.renderBackupCard(bottomGrid);
+    this.renderSponsorCard(bottomGrid);
+  }
+  renderDefaultsCard(parent) {
+    var _a;
+    const currentDefaultPreset = (_a = this.plugin.settings.defaultPreset) != null ? _a : "obsidian-glass";
+    const defaultsCard = this.createBentoSection(parent, {
+      title: "Studio & Behavior Defaults",
+      icon: "sparkles",
+      desc: "Default preset and rendering options across Reading View and Live Preview.",
+      rightSlot: (head) => {
+        new import_obsidian8.ButtonComponent(head).setButtonText("Reset").onClick(() => {
+          void (async () => {
+            this.plugin.settings.defaultPreset = "obsidian-glass";
+            await this.plugin.saveSettings();
+            new import_obsidian8.Notice("Default preset reset to Obsidian Glass.");
+            this.host.refresh();
+          })();
+        });
+      }
+    });
+    const previewSection = defaultsCard.createDiv({ cls: "sc-settings-preview-section" });
+    const livePreviewWrapper = previewSection.createDiv({ cls: "sc-settings-preview-box" });
+    const updateLivePreview = (presetName) => {
+      var _a2;
+      livePreviewWrapper.empty();
+      if (this.previewComponent) this.previewComponent.unload();
+      this.previewComponent = new import_obsidian8.Component();
+      this.previewComponent.load();
+      const key = presetName.trim().toLowerCase();
+      const custom = key ? (this.plugin.settings.customStyles || []).find((s) => s.name.toLowerCase() === key) : void 0;
+      const std = !custom && key ? ((_a2 = this.plugin.settings.standardStyles) == null ? void 0 : _a2[key]) || DEFAULT_STANDARD_STYLES[key] : void 0;
+      const preset = custom || std || DEFAULT_STANDARD_STYLES.note;
+      const rawName = custom ? custom.name : std ? key : "note";
+      const displayTitle = rawName.split(/[-_\s]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+      renderUnifiedCalloutNode({
+        app: this.app,
+        component: this.previewComponent,
+        container: livePreviewWrapper,
+        style: preset,
+        type: rawName,
+        title: displayTitle,
+        content: "Preview of your default Studio preset..."
+      });
+    };
+    updateLivePreview(currentDefaultPreset);
+    new import_obsidian8.Setting(defaultsCard).setName("Default Studio Preset").setDesc("Preset pre-loaded when opening Callout Studio on a new callout").addDropdown((drop) => {
+      const customStyles = this.plugin.settings.customStyles || [];
+      if (customStyles.length > 0) {
+        const customOptGroup = drop.selectEl.createEl("optgroup", { attr: { label: "Saved Styles & Presets" } });
+        customStyles.forEach((s) => {
+          const label = s.name.split(/[-_\s]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+          customOptGroup.createEl("option", { value: s.name, text: label });
+        });
+      }
+      const stdOptGroup = drop.selectEl.createEl("optgroup", { attr: { label: "Standard Callouts" } });
+      Object.keys(DEFAULT_STANDARD_STYLES).forEach((t) => {
+        stdOptGroup.createEl("option", {
+          value: t,
+          text: t.charAt(0).toUpperCase() + t.slice(1)
+        });
+      });
+      drop.addOption("", "None (Classic Note)");
+      drop.setValue(currentDefaultPreset);
+      drop.onChange((val) => {
+        void (async () => {
+          this.plugin.settings.defaultPreset = val;
+          await this.plugin.saveSettings();
+          updateLivePreview(val);
+        })();
+      });
+    });
+    new import_obsidian8.Setting(defaultsCard).setName("Continuous Icon Animation").setDesc("Loop single-shot animated icons (such as line-md) continuously in both Editing and Reading views. Supports animated icons from any Obsidian icon pack (including Iconize, Colorful Folders, or any plugin-registered icons).").addToggle((t) => t.setValue(Boolean(this.plugin.settings.continuousIconAnimation)).onChange((val) => {
+      void (async () => {
+        this.plugin.settings.continuousIconAnimation = val;
+        await this.plugin.saveSettings();
+      })();
+    }));
+    new import_obsidian8.Setting(defaultsCard).setName("Inline Callout Pills").setDesc("Render mid-sentence [!type: label] tokens as styled inline pills in Reading View and Live Preview.").addToggle((t) => t.setValue(this.plugin.settings.enableInlineCallouts !== false).onChange((val) => {
+      void (async () => {
+        this.plugin.settings.enableInlineCallouts = val;
+        await this.plugin.saveSettings();
+      })();
+    }));
+  }
+  renderCommandsCard(parent) {
+    const cmdCard = this.createBentoSection(parent, {
+      title: "Command Palette & Hotkeys",
+      icon: "terminal",
+      desc: "Choose which custom styles, layouts, and inline pills appear in Obsidian Command Palette."
+    });
+    const customStyles = this.plugin.settings.customStyles || [];
+    const customLayouts = this.plugin.settings.customLayouts || [];
+    const inlinePresets = this.plugin.settings.inlinePresets || [];
+    const groups = [];
+    if (customStyles.length > 0) {
+      groups.push({
+        id: "styles",
+        label: `Styles (${customStyles.length})`,
+        render: (target) => this.createCommandToggleGroup(target, {
+          desc: 'Register "Insert <style> Callout" commands',
+          items: customStyles,
+          getTitle: (s) => `Insert "${s.name}" Callout`,
+          getSub: (s) => `>[!${s.name}]`,
+          getIcon: (s) => s.icon ? { name: s.icon, color: s.iconColor || s.border || "var(--text-accent)" } : void 0,
+          noticeKind: "style"
+        })
+      });
+    }
+    if (customLayouts.length > 0) {
+      groups.push({
+        id: "layouts",
+        label: `Layouts (${customLayouts.length})`,
+        render: (target) => this.createCommandToggleGroup(target, {
+          desc: 'Register "Insert <layout> Layout" commands',
+          items: customLayouts,
+          getTitle: (l) => `Insert "${l.name}" Layout`,
+          getSub: (l) => `${l.cols}\xD7${l.rows} Grid`,
+          noticeKind: "layout"
+        })
+      });
+    }
+    if (inlinePresets.length > 0) {
+      groups.push({
+        id: "inline",
+        label: `Inline Pills (${inlinePresets.length})`,
+        render: (target) => this.createCommandToggleGroup(target, {
+          desc: 'Register "Insert <pill> Inline Pill" commands',
+          items: inlinePresets,
+          getTitle: (p) => `Insert "${p.name}" Inline Pill`,
+          getSub: (p) => `[!${p.name}: Label]`,
+          getIcon: (p) => p.icon ? { name: p.icon, color: p.neon || p.iconColor || p.border || "var(--text-accent)" } : void 0,
+          noticeKind: "inline pill"
+        })
+      });
+    }
+    if (groups.length > 0) {
+      if (!groups.some((g) => g.id === this.activeCmdGroup)) {
+        this.activeCmdGroup = groups[0].id;
+      }
+      const tabBar = cmdCard.createDiv({ cls: "sc-cmd-tabs" });
+      const body = cmdCard.createDiv({ cls: "sc-cmd-body" });
+      const renderActiveGroup = () => {
+        body.empty();
+        tabBar.querySelectorAll(".sc-cmd-tab").forEach((el, idx) => {
+          var _a;
+          el.toggleClass("is-active", ((_a = groups[idx]) == null ? void 0 : _a.id) === this.activeCmdGroup);
+        });
+        const current = groups.find((g) => g.id === this.activeCmdGroup) || groups[0];
+        current.render(body);
+      };
+      groups.forEach((g) => {
+        const btn = tabBar.createEl("button", {
+          cls: `sc-cmd-tab${g.id === this.activeCmdGroup ? " is-active" : ""}`,
+          text: g.label,
+          attr: { type: "button" }
+        });
+        btn.onclick = () => {
+          this.activeCmdGroup = g.id;
+          renderActiveGroup();
+        };
+      });
+      renderActiveGroup();
+    }
+    cmdCard.createDiv({
+      text: 'Tip: Right-click anywhere in a note or press Ctrl/Cmd+P \u2192 "Callout Studio" to create or edit callouts. Bind hotkeys under Settings \u2192 Hotkeys \u2192 Callout Atelier.',
+      cls: "sc-settings-inline-note"
+    });
+  }
+  renderBackupCard(parent) {
+    const backupCard = this.createBentoSection(parent, {
+      title: "Backup & Data",
+      icon: "database",
+      desc: "Export or restore your styles, inline pills, palettes, and layouts as JSON."
+    });
+    const backupRow = backupCard.createDiv({ cls: "sc-settings-actions" });
+    new import_obsidian8.ButtonComponent(backupRow).setButtonText("Export JSON").onClick(() => {
+      void (async () => {
+        try {
+          const json = JSON.stringify(this.plugin.settings, null, 2);
+          await navigator.clipboard.writeText(json);
+          new import_obsidian8.Notice("Copied full settings JSON to clipboard!");
+        } catch (e) {
+          new import_obsidian8.Notice("Could not copy to clipboard. Check browser/Obsidian clipboard permissions.");
+        }
+      })();
+    });
+    new import_obsidian8.ButtonComponent(backupRow).setButtonText("Import JSON...").onClick(() => this.onOpenImport());
+    new import_obsidian8.ButtonComponent(backupRow).setButtonText("Reset All Settings").onClick(() => this.onOpenResetConfirm());
+  }
+  renderSponsorCard(parent) {
+    const sponsorCard = parent.createDiv({ cls: "sc-sponsor-card" });
+    const sponsorText = sponsorCard.createDiv();
+    sponsorText.createDiv({ text: "Support Callout Atelier", cls: "sc-card-title" });
+    sponsorText.createDiv({
+      text: "Help fund ongoing development and updates.",
+      cls: "sc-section-desc"
+    });
+    sponsorCard.createEl("a", {
+      text: "Sponsor on GitHub",
+      cls: "mod-cta sc-sponsor-btn",
+      attr: {
+        href: "https://github.com/sponsors/RohitNahar-Offical",
+        target: "_blank",
+        rel: "noopener"
+      }
+    });
+  }
+  createCommandToggleGroup(container, opts) {
+    var _a;
+    const header = container.createDiv({ cls: "sc-cmd-group-head" });
+    header.createSpan({ text: opts.desc, cls: "sc-cmd-group-desc" });
+    const bulkActions = header.createDiv({ cls: "sc-cmd-bulk-actions" });
+    new import_obsidian8.ButtonComponent(bulkActions).setButtonText("Enable All").onClick(() => {
+      void (async () => {
+        opts.items.forEach((item) => {
+          item.showInCommandPalette = true;
+        });
+        await this.plugin.saveSettings();
+        new import_obsidian8.Notice(`Enabled all ${opts.noticeKind} commands. Reload Obsidian to register new commands.`);
+        this.host.refresh();
+      })();
+    });
+    new import_obsidian8.ButtonComponent(bulkActions).setButtonText("Disable All").onClick(() => {
+      void (async () => {
+        opts.items.forEach((item) => {
+          item.showInCommandPalette = false;
+        });
+        await this.plugin.saveSettings();
+        new import_obsidian8.Notice(`Disabled all ${opts.noticeKind} commands.`);
+        this.host.refresh();
+      })();
+    });
+    const listCard = container.createDiv({ cls: "sc-settings-list-card" });
+    for (const item of opts.items) {
+      const row = listCard.createDiv({ cls: "sc-settings-list-row" });
+      const left = row.createDiv({ cls: "sc-standard-left" });
+      const ic = (_a = opts.getIcon) == null ? void 0 : _a.call(opts, item);
+      if (ic) {
+        const iconSpan = left.createSpan({ cls: "sc-standard-icon" });
+        renderUiIcon(iconSpan, ic.name);
+        iconSpan.setCssProps({ "--sc-std-color": ic.color });
+      }
+      const info = left.createDiv();
+      info.createDiv({ text: opts.getTitle(item), cls: "sc-settings-row-title" });
+      info.createDiv({ text: opts.getSub(item), cls: "sc-settings-row-sub" });
+      const right = row.createDiv();
+      new import_obsidian8.ToggleComponent(right).setValue(item.showInCommandPalette === true).onChange((val) => {
+        void (async () => {
+          item.showInCommandPalette = val;
+          await this.plugin.saveSettings();
+          new import_obsidian8.Notice(`"${item.name}" ${opts.noticeKind} command ${val ? "enabled" : "disabled"}. Reload Obsidian to update palette.`);
+        })();
+      });
+    }
+  }
+  static resetSettingsToDefaults(settings) {
+    settings.customStyles = buildStarterCalloutStyles();
+    settings.inlinePresets = buildStarterInlinePresets();
+    settings.customColors = [];
+    settings.customLayouts = buildStarterCustomLayouts();
+    settings.standardColors = { ...DEFAULT_STANDARD_COLORS };
+    settings.standardStyles = Object.fromEntries(
+      Object.entries(DEFAULT_STANDARD_STYLES).map(([k, v]) => [k, { ...v }])
+    );
+    settings.defaultPreset = "obsidian-glass";
+    settings.continuousIconAnimation = false;
+    settings.enableInlineCallouts = true;
+  }
+};
+
+// src/settings/PresetSectionController.ts
+var PresetsTabView = class extends BaseSettingsSection {
+  constructor(app, plugin, host) {
+    super(app, plugin, host);
+    this.subTab = "single";
+    this.searchQuery = "";
+    this.previewComponent = null;
+    this.standardView = new StandardCalloutsView(app, plugin, host);
+  }
+  setSubTab(subTab) {
+    if (this.subTab !== subTab) {
+      this.searchQuery = "";
+    }
+    this.subTab = subTab;
+  }
+  getSubTab() {
+    return this.subTab;
+  }
+  cleanup() {
+    if (this.previewComponent) {
+      this.previewComponent.unload();
+      this.previewComponent = null;
+    }
+  }
+  render(container) {
     this.createPillNav(
       container,
       "sc-sub-tabs",
       "sc-sub-tab",
       [
-        { id: "single", label: "Single Styles", icon: "line-md-paint-drop" },
+        { id: "single", label: "Single Styles", icon: "line-md-single-callout" },
         { id: "multi", label: "Multi-Callout Layouts", icon: "line-md-grid-3" },
+        { id: "inline", label: "Inline Pills", icon: "generative-pill" },
+        { id: "standard", label: "Standard Callouts", icon: "line-md-star-alt" },
         { id: "colors", label: "Color Palette", icon: "line-md-paint-drop-filled" }
       ],
-      this.presetsSubTab,
+      this.subTab,
       (nextSub) => {
-        this.presetsSubTab = nextSub;
-        this.renderSettings();
+        if (this.subTab !== nextSub) {
+          this.searchQuery = "";
+        }
+        this.subTab = nextSub;
+        this.host.refresh();
       }
     );
     const studioTip = container.createDiv({ cls: "sc-settings-alert" });
     const studioTipIc = studioTip.createSpan({ cls: "sc-settings-alert-ic" });
     renderUiIcon(studioTipIc, "line-md-compass-loop");
     const studioTipText = studioTip.createDiv({ cls: "sc-settings-alert-text" });
-    studioTipText.createEl("strong", { text: "Quick Open: " });
-    studioTipText.createEl("strong", { text: "Right-click" });
+    studioTipText.createEl("strong", { text: "Quick Open: Right-click" });
     studioTipText.appendText(" anywhere in a note or press ");
     studioTipText.createEl("code", { text: "Ctrl/Cmd + P" });
     studioTipText.appendText(" \u2192 ");
     studioTipText.createEl("code", { text: "Callout Studio" });
     studioTipText.appendText(" to create/edit visually, or type ");
     studioTipText.createEl("code", { text: ">[!" });
-    studioTipText.appendText(" in any note for instant preset & layout autocomplete.");
+    studioTipText.appendText(" for callouts or ");
+    studioTipText.createEl("code", { text: "[!" });
+    studioTipText.appendText(" mid-line for inline pill autocomplete.");
     const subContent = container.createDiv({ cls: "sc-subtab-content" });
-    switch (this.presetsSubTab) {
+    switch (this.subTab) {
       case "single":
-        this.renderCustomStylesTab(subContent);
+        this.renderStyleCollection(subContent, {
+          isInline: false,
+          searchPlaceholder: "Search styles...",
+          ctaLabel: "+ New Style",
+          starterLabel: "Starter Presets",
+          emptyTitle: "No Custom Styles Found",
+          emptyDesc: "Create reusable callout themes or load the curated starter presets.",
+          emptyIcon: "sparkles",
+          getItems: () => this.plugin.settings.customStyles,
+          ensureItems: () => {
+            if (!this.plugin.settings.customStyles) this.plugin.settings.customStyles = [];
+            return this.plugin.settings.customStyles;
+          },
+          getStarters: buildStarterCalloutStyles
+        });
         break;
       case "multi":
-        this.renderLayoutPresetsTab(subContent);
+        this.renderLayoutPresets(subContent);
+        break;
+      case "inline":
+        this.renderStyleCollection(subContent, {
+          isInline: true,
+          searchPlaceholder: "Search inline pills...",
+          ctaLabel: "+ New Inline Pill",
+          starterLabel: "Starter Pills",
+          emptyTitle: "No Inline Pill Presets",
+          emptyDesc: "Create reusable inline pill styles with neon glows, gradients, custom fonts, and borders.",
+          emptyIcon: "tag",
+          getItems: () => this.plugin.settings.inlinePresets || [],
+          ensureItems: () => {
+            if (!this.plugin.settings.inlinePresets) this.plugin.settings.inlinePresets = [];
+            return this.plugin.settings.inlinePresets;
+          },
+          getStarters: buildStarterInlinePresets
+        });
         break;
       case "colors":
-        this.renderColorsSection(subContent);
+        this.renderColorsBento(subContent);
+        break;
+      case "standard":
+        this.standardView.render(subContent);
         break;
     }
   }
-  renderCustomStylesTab(container) {
-    const topBar = container.createDiv({ cls: "sc-settings-topbar" });
-    const searchInput = topBar.createEl("input", {
-      type: "search",
-      placeholder: "Search styles...",
-      value: this.searchQuery,
-      cls: "sc-settings-search"
-    });
-    const rightBtns = topBar.createDiv({ cls: "sc-settings-actions" });
-    const newBtn = new import_obsidian7.ButtonComponent(rightBtns).setButtonText("+ New Style").setCta().onClick(() => this.openStyleEditorModal());
-    newBtn.buttonEl.addClass("sc-settings-cta-btn");
+  renderStyleCollection(container, opts) {
     const cardsGrid = container.createDiv({ cls: "sc-cards-grid" });
-    searchInput.oninput = (e) => {
-      this.searchQuery = e.target.value.toLowerCase();
-      this.renderCustomStylesCards(cardsGrid);
-    };
-    new import_obsidian7.ButtonComponent(rightBtns).setButtonText("Starter Presets").onClick(() => {
-      void (async () => {
-        let addedCount = 0;
-        for (const style of buildStarterCalloutStyles()) {
-          const exists = this.plugin.settings.customStyles.some(
-            (s) => s.name.toLowerCase() === style.name.toLowerCase()
-          );
-          if (!exists) {
-            this.plugin.settings.customStyles.push(style);
-            addedCount++;
+    const renderCards = () => this.renderStyleCards(cardsGrid, opts);
+    container.prepend(
+      (() => {
+        const holder = createDiv();
+        this.createSearchTopBar(holder, {
+          placeholder: opts.searchPlaceholder,
+          initialQuery: this.searchQuery,
+          ctaLabel: opts.ctaLabel,
+          secondaryLabel: opts.starterLabel,
+          onSearch: (q) => {
+            this.searchQuery = q;
+            renderCards();
+          },
+          onCta: () => this.host.openStyleEditor(void 0, void 0, opts.isInline),
+          onSecondary: () => {
+            void (async () => {
+              const list = opts.ensureItems();
+              let addedCount = 0;
+              for (const starter of opts.getStarters()) {
+                const exists = list.some((s) => s.name.toLowerCase() === starter.name.toLowerCase());
+                if (!exists) {
+                  list.push(starter);
+                  addedCount++;
+                }
+              }
+              if (addedCount > 0) {
+                await this.plugin.saveSettings();
+                new import_obsidian9.Notice(`Added ${addedCount} starter ${opts.isInline ? "inline pill" : "callout"} presets!`);
+                this.host.refresh();
+              } else {
+                new import_obsidian9.Notice(`All starter ${opts.isInline ? "inline pill" : ""} presets are already in your list.`);
+              }
+            })();
           }
-        }
-        if (addedCount > 0) {
-          await this.plugin.saveSettings();
-          new import_obsidian7.Notice(`Added ${addedCount} starter preset(s)!`);
-          this.renderCustomStylesCards(cardsGrid);
-        } else {
-          new import_obsidian7.Notice("All starter presets already exist.");
-        }
-      })();
-    });
-    this.renderCustomStylesCards(cardsGrid);
-  }
-  renderCustomStylesCards(container) {
-    container.empty();
-    const filtered = this.plugin.settings.customStyles.filter(
-      (s) => s.name.toLowerCase().includes(this.searchQuery)
+        });
+        return holder;
+      })()
     );
+    renderCards();
+  }
+  renderStyleCards(container, opts) {
+    container.empty();
+    if (!opts.isInline) {
+      if (this.previewComponent) this.previewComponent.unload();
+      this.previewComponent = new import_obsidian9.Component();
+      this.previewComponent.load();
+    }
+    const items = opts.getItems();
+    const filtered = items.filter((s) => !this.searchQuery || s.name.toLowerCase().includes(this.searchQuery));
     if (filtered.length === 0) {
-      const emptyEl = container.createDiv({ cls: "sc-settings-empty" });
-      emptyEl.createDiv({
-        text: this.searchQuery ? `No custom styles matching "${this.searchQuery}".` : "No custom styles yet. Create one or load Starter Presets."
+      this.createEmptyStateCard(container, {
+        icon: opts.emptyIcon,
+        title: opts.emptyTitle,
+        desc: opts.emptyDesc,
+        ctaLabel: opts.ctaLabel.replace(/^\+\s*/, ""),
+        onCta: () => this.host.openStyleEditor(void 0, void 0, opts.isInline)
       });
-      new import_obsidian7.ButtonComponent(emptyEl).setButtonText("+ Create First Style").setCta().onClick(() => this.openStyleEditorModal());
       return;
     }
+    const starterByName = new Map(opts.getStarters().map((s) => [s.name.toLowerCase(), s]));
+    const tokenEngine = opts.isInline ? new StyleTokenEngine(this.plugin.settings) : null;
+    const continuousAnim = Boolean(this.plugin.settings.continuousIconAnimation);
     filtered.forEach((style) => {
-      const actualIndex = this.plugin.settings.customStyles.indexOf(style);
-      const card = container.createDiv({ cls: "sc-card-item" });
-      const top = card.createDiv({ cls: "sc-card-top" });
-      const titleEl = top.createDiv({ cls: "sc-card-title" });
+      const actualIndex = items.indexOf(style);
+      const card = container.createDiv({ cls: "sc-card-item sc-card-preview-first" });
+      const displayTitle = style.name.split(/[-_\s]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+      const stage = card.createDiv({ cls: `sc-card-stage${opts.isInline ? " is-inline" : ""}` });
+      if (opts.isInline && tokenEngine) {
+        stage.appendChild(
+          buildInlineCalloutPill(
+            { from: 0, to: 0, type: style.name, metadata: "", label: displayTitle || "Label" },
+            tokenEngine,
+            continuousAnim
+          )
+        );
+      } else if (this.previewComponent) {
+        renderUnifiedCalloutNode({
+          app: this.app,
+          component: this.previewComponent,
+          container: stage,
+          style,
+          type: style.name,
+          title: displayTitle || style.name,
+          content: "Preview content for this style."
+        });
+      }
+      const metaBar = card.createDiv({ cls: "sc-card-meta-bar" });
+      const info = metaBar.createDiv({ cls: "sc-card-meta-info" });
+      const nameRow = info.createDiv({ cls: "sc-card-name-row" });
       if (style.icon) {
-        const iconSpan = titleEl.createSpan({ cls: "sc-card-preview-icon" });
-        renderUiIcon(iconSpan, style.icon);
-        if (style.iconColor) {
-          iconSpan.setCssProps({ "--sc-preview-icon-color": style.iconColor });
-        }
+        const iconSpan = nameRow.createSpan({ cls: "sc-card-icon-sm" });
+        renderNormalizedIcon(iconSpan, style.icon);
+        iconSpan.setCssProps({ "--sc-card-icon-color": style.neon || style.iconColor || style.border || "var(--text-accent)" });
       }
-      titleEl.createSpan({ text: style.name });
-      const preview = card.createDiv({ cls: "callout sc-card-preview" });
-      preview.setAttribute("data-callout", style.name);
-      const gradBg = style.gradient ? resolveGradientCss(style.gradient, this.plugin.settings.standardColors, this.plugin.settings.customColors) : null;
-      const bgValue = gradBg || (style.bg ? `color-mix(in srgb, ${style.bg} 15%, transparent)` : "var(--background-secondary)");
-      const borderValue = gradBg ? style.border || "transparent" : style.border || "var(--text-accent)";
-      preview.setCssProps({
-        "--sc-preview-pad": style.compact ? "6px 10px" : "10px 14px",
-        "--sc-preview-radius": style.borderRadius || "8px",
-        "--sc-preview-bw": style.borderWidth || "1px",
-        "--sc-preview-bs": style.borderStyle || "solid",
-        "--sc-preview-bg": bgValue,
-        "--sc-preview-border": borderValue
+      nameRow.createSpan({ cls: "sc-card-name-sm", text: style.name });
+      info.createEl("code", {
+        cls: "sc-card-syntax-sm",
+        text: opts.isInline ? `[!${style.name}: ${displayTitle || "Label"}]` : `> [!${style.name}]`
       });
-      const previewTitle = preview.createDiv({ cls: "callout-title" });
-      if (!style.noIcon && style.icon) {
-        const pIcon = previewTitle.createDiv({ cls: "callout-icon sc-card-preview-icon" });
-        renderNormalizedIcon(pIcon, style.icon);
-        if (style.iconColor) {
-          pIcon.setCssProps({ "--sc-preview-icon-color": style.iconColor });
+      const starterDefault = starterByName.get(style.name.toLowerCase());
+      const actions = [
+        {
+          icon: "line-md-edit",
+          title: opts.isInline ? "Edit Inline Pill" : "Edit Style",
+          animated: true,
+          onClick: () => this.host.openStyleEditor(style, actualIndex, opts.isInline)
+        },
+        {
+          icon: "copy",
+          title: opts.isInline ? "Duplicate Inline Pill" : "Duplicate Style",
+          onClick: () => {
+            void (async () => {
+              opts.ensureItems().push({ ...style, name: `${style.name}-copy` });
+              await this.plugin.saveSettings();
+              new import_obsidian9.Notice(`Duplicated "${style.name}"`);
+              this.host.refresh();
+            })();
+          }
+        },
+        starterDefault && opts.isInline ? {
+          icon: "generative-reset-preferences",
+          title: "Reset to Default",
+          animated: true,
+          onClick: () => {
+            void (async () => {
+              opts.ensureItems()[actualIndex] = { ...starterDefault };
+              await this.plugin.saveSettings();
+              new import_obsidian9.Notice(`Reset "${style.name}" to default`);
+              this.host.refresh();
+            })();
+          }
+        } : {
+          icon: "line-md-trash",
+          title: opts.isInline ? "Delete Inline Pill" : "Delete Style",
+          animated: true,
+          danger: true,
+          onClick: () => {
+            void (async () => {
+              opts.ensureItems().splice(actualIndex, 1);
+              await this.plugin.saveSettings();
+              new import_obsidian9.Notice(`Deleted "${style.name}"`);
+              this.host.refresh();
+            })();
+          }
         }
-      }
-      const pText = previewTitle.createDiv({ cls: "callout-title-inner sc-card-preview-title", text: style.name });
-      if (style.titleColor) {
-        pText.setCssProps({ "--sc-preview-title-color": style.titleColor });
-      }
-      const actions = card.createDiv({ cls: "sc-card-actions" });
-      const editBtn = actions.createEl("button", { type: "button", cls: "sc-action-btn", title: "Edit Style" });
-      renderUiIcon(editBtn, "line-md-edit");
-      editBtn.onclick = () => this.openStyleEditorModal(style, actualIndex);
-      const cloneBtn = actions.createEl("button", { type: "button", cls: "sc-action-btn", title: "Duplicate Style" });
-      (0, import_obsidian7.setIcon)(cloneBtn, "copy");
-      cloneBtn.onclick = () => {
-        void (async () => {
-          this.plugin.settings.customStyles.push({ ...style, name: `${style.name}-copy` });
-          await this.plugin.saveSettings();
-          new import_obsidian7.Notice(`Duplicated style "${style.name}"`);
-          this.renderSettings();
-        })();
-      };
-      const delBtn = actions.createEl("button", { type: "button", cls: "sc-action-btn is-danger", title: "Delete Style" });
-      renderUiIcon(delBtn, "line-md-trash");
-      delBtn.onclick = () => {
-        void (async () => {
-          this.plugin.settings.customStyles.splice(actualIndex, 1);
-          await this.plugin.saveSettings();
-          new import_obsidian7.Notice(`Deleted style "${style.name}"`);
-          this.renderSettings();
-        })();
-      };
+      ];
+      this.createCardActionBar(metaBar, actions);
     });
   }
-  renderLayoutPresetsTab(container) {
+  renderLayoutPresets(container) {
     const topBar = container.createDiv({ cls: "sc-settings-topbar" });
     topBar.createSpan({
       text: "Saved dashboard grid templates with per-box colors and styles.",
       cls: "sc-section-desc"
     });
     const rightBtns = topBar.createDiv({ cls: "sc-settings-actions" });
-    const newBtn = new import_obsidian7.ButtonComponent(rightBtns).setButtonText("+ New Layout Preset").setCta().onClick(() => this.openLayoutPresetModal());
+    const newBtn = new import_obsidian9.ButtonComponent(rightBtns).setButtonText("+ New Layout Preset").setCta().onClick(() => this.host.openLayoutPresetModal());
     newBtn.buttonEl.addClass("sc-settings-cta-btn");
     const customLayouts = this.plugin.settings.customLayouts || [];
     if (customLayouts.length === 0) {
-      const emptyCard = container.createDiv({ cls: "sc-settings-empty" });
-      const emptyIcon = emptyCard.createDiv({ cls: "sc-settings-empty-icon" });
-      (0, import_obsidian7.setIcon)(emptyIcon, "layout-grid");
-      emptyCard.createDiv({ text: "No Multi-Callout Presets Saved", cls: "sc-settings-empty-title" });
-      emptyCard.createEl("p", {
-        text: "Design reusable dashboard grids with custom box colors, icons, and layouts.",
-        cls: "sc-section-desc"
+      this.createEmptyStateCard(container, {
+        icon: "layout-grid",
+        title: "No Multi-Callout Presets Saved",
+        desc: "Design reusable dashboard grids with custom box colors, icons, and layouts.",
+        ctaLabel: "Create Layout Preset",
+        onCta: () => this.host.openLayoutPresetModal()
       });
-      new import_obsidian7.ButtonComponent(emptyCard).setButtonText("Create Layout Preset").setCta().onClick(() => this.openLayoutPresetModal());
       return;
     }
-    const starterLayoutsByName = new Map(
-      buildStarterCustomLayouts().map((s) => [s.name.toLowerCase(), s])
-    );
+    const starterLayoutsByName = new Map(buildStarterCustomLayouts().map((s) => [s.name.toLowerCase(), s]));
     const savedGrid = container.createDiv({ cls: "sc-cards-grid" });
-    customLayouts.forEach((l, idx) => {
-      const card = savedGrid.createDiv({ cls: "sc-card-item" });
-      const top = card.createDiv({ cls: "sc-card-top" });
-      top.createDiv({ cls: "sc-card-title", text: l.name });
-      top.createSpan({ cls: "sc-studio-badge", text: `${l.cols}\xD7${l.rows}` });
-      const miniGrid = card.createDiv({ cls: "sc-layout-mini-grid" });
+    customLayouts.forEach((layout, idx) => {
+      const card = savedGrid.createDiv({ cls: "sc-card-item sc-card-preview-first" });
+      const stage = card.createDiv({ cls: "sc-card-stage is-layout" });
+      const miniGrid = stage.createDiv({ cls: "sc-layout-mini-grid" });
       miniGrid.setCssProps({
-        "--sc-mini-cols": String(l.cols),
-        "--sc-mini-rows": String(l.rows),
-        "--sc-mini-areas": l.gridAreas
+        "--sc-mini-cols": String(layout.cols),
+        "--sc-mini-rows": String(layout.rows),
+        "--sc-mini-areas": layout.gridAreas
       });
       const uniqueIds = Array.from(new Set(
-        (l.gridAreas.match(/"([^"]+)"/g) || []).flatMap((row) => row.replace(/"/g, "").trim().split(/\s+/)).filter(Boolean)
+        (layout.gridAreas.match(/"([^"]+)"/g) || []).flatMap((row) => row.replace(/"/g, "").trim().split(/\s+/)).filter(Boolean)
       ));
-      const boxesById = new Map((l.boxes || []).map((b) => [b.id, b]));
+      const boxesById = new Map((layout.boxes || []).map((b) => [b.id, b]));
       uniqueIds.forEach((areaId, boxIdx) => {
         var _a, _b;
-        const box = (_b = boxesById.get(areaId)) != null ? _b : (_a = l.boxes) == null ? void 0 : _a[boxIdx];
+        const box = (_b = boxesById.get(areaId)) != null ? _b : (_a = layout.boxes) == null ? void 0 : _a[boxIdx];
         const miniBox = miniGrid.createDiv({
           cls: "sc-layout-mini-box",
           text: (box == null ? void 0 : box.title) || (box == null ? void 0 : box.type) || areaId
         });
         const grad = (box == null ? void 0 : box.gradient) ? resolveGradientCss(box.gradient, this.plugin.settings.standardColors, this.plugin.settings.customColors) : null;
-        const bg = grad || ((box == null ? void 0 : box.bgColor) ? `color-mix(in srgb, ${box.bgColor} 18%, transparent)` : "var(--background-secondary)");
-        const border = (box == null ? void 0 : box.borderColor) || (box == null ? void 0 : box.bgColor) || "var(--background-modifier-border)";
         miniBox.setCssProps({
           "--sc-mini-area": areaId,
-          "--sc-mini-bg": bg,
-          "--sc-mini-border": border,
+          "--sc-mini-bg": grad || ((box == null ? void 0 : box.bgColor) ? `color-mix(in srgb, ${box.bgColor} 18%, transparent)` : "var(--background-secondary)"),
+          "--sc-mini-border": (box == null ? void 0 : box.neon) || (box == null ? void 0 : box.borderColor) || "var(--background-modifier-border)",
           "--sc-mini-title": (box == null ? void 0 : box.titleColor) || "var(--text-normal)"
         });
       });
-      card.createEl("code", {
-        text: `> [!multi-callout] (${l.name})`,
-        cls: "sc-settings-code-snippet"
-      });
-      const actions = card.createDiv({ cls: "sc-card-actions" });
-      const editBtn = actions.createEl("button", { type: "button", cls: "sc-action-btn", title: "Edit Layout" });
-      renderUiIcon(editBtn, "line-md-edit");
-      editBtn.onclick = () => this.openLayoutPresetModal(l);
-      const starterDefault = starterLayoutsByName.get(l.name.toLowerCase());
-      if (starterDefault) {
-        const resetBtn = actions.createEl("button", { type: "button", cls: "sc-action-btn", title: "Reset to Default" });
-        renderUiIcon(resetBtn, "generative-reset-preferences");
-        resetBtn.onclick = () => {
-          void (async () => {
-            customLayouts[idx] = {
-              ...starterDefault,
-              boxes: starterDefault.boxes ? starterDefault.boxes.map((b) => ({ ...b })) : void 0
-            };
-            await this.plugin.saveSettings();
-            new import_obsidian7.Notice(`Reset layout preset "${l.name}" to default`);
-            this.renderSettings();
-          })();
-        };
-      } else {
-        const delBtn = actions.createEl("button", { type: "button", cls: "sc-action-btn is-danger", title: "Delete Layout" });
-        renderUiIcon(delBtn, "line-md-trash");
-        delBtn.onclick = () => {
-          void (async () => {
-            customLayouts.splice(idx, 1);
-            await this.plugin.saveSettings();
-            new import_obsidian7.Notice(`Deleted layout preset "${l.name}"`);
-            this.renderSettings();
-          })();
-        };
-      }
+      const metaBar = card.createDiv({ cls: "sc-card-meta-bar" });
+      const info = metaBar.createDiv({ cls: "sc-card-meta-info" });
+      const nameRow = info.createDiv({ cls: "sc-card-name-row" });
+      nameRow.createSpan({ cls: "sc-card-name-sm", text: layout.name });
+      nameRow.createSpan({ cls: "sc-card-badge-sm", text: `${layout.cols}\xD7${layout.rows}` });
+      info.createEl("code", { cls: "sc-card-syntax-sm", text: `> [!multi-callout] (${layout.name})` });
+      const starterDefault = starterLayoutsByName.get(layout.name.toLowerCase());
+      this.createCardActionBar(metaBar, [
+        {
+          icon: "line-md-edit",
+          title: "Edit Layout",
+          animated: true,
+          onClick: () => this.host.openLayoutPresetModal(layout)
+        },
+        starterDefault ? {
+          icon: "generative-reset-preferences",
+          title: "Reset to Default",
+          animated: true,
+          onClick: () => {
+            void (async () => {
+              this.plugin.settings.customLayouts[idx] = {
+                ...starterDefault,
+                boxes: starterDefault.boxes ? starterDefault.boxes.map((b) => ({ ...b })) : void 0
+              };
+              await this.plugin.saveSettings();
+              new import_obsidian9.Notice(`Reset layout "${layout.name}" to default`);
+              this.host.refresh();
+            })();
+          }
+        } : {
+          icon: "line-md-trash",
+          title: "Delete Layout",
+          animated: true,
+          danger: true,
+          onClick: () => {
+            void (async () => {
+              this.plugin.settings.customLayouts.splice(idx, 1);
+              await this.plugin.saveSettings();
+              new import_obsidian9.Notice(`Deleted layout "${layout.name}"`);
+              this.host.refresh();
+            })();
+          }
+        }
+      ]);
     });
   }
-  renderColorsSection(container) {
+  renderColorsBento(container) {
     const stack = container.createDiv({ cls: "sc-settings-stack" });
     const stdCard = this.createBentoSection(stack, {
       title: "Built-in Color Keywords",
       icon: "palette",
-      desc: "Hex values used when writing color names like bg:red or border:blue in callouts."
+      desc: "Hex values used when writing color names like bg:red or border:blue."
     });
     const stdGrid = stdCard.createDiv({ cls: "sc-settings-color-grid" });
     const standardColors = this.plugin.settings.standardColors || DEFAULT_STANDARD_COLORS;
@@ -6684,7 +8122,7 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
         void (async () => {
           this.plugin.settings.standardColors[name] = e.target.value;
           await this.plugin.saveSettings();
-          new import_obsidian7.Notice(`Updated "${name}" color`);
+          new import_obsidian9.Notice(`Updated "${name}" color`);
         })();
       };
     });
@@ -6715,33 +8153,36 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
     };
     newHexInput.oninput = () => {
       const val = newHexInput.value.trim();
-      if (isValidHex(val)) {
-        colorPicker.value = normalizeHex(val);
-      }
+      if (isValidHex(val)) colorPicker.value = normalizeHex(val);
     };
-    new import_obsidian7.ButtonComponent(addRow).setButtonText("+ Add Color").setCta().onClick(() => {
+    new import_obsidian9.ButtonComponent(addRow).setButtonText("+ Add Color").setCta().onClick(() => {
       void (async () => {
         const name = newNameInput.value.trim().toLowerCase().replace(/\s+/g, "-");
         const hex = newHexInput.value.trim() || colorPicker.value;
         if (!name || !isValidHex(hex)) {
-          new import_obsidian7.Notice("Please enter a valid color name and hex code (e.g. #6366f1).");
+          new import_obsidian9.Notice("Please enter a valid color name and hex code (e.g. #6366f1).");
           return;
         }
-        this.plugin.settings.customColors.push({ name, hex });
+        const existing = this.plugin.settings.customColors.find(
+          (c) => c.name.toLowerCase() === name
+        );
+        if (existing) {
+          existing.hex = hex;
+          new import_obsidian9.Notice(`Updated custom color "${name}"!`);
+        } else {
+          this.plugin.settings.customColors.push({ name, hex });
+          new import_obsidian9.Notice(`Added custom color "${name}"!`);
+        }
         await this.plugin.saveSettings();
         newNameInput.value = "";
         newHexInput.value = "#6366f1";
         colorPicker.value = "#6366f1";
-        new import_obsidian7.Notice(`Added custom color "${name}"!`);
-        this.renderSettings();
+        this.host.refresh();
       })();
     });
     const customColors = this.plugin.settings.customColors || [];
     if (customColors.length === 0) {
-      customCard.createDiv({
-        text: "No custom named colors added yet.",
-        cls: "sc-settings-inline-note"
-      });
+      customCard.createDiv({ text: "No custom named colors added yet.", cls: "sc-settings-inline-note" });
       return;
     }
     const customGrid = customCard.createDiv({ cls: "sc-settings-color-grid" });
@@ -6757,259 +8198,30 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
         void (async () => {
           this.plugin.settings.customColors.splice(idx, 1);
           await this.plugin.saveSettings();
-          new import_obsidian7.Notice(`Deleted color "${c.name}"`);
-          this.renderSettings();
+          new import_obsidian9.Notice(`Deleted color "${c.name}"`);
+          this.host.refresh();
         })();
       };
     });
   }
-  // =========================================================================
-  // TAB 2: STANDARD OBSIDIAN CALLOUTS
-  // =========================================================================
-  renderStandardStylesTab(container) {
-    const grid = container.createDiv({ cls: "sc-standard-grid" });
-    STANDARD_CALLOUT_TYPES.forEach((typeName) => {
-      const currentStyle = this.plugin.settings.standardStyles[typeName] || DEFAULT_STANDARD_STYLES[typeName];
-      const card = grid.createDiv({ cls: "sc-standard-card" });
-      const preview = card.createDiv({ cls: "sc-standard-card-preview" });
-      const color = (currentStyle == null ? void 0 : currentStyle.border) || "var(--text-accent)";
-      preview.setCssProps({ "--sc-std-color": color });
-      const iconSpan = preview.createSpan({ cls: "sc-standard-icon" });
-      renderUiIcon(iconSpan, (currentStyle == null ? void 0 : currentStyle.icon) || "pencil");
-      preview.createSpan({ text: typeName.charAt(0).toUpperCase() + typeName.slice(1) });
-      const foot = card.createDiv({ cls: "sc-standard-card-foot" });
-      foot.createSpan({ cls: "sc-studio-badge sc-standard-badge", text: `[!${typeName}]` });
-      const actions = foot.createDiv({ cls: "sc-settings-actions" });
-      new import_obsidian7.ButtonComponent(actions).setButtonText("Customize").onClick(() => this.openStandardStyleEditorModal(typeName));
-      const resetBtn = actions.createEl("button", { type: "button", cls: "sc-action-btn", title: "Reset to default" });
-      renderUiIcon(resetBtn, "generative-reset-preferences");
-      resetBtn.onclick = () => {
-        void (async () => {
-          const defaultDef = DEFAULT_STANDARD_STYLES[typeName];
-          if (defaultDef) {
-            this.plugin.settings.standardStyles[typeName] = { ...defaultDef };
-            await this.plugin.saveSettings();
-            new import_obsidian7.Notice(`Reset "${typeName}" to default.`);
-            this.renderSettings();
-          }
-        })();
-      };
-    });
-  }
-  // =========================================================================
-  // TAB 3: DEFAULTS, COMMANDS & BACKUP
-  // =========================================================================
-  renderGeneralTab(container) {
-    var _a;
+};
+
+// src/settings/SyntaxGuideView.ts
+var SyntaxGuideView = class extends BaseSettingsSection {
+  render(container) {
     const stack = container.createDiv({ cls: "sc-settings-stack" });
-    const currentDefaultPreset = (_a = this.plugin.settings.defaultPreset) != null ? _a : "obsidian-glass";
-    const defaultsCard = this.createBentoSection(stack, {
-      title: "New Callout Defaults",
-      icon: "sparkles",
-      desc: "Choose the default preset loaded when creating new callouts in Callout Studio.",
-      rightSlot: (head) => {
-        new import_obsidian7.ButtonComponent(head).setButtonText("Reset").onClick(() => {
-          void (async () => {
-            this.plugin.settings.defaultPreset = "obsidian-glass";
-            await this.plugin.saveSettings();
-            new import_obsidian7.Notice("Default preset reset to Obsidian Glass.");
-            this.renderSettings();
-          })();
-        });
-      }
-    });
-    const previewSection = defaultsCard.createDiv({ cls: "sc-settings-preview-section" });
-    const livePreviewWrapper = previewSection.createDiv({ cls: "sc-settings-preview-box" });
-    const updateLivePreview = (presetName) => {
-      var _a2;
-      livePreviewWrapper.empty();
-      if (this.previewComponent) {
-        this.previewComponent.unload();
-      }
-      this.previewComponent = new import_obsidian7.Component();
-      this.previewComponent.load();
-      const key = presetName.trim().toLowerCase();
-      const custom = key ? (this.plugin.settings.customStyles || []).find((s) => s.name.toLowerCase() === key) : void 0;
-      const std = !custom && key ? ((_a2 = this.plugin.settings.standardStyles) == null ? void 0 : _a2[key]) || DEFAULT_STANDARD_STYLES[key] : void 0;
-      const preset = custom || std || DEFAULT_STANDARD_STYLES.note;
-      const rawName = custom ? custom.name : std ? key : "note";
-      const displayTitle = rawName.split(/[-_\s]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-      renderUnifiedCalloutNode({
-        app: this.app,
-        component: this.previewComponent,
-        container: livePreviewWrapper,
-        style: preset,
-        type: rawName,
-        title: displayTitle,
-        content: "Preview of your default Studio preset..."
-      });
-    };
-    updateLivePreview(currentDefaultPreset);
-    new import_obsidian7.Setting(defaultsCard).setName("Default Studio Preset").setDesc("Preset pre-loaded when opening Callout Studio on a new callout").addDropdown((drop) => {
-      const customStyles2 = this.plugin.settings.customStyles || [];
-      if (customStyles2.length > 0) {
-        const customOptGroup = drop.selectEl.createEl("optgroup", { attr: { label: "Saved Styles & Presets" } });
-        customStyles2.forEach((s) => {
-          const label = s.name.split(/[-_\s]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-          customOptGroup.createEl("option", { value: s.name, text: label });
-        });
-      }
-      const stdOptGroup = drop.selectEl.createEl("optgroup", { attr: { label: "Standard Callouts" } });
-      Object.keys(DEFAULT_STANDARD_STYLES).forEach((t) => {
-        stdOptGroup.createEl("option", {
-          value: t,
-          text: t.charAt(0).toUpperCase() + t.slice(1)
-        });
-      });
-      drop.addOption("", "None (Classic Note)");
-      drop.setValue(currentDefaultPreset);
-      drop.onChange((val) => {
-        void (async () => {
-          this.plugin.settings.defaultPreset = val;
-          await this.plugin.saveSettings();
-          updateLivePreview(val);
-        })();
-      });
-    });
-    new import_obsidian7.Setting(defaultsCard).setName("Continuous Icon Animation").setDesc("Loop single-shot animated icons (such as line-md) continuously in both Editing and Reading views.").addToggle((t) => t.setValue(Boolean(this.plugin.settings.continuousIconAnimation)).onChange((val) => {
-      void (async () => {
-        this.plugin.settings.continuousIconAnimation = val;
-        await this.plugin.saveSettings();
-      })();
-    }));
-    const cmdCard = this.createBentoSection(stack, {
-      title: "Command Palette & Hotkeys",
-      icon: "terminal",
-      desc: "Choose which custom presets appear in Obsidian Command Palette."
-    });
-    const customStyles = this.plugin.settings.customStyles || [];
-    if (customStyles.length > 0) {
-      this.createCommandToggleGroup(cmdCard, {
-        heading: `Custom Styles (${customStyles.length})`,
-        desc: 'Register "Insert <style> Callout" commands',
-        items: customStyles,
-        getTitle: (s) => `Insert "${s.name}" Callout`,
-        getSub: (s) => `>[!${s.name}]`,
-        getIcon: (s) => s.icon ? { name: s.icon, color: s.iconColor || s.border || "var(--text-accent)" } : void 0,
-        noticeKind: "style"
-      });
-    }
-    const customLayouts = this.plugin.settings.customLayouts || [];
-    if (customLayouts.length > 0) {
-      this.createCommandToggleGroup(cmdCard, {
-        heading: `Multi-Callout Layouts (${customLayouts.length})`,
-        desc: 'Register "Insert <layout> Layout" commands',
-        items: customLayouts,
-        getTitle: (l) => `Insert "${l.name}" Layout`,
-        getSub: (l) => `${l.cols}\xD7${l.rows} Grid`,
-        noticeKind: "layout"
-      });
-    }
-    cmdCard.createDiv({
-      text: 'Tip: Right-click anywhere in a note or press Ctrl/Cmd+P \u2192 "Callout Studio" to create or edit callouts. Bind hotkeys under Settings \u2192 Hotkeys \u2192 Callout Atelier.',
-      cls: "sc-settings-inline-note"
-    });
-    const backupCard = this.createBentoSection(stack, {
-      title: "Backup & Data",
-      icon: "database",
-      desc: "Export or restore your styles, palettes, and layouts as JSON."
-    });
-    const backupRow = backupCard.createDiv({ cls: "sc-settings-actions" });
-    new import_obsidian7.ButtonComponent(backupRow).setButtonText("Export JSON").onClick(() => {
-      void (async () => {
-        const json = JSON.stringify(this.plugin.settings, null, 2);
-        await navigator.clipboard.writeText(json);
-        new import_obsidian7.Notice("Copied full settings JSON to clipboard!");
-      })();
-    });
-    new import_obsidian7.ButtonComponent(backupRow).setButtonText("Import JSON...").onClick(() => {
-      new ImportSettingsModal(this.app, this.plugin, () => this.renderSettings()).open();
-    });
-    new import_obsidian7.ButtonComponent(backupRow).setButtonText("Reset All Settings").onClick(() => {
-      new ConfirmResetModal(this.app, async () => {
-        this.plugin.settings.customStyles = [];
-        this.plugin.settings.customColors = [];
-        this.plugin.settings.customLayouts = [];
-        this.plugin.settings.standardColors = { ...DEFAULT_STANDARD_COLORS };
-        this.plugin.settings.standardStyles = { ...DEFAULT_STANDARD_STYLES };
-        this.plugin.settings.defaultPreset = "obsidian-glass";
-        await this.plugin.saveSettings();
-        new import_obsidian7.Notice("Settings reset to defaults.");
-        this.renderSettings();
-      }).open();
-    });
-    const sponsorCard = stack.createDiv({ cls: "sc-sponsor-card" });
-    const sponsorText = sponsorCard.createDiv();
-    sponsorText.createDiv({ text: "Support Special Callouts", cls: "sc-card-title" });
-    sponsorText.createDiv({
-      text: "Help fund ongoing development and updates.",
-      cls: "sc-section-desc"
-    });
-    sponsorCard.createEl("a", {
-      text: "Sponsor on GitHub",
-      cls: "mod-cta sc-sponsor-btn",
-      attr: {
-        href: "https://github.com/sponsors/RohitNahar-Offical",
-        target: "_blank",
-        rel: "noopener"
-      }
-    });
-  }
-  createCommandToggleGroup(container, opts) {
-    var _a;
-    const header = new import_obsidian7.Setting(container).setName(opts.heading).setDesc(opts.desc);
-    header.addButton((btn) => btn.setButtonText("Enable All").onClick(() => {
-      void (async () => {
-        opts.items.forEach((item) => {
-          item.showInCommandPalette = true;
-        });
-        await this.plugin.saveSettings();
-        new import_obsidian7.Notice(`Enabled all ${opts.noticeKind} commands. Reload Obsidian to register new commands.`);
-        this.renderSettings();
-      })();
-    })).addButton((btn) => btn.setButtonText("Disable All").onClick(() => {
-      void (async () => {
-        opts.items.forEach((item) => {
-          item.showInCommandPalette = false;
-        });
-        await this.plugin.saveSettings();
-        new import_obsidian7.Notice(`Disabled all ${opts.noticeKind} commands.`);
-        this.renderSettings();
-      })();
-    }));
-    const listCard = container.createDiv({ cls: "sc-settings-list-card" });
-    for (const item of opts.items) {
-      const row = listCard.createDiv({ cls: "sc-settings-list-row" });
-      const left = row.createDiv({ cls: "sc-standard-left" });
-      const ic = (_a = opts.getIcon) == null ? void 0 : _a.call(opts, item);
-      if (ic) {
-        const iconSpan = left.createSpan({ cls: "sc-standard-icon" });
-        renderUiIcon(iconSpan, ic.name);
-        iconSpan.setCssProps({ "--sc-std-color": ic.color });
-      }
-      const info = left.createDiv();
-      info.createDiv({ text: opts.getTitle(item), cls: "sc-settings-row-title" });
-      info.createDiv({ text: opts.getSub(item), cls: "sc-settings-row-sub" });
-      const right = row.createDiv();
-      new import_obsidian7.ToggleComponent(right).setValue(item.showInCommandPalette === true).onChange((val) => {
-        void (async () => {
-          item.showInCommandPalette = val;
-          await this.plugin.saveSettings();
-          new import_obsidian7.Notice(`"${item.name}" ${opts.noticeKind} command ${val ? "enabled" : "disabled"}. Reload Obsidian to update palette.`);
-        })();
-      });
-    }
-  }
-  // =========================================================================
-  // TAB 4: SYNTAX GUIDE (COLLAPSIBLE SECTIONS)
-  // =========================================================================
-  renderGuideTab(container) {
-    const stack = container.createDiv({ cls: "sc-settings-stack" });
+    const topGrid = this.createBentoGrid(stack, 2);
     this.createGuideCodeCard(
-      stack,
-      "Core Syntax & >[! Autocomplete",
+      topGrid,
+      "Block Callouts & >[! Autocomplete",
       "> [!type] (param:value, flag) Title Text\n> [!type]+ Expanded collapsible  |  > [!type]- Collapsed\n> Content lines...",
-      'Type >[! in any note for instant autocomplete of built-in types, custom presets, and dashboard layouts. Metadata (...) can appear right after "]" or at the end of the title.'
+      "Type >[! in any note for instant autocomplete of built-in types, custom presets, and dashboard layouts."
+    );
+    this.createGuideCodeCard(
+      topGrid,
+      "Inline Callout Pills & [! Autocomplete",
+      "Status [!verified-badge: Done] or [!tip (neon:cyan): Ready]",
+      "Type [! mid-sentence to insert styled inline pills inside paragraphs, lists, and tables. Click any pill to edit."
     );
     this.createCollapsibleGuideSection(stack, "Colors & Gradients", true, (body) => {
       this.createGuideTable(body, "", [
@@ -7020,7 +8232,7 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
         ["icon-color:gold", "Override icon color independently"],
         ["link:orange or link:#ff9800", "Internal and external link color"],
         ["gradient:#667eea-#764ba2", "Multi-stop or CSS gradient fill"],
-        ["neon:#00f2ff", "Neon border glow and drop-shadow"]
+        ["neon:#00f2ff", "Outer neon glow (independent of border color/width)"]
       ]);
     });
     this.createCollapsibleGuideSection(stack, "Typography & Readability", false, (body) => {
@@ -7038,7 +8250,7 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
         ["bs:dashed / dotted / double / solid", "Border line style"],
         ["radius:12px or radius:8", "Corner radius (0 to 30px)"],
         ["no-icon", "Hide callout icon"],
-        ["icon:sparkles", "Custom Lucide icon"]
+        ["icon:sparkles", "Custom Lucide, animated, or Obsidian-registered icon (Iconize, Colorful Folders, etc.)"]
       ]);
     });
     this.createCollapsibleGuideSection(stack, "Layouts, Lists & Multi-Callout Grids", false, (body) => {
@@ -7048,14 +8260,15 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
         ["col:2 to col:6", "Reflow bullet/numbered lists into columns"],
         ["style:your-style-name", "Apply a saved custom style preset"]
       ]);
+      const examplesGrid = this.createBentoGrid(body, 2);
       this.createGuideCodeCard(
-        body,
+        examplesGrid,
         "Multi-Column List (col:3)",
         "> [!todo] (col:3, compact) Sprint Backlog\n> - Task 1\n> - Task 2\n> - Task 3\n> - Task 4",
         "Reflows lists into vertical columns inside one callout."
       );
       this.createGuideCodeCard(
-        body,
+        examplesGrid,
         "Multi-Callout Dashboard",
         "> [!multi-callout]\n> > [!info] (1:3, compact) Metric A\n> > **1,280**\n>\n> > [!success] (2:3, compact) Metric B\n> > **$42,500**",
         'Side-by-side grid tiles separated by an empty ">" line.'
@@ -7089,13 +8302,128 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
     pre.createEl("code", { text: syntax });
     card.createEl("p", { text: desc, cls: "sc-guide-desc" });
   }
-  // =========================================================================
-  // MODAL OPENERS
-  // =========================================================================
-  openStyleEditorModal(existingStyle, editIndex) {
+};
+
+// src/settings/SettingsTab.ts
+var SpecialCalloutsSettingTab = class extends import_obsidian10.PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.activeTab = "presets";
+    this.hasPlayedIntro = false;
+    this.plugin = plugin;
+    const host = {
+      refresh: () => this.renderSettings(),
+      openStyleEditor: (style, idx, isInline) => this.openStyleEditorModal(style, idx, isInline),
+      openStandardStyleEditor: (name) => this.openStandardStyleEditorModal(name),
+      openLayoutPresetModal: (layout) => this.openLayoutPresetModal(layout)
+    };
+    this.presetsView = new PresetsTabView(app, plugin, host);
+    this.defaultsView = new DefaultsBentoView(app, plugin, host, {
+      onOpenImport: () => new ImportSettingsModal(this.app, this.plugin, () => this.renderSettings()).open(),
+      onOpenResetConfirm: () => {
+        new ConfirmResetModal(this.app, async () => {
+          DefaultsBentoView.resetSettingsToDefaults(this.plugin.settings);
+          await this.plugin.saveSettings();
+          new import_obsidian10.Notice("Settings reset to defaults.");
+          this.renderSettings();
+        }).open();
+      }
+    });
+    this.guideView = new SyntaxGuideView(app, plugin, host);
+  }
+  getSettingDefinitions() {
+    return [];
+  }
+  display() {
+    this.hasPlayedIntro = false;
+    this.renderSettings();
+  }
+  hide() {
+    this.presetsView.cleanup();
+    this.defaultsView.cleanup();
+  }
+  renderSettings() {
+    const { containerEl } = this;
+    const prevScrollTop = containerEl.scrollTop;
+    containerEl.empty();
+    containerEl.addClass("special-callouts-ui");
+    setUiIconPlayOnMount(!this.hasPlayedIntro);
+    try {
+      this.renderHeroStatsBar(containerEl);
+      this.renderTopNav(containerEl);
+      const tabContent = containerEl.createDiv({ cls: "sc-tab-content" });
+      switch (this.activeTab) {
+        case "presets":
+          this.presetsView.render(tabContent);
+          break;
+        case "general":
+          this.defaultsView.render(tabContent);
+          break;
+        case "guide":
+          this.guideView.render(tabContent);
+          break;
+      }
+    } finally {
+      this.hasPlayedIntro = true;
+      setUiIconPlayOnMount(true);
+      containerEl.scrollTop = prevScrollTop;
+    }
+  }
+  renderHeroStatsBar(container) {
+    const hero = container.createDiv({ cls: "sc-settings-hero-bento" });
+    const stats = [
+      { label: "Single Styles", count: (this.plugin.settings.customStyles || []).length, tab: "presets", sub: "single" },
+      { label: "Dashboards", count: (this.plugin.settings.customLayouts || []).length, tab: "presets", sub: "multi" },
+      { label: "Inline Pills", count: (this.plugin.settings.inlinePresets || []).length, tab: "presets", sub: "inline" },
+      { label: "Custom Colors", count: (this.plugin.settings.customColors || []).length, tab: "presets", sub: "colors" }
+    ];
+    for (const stat of stats) {
+      const tile = hero.createEl("button", { type: "button", cls: "sc-settings-hero-tile" });
+      tile.createSpan({ cls: "sc-settings-hero-count", text: String(stat.count) });
+      tile.createSpan({ cls: "sc-settings-hero-label", text: stat.label });
+      tile.onclick = () => {
+        this.activeTab = stat.tab;
+        if (stat.sub) this.presetsView.setSubTab(stat.sub);
+        this.renderSettings();
+      };
+    }
+  }
+  renderTopNav(container) {
+    const nav = container.createDiv({ cls: "sc-nav-tabs" });
+    const tabs = [
+      { id: "presets", label: "Presets & Palettes", icon: "line-md-paint-drop-half-filled" },
+      { id: "general", label: "Defaults & Commands", icon: "line-md-cog-loop" },
+      { id: "guide", label: "Syntax Guide", icon: "line-md-text-box-multiple" }
+    ];
+    for (const item of tabs) {
+      const btn = nav.createEl("button", {
+        type: "button",
+        cls: `sc-nav-tab${this.activeTab === item.id ? " is-active" : ""}`
+      });
+      const ic = btn.createSpan({ cls: "sc-nav-ic" });
+      renderUiIcon(ic, item.icon);
+      btn.createSpan({ text: item.label });
+      btn.onclick = () => {
+        this.activeTab = item.id;
+        this.renderSettings();
+      };
+    }
+  }
+  openLayoutPresetModal(layoutToEdit) {
+    new MultiColumnBuilderModal(this.app, this.plugin.settings, null, {
+      isPresetMode: true,
+      layoutToEdit,
+      plugin: this.plugin,
+      onSavePreset: async () => {
+        await this.plugin.saveSettings();
+        this.renderSettings();
+      }
+    }).open();
+  }
+  openStyleEditorModal(existingStyle, editIndex, isInlinePreset = false) {
     new StyleEditorModal(this.app, this.plugin, existingStyle, editIndex, () => {
       this.renderSettings();
-    }).open();
+    }, isInlinePreset).open();
   }
   openStandardStyleEditorModal(styleName) {
     const current = this.plugin.settings.standardStyles[styleName] || DEFAULT_STANDARD_STYLES[styleName];
@@ -7106,13 +8434,15 @@ var SpecialCalloutsSettingTab = class extends import_obsidian7.PluginSettingTab 
 };
 var StyleEditorModal = class extends BaseScModal {
   constructor(app, plugin, existingStyle, editIndex, onSave = () => {
-  }) {
+  }, isInlinePreset = false) {
     super(app);
     this.previewHost = null;
     this.plugin = plugin;
     this.existingStyle = existingStyle;
     this.editIndex = editIndex;
     this.onSave = onSave;
+    this.isInlinePreset = isInlinePreset;
+    this.tokenEngine = new StyleTokenEngine(plugin.settings);
     this.style = existingStyle ? { ...existingStyle } : {
       name: "",
       bg: "#448aff",
@@ -7127,7 +8457,7 @@ var StyleEditorModal = class extends BaseScModal {
       fontSize: 3,
       borderWidth: "1px",
       borderStyle: "solid",
-      borderRadius: "8px",
+      borderRadius: isInlinePreset ? "999px" : "8px",
       neon: "",
       gradient: "",
       noIcon: false,
@@ -7143,9 +8473,9 @@ var StyleEditorModal = class extends BaseScModal {
     this.modalEl.addClass("sc-bento-modal");
     contentEl.addClass("special-callouts-ui", "sc-bento-shell");
     const header = this.renderStudioHeader(contentEl, {
-      icon: "palette",
-      title: this.editIndex !== void 0 ? `Edit Style: ${this.style.name || "Custom"}` : "New Callout Style",
-      subtitle: "Reusable > [!style-name] preset"
+      icon: this.isInlinePreset ? "tag" : "palette",
+      title: this.editIndex !== void 0 ? `Edit ${this.isInlinePreset ? "Inline Pill" : "Style"}: ${this.style.name || "Custom"}` : this.isInlinePreset ? "New Inline Pill Preset" : "New Callout Style",
+      subtitle: this.isInlinePreset ? "Reusable [!pill-name: Label] preset" : "Reusable > [!style-name] preset"
     });
     this.previewHost = header.createDiv({ cls: "sc-bento-preview-strip" });
     const body = contentEl.createDiv({ cls: "sc-bento-body" });
@@ -7153,6 +8483,7 @@ var StyleEditorModal = class extends BaseScModal {
     const draft = this.toDraft();
     this.renderUniversalCalloutBento(grid, draft, {
       settings: this.plugin.settings,
+      isInlineMode: this.isInlinePreset,
       onChange: () => {
         this.syncFromDraft(draft);
         this.updateLivePreview();
@@ -7160,15 +8491,18 @@ var StyleEditorModal = class extends BaseScModal {
       showContentEditor: false,
       showColCount: false,
       customIdentityCard: (topSlot) => {
-        const idCard = this.createBentoCard(topSlot, "Style Identity", "tag");
+        const idCard = this.createBentoCard(topSlot, this.isInlinePreset ? "Inline Pill Identity" : "Style Identity", "tag");
         const row = idCard.createDiv({ cls: "sc-bento-identity-row" });
         const nameField = row.createDiv({ cls: "sc-bento-field" });
-        nameField.createSpan({ cls: "sc-bento-sublabel", text: "Identifier (used in > [!name])" });
+        nameField.createSpan({
+          cls: "sc-bento-sublabel",
+          text: this.isInlinePreset ? "Identifier (used in [!name: Label])" : "Identifier (used in > [!name])"
+        });
         const nameInput = nameField.createEl("input", {
           cls: "sc-bento-input",
           type: "text",
           value: this.style.name,
-          attr: { placeholder: "e.g. cyber-note" }
+          attr: { placeholder: this.isInlinePreset ? "e.g. verified-badge" : "e.g. cyber-note" }
         });
         nameInput.oninput = () => {
           this.style.name = nameInput.value.toLowerCase().replace(/\s+/g, "-");
@@ -7178,8 +8512,8 @@ var StyleEditorModal = class extends BaseScModal {
         };
         this.createToggleRow(row, {
           label: "Command Palette",
-          desc: 'Register an "Insert ..." command for this style',
-          value: this.style.showInCommandPalette === true,
+          desc: "Register an insert command for this style",
+          value: Boolean(this.style.showInCommandPalette),
           onChange: (val) => {
             this.style.showInCommandPalette = val;
           }
@@ -7193,16 +8527,23 @@ var StyleEditorModal = class extends BaseScModal {
       onPrimary: () => {
         void (async () => {
           if (!this.style.name) {
-            new import_obsidian7.Notice("Please enter a valid style name.");
+            new import_obsidian10.Notice("Please enter a valid style name.");
             return;
           }
-          if (this.editIndex !== void 0) {
+          if (this.isInlinePreset) {
+            if (!this.plugin.settings.inlinePresets) this.plugin.settings.inlinePresets = [];
+            if (this.editIndex !== void 0) {
+              this.plugin.settings.inlinePresets[this.editIndex] = this.style;
+            } else {
+              this.plugin.settings.inlinePresets.push(this.style);
+            }
+          } else if (this.editIndex !== void 0) {
             this.plugin.settings.customStyles[this.editIndex] = this.style;
           } else {
             this.plugin.settings.customStyles.push(this.style);
           }
           await this.plugin.saveSettings();
-          new import_obsidian7.Notice(`Saved style "${this.style.name}"!`);
+          new import_obsidian10.Notice(`Saved style "${this.style.name}"!`);
           this.onSave();
           this.close();
         })();
@@ -7264,6 +8605,34 @@ var StyleEditorModal = class extends BaseScModal {
   updateLivePreview() {
     if (!this.previewHost) return;
     this.previewHost.empty();
+    if (this.isInlinePreset) {
+      const row = this.previewHost.createDiv({ cls: "sc-inline-preview-row" });
+      row.createSpan({ text: "Preview: " });
+      const tempSettings = {
+        ...this.plugin.settings,
+        inlinePresets: [
+          ...(this.plugin.settings.inlinePresets || []).filter(
+            (p) => p.name.toLowerCase() !== (this.style.name || "custom").toLowerCase()
+          ),
+          { ...this.style, name: this.style.name || "custom" }
+        ]
+      };
+      this.tokenEngine.updateSettings(tempSettings);
+      row.appendChild(
+        buildInlineCalloutPill(
+          {
+            from: 0,
+            to: 0,
+            type: this.style.name || "custom",
+            metadata: "",
+            label: this.style.name || "Sample Pill"
+          },
+          this.tokenEngine,
+          Boolean(this.plugin.settings.continuousIconAnimation)
+        )
+      );
+      return;
+    }
     renderUnifiedCalloutNode({
       app: this.app,
       component: this.resetPreviewComponent(),
@@ -7330,7 +8699,7 @@ var StandardStyleEditorModal = class extends BaseScModal {
     const iconCtrls = iconField.createDiv({ cls: "sc-bento-icon-ctrls" });
     const pickBtn = iconCtrls.createEl("button", { type: "button", cls: "sc-bento-icon-btn" });
     const pickIc = pickBtn.createSpan({ cls: "sc-btn-ic" });
-    (0, import_obsidian7.setIcon)(pickIc, this.style.icon || "pencil");
+    (0, import_obsidian10.setIcon)(pickIc, this.style.icon || "pencil");
     const pickLabel = pickBtn.createSpan({ text: this.style.icon || "Browse Icon..." });
     pickBtn.onclick = () => {
       new IconPickerModal(
@@ -7339,7 +8708,7 @@ var StandardStyleEditorModal = class extends BaseScModal {
           this.style.icon = icon;
           pickLabel.textContent = icon || "Browse Icon...";
           pickIc.empty();
-          (0, import_obsidian7.setIcon)(pickIc, icon || "pencil");
+          (0, import_obsidian10.setIcon)(pickIc, icon || "pencil");
           this.updateLivePreview();
         },
         this.style.icon
@@ -7353,7 +8722,7 @@ var StandardStyleEditorModal = class extends BaseScModal {
         void (async () => {
           this.plugin.settings.standardStyles[this.styleName] = this.style;
           await this.plugin.saveSettings();
-          new import_obsidian7.Notice(`Updated "${this.styleName}" standard style!`);
+          new import_obsidian10.Notice(`Updated "${this.styleName}" standard style!`);
           this.onSave();
           this.close();
         })();
@@ -7410,7 +8779,7 @@ var ImportSettingsModal = class extends BaseScModal {
         void (async () => {
           const raw = textarea.value.trim();
           if (!raw) {
-            new import_obsidian7.Notice("Please paste valid JSON.");
+            new import_obsidian10.Notice("Please paste valid JSON.");
             return;
           }
           try {
@@ -7418,24 +8787,27 @@ var ImportSettingsModal = class extends BaseScModal {
             if (parsed.customStyles && Array.isArray(parsed.customStyles)) {
               this.plugin.settings.customStyles = parsed.customStyles;
             }
+            if (parsed.inlinePresets && Array.isArray(parsed.inlinePresets)) {
+              this.plugin.settings.inlinePresets = parsed.inlinePresets;
+            }
             if (parsed.customColors && Array.isArray(parsed.customColors)) {
               this.plugin.settings.customColors = parsed.customColors;
             }
             if (parsed.customLayouts && Array.isArray(parsed.customLayouts)) {
               this.plugin.settings.customLayouts = parsed.customLayouts;
             }
-            if (parsed.standardColors && typeof parsed.standardColors === "object") {
+            if (parsed.standardColors && typeof parsed.standardColors === "object" && !Array.isArray(parsed.standardColors)) {
               this.plugin.settings.standardColors = parsed.standardColors;
             }
-            if (parsed.standardStyles && typeof parsed.standardStyles === "object") {
+            if (parsed.standardStyles && typeof parsed.standardStyles === "object" && !Array.isArray(parsed.standardStyles)) {
               this.plugin.settings.standardStyles = parsed.standardStyles;
             }
             await this.plugin.saveSettings();
-            new import_obsidian7.Notice("Settings successfully imported!");
+            new import_obsidian10.Notice("Settings successfully imported!");
             this.onImport();
             this.close();
           } catch (e) {
-            new import_obsidian7.Notice("Invalid JSON format: " + e.message);
+            new import_obsidian10.Notice("Invalid JSON format: " + e.message);
           }
         })();
       }
@@ -7460,7 +8832,7 @@ var ConfirmResetModal = class extends BaseScModal {
     const body = contentEl.createDiv({ cls: "sc-bento-body" });
     const card = this.createBentoCard(body, "Confirmation", "rotate-ccw");
     card.createEl("p", {
-      text: "Are you sure you want to reset all custom styles, colors, and layouts to factory defaults? This cannot be undone.",
+      text: "Are you sure you want to reset all custom styles, inline pills, colors, and layouts to starter defaults? This cannot be undone.",
       cls: "sc-section-desc"
     });
     this.renderStudioFooter(contentEl, {
@@ -7478,7 +8850,7 @@ var ConfirmResetModal = class extends BaseScModal {
 };
 
 // src/ui/CalloutEditorSuggest.ts
-var import_obsidian8 = require("obsidian");
+var import_obsidian11 = require("obsidian");
 function buildLayoutMarkdown(layout) {
   let template = `> [!multi-callout] (${layout.name})
 >
@@ -7526,26 +8898,55 @@ ${boxLines}
   }
   return template;
 }
-var CalloutEditorSuggest = class extends import_obsidian8.EditorSuggest {
+var CalloutEditorSuggest = class extends import_obsidian11.EditorSuggest {
   constructor(app, getSettings) {
     super(app);
+    this.isInlineTrigger = false;
     this.getSettings = getSettings;
   }
   onTrigger(cursor, editor, _file) {
     const line = editor.getLine(cursor.line);
     const beforeCursor = line.slice(0, cursor.ch);
-    const match = /^(\s*(?:>\s*)+)\[!([^\s\]|()]*)$/.exec(beforeCursor);
-    if (!match) return null;
-    return {
-      start: { line: cursor.line, ch: match[1].length },
-      end: cursor,
-      query: match[2] || ""
-    };
+    const blockMatch = /^(\s*(?:>\s*)+)\[!([^\s\]|()]*)$/.exec(beforeCursor);
+    if (blockMatch) {
+      this.isInlineTrigger = false;
+      return {
+        start: { line: cursor.line, ch: blockMatch[1].length },
+        end: cursor,
+        query: blockMatch[2] || ""
+      };
+    }
+    if (this.getSettings().enableInlineCallouts !== false) {
+      const inlineMatch = /\[!([^\s\]|():]*)$/.exec(beforeCursor);
+      if (inlineMatch) {
+        const startCh = beforeCursor.length - inlineMatch[0].length;
+        if (startCh > 0 && beforeCursor[startCh - 1] === "\\") return null;
+        this.isInlineTrigger = true;
+        return {
+          start: { line: cursor.line, ch: startCh },
+          end: cursor,
+          query: inlineMatch[1] || ""
+        };
+      }
+    }
+    return null;
   }
   getSuggestions(context) {
     const settings = this.getSettings();
     const q = context.query.trim().toLowerCase();
     const items = [];
+    if (this.isInlineTrigger) {
+      for (const pill of settings.inlinePresets || []) {
+        if (!(pill == null ? void 0 : pill.name)) continue;
+        items.push({
+          kind: "preset",
+          id: pill.name,
+          icon: pill.icon || "tag",
+          color: pill.neon || pill.border || pill.bg || "#818cf8",
+          badge: "Inline Pill"
+        });
+      }
+    }
     for (const style of settings.customStyles || []) {
       if (!(style == null ? void 0 : style.name)) continue;
       items.push({
@@ -7556,16 +8957,18 @@ var CalloutEditorSuggest = class extends import_obsidian8.EditorSuggest {
         badge: "Preset"
       });
     }
-    for (const layout of settings.customLayouts || []) {
-      if (!(layout == null ? void 0 : layout.name)) continue;
-      items.push({
-        kind: "layout",
-        id: layout.name,
-        icon: "layout-grid",
-        color: "#818cf8",
-        badge: `${layout.cols}\xD7${layout.rows} Layout`,
-        layout
-      });
+    if (!this.isInlineTrigger) {
+      for (const layout of settings.customLayouts || []) {
+        if (!(layout == null ? void 0 : layout.name)) continue;
+        items.push({
+          kind: "layout",
+          id: layout.name,
+          icon: "layout-grid",
+          color: "#818cf8",
+          badge: `${layout.cols}\xD7${layout.rows} Layout`,
+          layout
+        });
+      }
     }
     const stdMap = { ...DEFAULT_STANDARD_STYLES, ...settings.standardStyles || {} };
     for (const [key, style] of Object.entries(stdMap)) {
@@ -7610,6 +9013,17 @@ var CalloutEditorSuggest = class extends import_obsidian8.EditorSuggest {
       editor.replaceRange(markdown, lineStart, replaceEnd);
       return;
     }
+    if (this.isInlineTrigger) {
+      const defaultLabel = item.id.split(/[-_\s]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") || "Label";
+      const prefix = `[!${item.id}: `;
+      const inserted2 = `${prefix}${defaultLabel}]`;
+      editor.replaceRange(inserted2, start, replaceEnd);
+      editor.setSelection(
+        { line: start.line, ch: start.ch + prefix.length },
+        { line: start.line, ch: start.ch + prefix.length + defaultLabel.length }
+      );
+      return;
+    }
     const afterBracket = lineText.slice(replaceEnd.ch);
     const needsSpace = !afterBracket.startsWith(" ");
     const inserted = `[!${item.id}]${needsSpace ? " " : ""}`;
@@ -7619,16 +9033,17 @@ var CalloutEditorSuggest = class extends import_obsidian8.EditorSuggest {
 };
 
 // src/ui/animatedIcons.ts
-var import_obsidian9 = require("obsidian");
+var import_obsidian12 = require("obsidian");
 var ANIMATED_UI_ICONS = {
   "line-md-paint-drop-half-filled": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-dasharray="28" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3c0 0 7 6 7 12c0 2 -1 6 -7 6M12 3c0 0 -7 6 -7 12c0 2 1 6 7 6"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="28;0"/></path><path fill="currentColor" fill-opacity="0" d="M12 3c0 0 3.27 2.81 5.34 6.5l-11.34 8.91c-0.79 -1.17 -1 -2.5 -1 -3.41c0 -6 7 -12 7 -12Z"><animate fill="freeze" attributeName="fill-opacity" begin="0.6s" dur="0.4s" to="1"/></path></svg>',
   "line-md-star-alt": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-dasharray="66" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3l2.35 5.76l6.21 0.46l-4.76 4.02l1.49 6.04l-5.29 -3.28l-5.29 3.28l1.49 -6.04l-4.76 -4.02l6.21 -0.46Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="66;0"/></path></svg>',
   "line-md-cog-loop": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-dasharray="22" d="M12 9c1.66 0 3 1.34 3 3c0 1.66 -1.34 3 -3 3c-1.66 0 -3 -1.34 -3 -3c0 -1.66 1.34 -3 3 -3Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.3s" values="22;0"/></path><path stroke-dasharray="44" stroke-dashoffset="44" d="M12 5.5c3.59 0 6.5 2.91 6.5 6.5c0 3.59 -2.91 6.5 -6.5 6.5c-3.59 0 -6.5 -2.91 -6.5 -6.5c0 -3.59 2.91 -6.5 6.5 -6.5Z"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.3s" dur="0.5s" to="0"/><set fill="freeze" attributeName="opacity" begin="0.8s" to="0"/></path><path d="M15.24 6.37c0.41 0.23 0.8 0.51 1.14 0.83c0 0 2.62 -1.08 2.63 -1.06c0 0 1.56 2.7 1.56 2.7c0.01 0.03 -2.22 1.75 -2.22 1.75c0.1 0.45 0.15 0.93 0.15 1.41" opacity="0"><animateTransform attributeName="transform" dur="30s" repeatCount="indefinite" type="rotate" values="0 12 12;360 12 12"/><set fill="freeze" attributeName="opacity" begin="0.8s" to="1"/><animate fill="freeze" attributeName="d" begin="0.8s" dur="0.2s" values="M15.24 6.37c0.41 0.23 0.8 0.51 1.14 0.83c0.22 0.2 0.42 0.41 0.61 0.63c0.47 0.57 0.86 1.22 1.12 1.94c0.09 0.26 0.17 0.54 0.24 0.82c0.1 0.45 0.15 0.93 0.15 1.41;M15.24 6.37c0.41 0.23 0.8 0.51 1.14 0.83c0 0 2.62 -1.08 2.63 -1.06c0 0 1.56 2.7 1.56 2.7c0.01 0.03 -2.22 1.75 -2.22 1.75c0.1 0.45 0.15 0.93 0.15 1.41"/></path><path d="M18.5 11.99c0.01 0.47 -0.04 0.95 -0.15 1.4c0 0 2.25 1.73 2.23 1.75c0 0 -1.56 2.7 -1.56 2.7c-0.02 0.02 -2.63 -1.05 -2.63 -1.05c-0.34 0.31 -0.73 0.59 -1.15 0.83" opacity="0"><animateTransform attributeName="transform" dur="30s" repeatCount="indefinite" type="rotate" values="0 12 12;360 12 12"/><set fill="freeze" attributeName="opacity" begin="0.8s" to="1"/><animate fill="freeze" attributeName="d" begin="0.8s" dur="0.2s" values="M18.5 11.99c0.01 0.47 -0.04 0.95 -0.15 1.4c-0.06 0.29 -0.15 0.57 -0.24 0.84c-0.26 0.69 -0.63 1.35 -1.12 1.94c-0.18 0.21 -0.38 0.42 -0.59 0.62c-0.34 0.31 -0.73 0.59 -1.15 0.83;M18.5 11.99c0.01 0.47 -0.04 0.95 -0.15 1.4c0 0 2.25 1.73 2.23 1.75c0 0 -1.56 2.7 -1.56 2.7c-0.02 0.02 -2.63 -1.05 -2.63 -1.05c-0.34 0.31 -0.73 0.59 -1.15 0.83"/></path><path d="M15.26 17.62c-0.4 0.24 -0.84 0.44 -1.29 0.57c0 0 -0.37 2.81 -0.4 2.81c0 0 -3.12 0 -3.12 0c-0.03 -0.01 -0.41 -2.8 -0.41 -2.8c-0.44 -0.14 -0.88 -0.34 -1.3 -0.58" opacity="0"><animateTransform attributeName="transform" dur="30s" repeatCount="indefinite" type="rotate" values="0 12 12;360 12 12"/><set fill="freeze" attributeName="opacity" begin="0.8s" to="1"/><animate fill="freeze" attributeName="d" begin="0.8s" dur="0.2s" values="M15.26 17.62c-0.4 0.24 -0.84 0.44 -1.29 0.57c-0.28 0.09 -0.57 0.16 -0.85 0.21c-0.73 0.12 -1.49 0.13 -2.24 0c-0.27 -0.05 -0.55 -0.12 -0.83 -0.2c-0.44 -0.14 -0.88 -0.34 -1.3 -0.58;M15.26 17.62c-0.4 0.24 -0.84 0.44 -1.29 0.57c0 0 -0.37 2.81 -0.4 2.81c0 0 -3.12 0 -3.12 0c-0.03 -0.01 -0.41 -2.8 -0.41 -2.8c-0.44 -0.14 -0.88 -0.34 -1.3 -0.58"/></path><path d="M8.76 17.63c-0.41 -0.23 -0.8 -0.51 -1.14 -0.83c0 0 -2.62 1.08 -2.63 1.06c0 0 -1.56 -2.7 -1.56 -2.7c-0.01 -0.03 2.22 -1.75 2.22 -1.75c-0.1 -0.45 -0.15 -0.93 -0.15 -1.41" opacity="0"><animateTransform attributeName="transform" dur="30s" repeatCount="indefinite" type="rotate" values="0 12 12;360 12 12"/><set fill="freeze" attributeName="opacity" begin="0.8s" to="1"/><animate fill="freeze" attributeName="d" begin="0.8s" dur="0.2s" values="M8.76 17.63c-0.41 -0.23 -0.8 -0.51 -1.14 -0.83c-0.22 -0.2 -0.42 -0.41 -0.61 -0.63c-0.47 -0.57 -0.86 -1.22 -1.12 -1.94c-0.09 -0.26 -0.17 -0.54 -0.24 -0.82c-0.1 -0.45 -0.15 -0.93 -0.15 -1.41;M8.76 17.63c-0.41 -0.23 -0.8 -0.51 -1.14 -0.83c0 0 -2.62 1.08 -2.63 1.06c0 0 -1.56 -2.7 -1.56 -2.7c-0.01 -0.03 2.22 -1.75 2.22 -1.75c-0.1 -0.45 -0.15 -0.93 -0.15 -1.41"/></path><path d="M5.5 12.01c-0.01 -0.47 0.04 -0.95 0.15 -1.4c0 0 -2.25 -1.73 -2.23 -1.75c0 0 1.56 -2.7 1.56 -2.7c0.02 -0.02 2.63 1.05 2.63 1.05c0.34 -0.31 0.73 -0.59 1.15 -0.83" opacity="0"><animateTransform attributeName="transform" dur="30s" repeatCount="indefinite" type="rotate" values="0 12 12;360 12 12"/><set fill="freeze" attributeName="opacity" begin="0.8s" to="1"/><animate fill="freeze" attributeName="d" begin="0.8s" dur="0.2s" values="M5.5 12.01c-0.01 -0.47 0.04 -0.95 0.15 -1.4c0.06 -0.29 0.15 -0.57 0.24 -0.84c0.26 -0.69 0.63 -1.35 1.12 -1.94c0.18 -0.21 0.38 -0.42 0.59 -0.62c0.34 -0.31 0.73 -0.59 1.15 -0.83;M5.5 12.01c-0.01 -0.47 0.04 -0.95 0.15 -1.4c0 0 -2.25 -1.73 -2.23 -1.75c0 0 1.56 -2.7 1.56 -2.7c0.02 -0.02 2.63 1.05 2.63 1.05c0.34 -0.31 0.73 -0.59 1.15 -0.83"/></path><path d="M8.74 6.38c0.4 -0.24 0.84 -0.44 1.29 -0.57c0 0 0.37 -2.81 0.4 -2.81c0 0 3.12 0 3.12 0c0.03 0.01 0.41 2.8 0.41 2.8c0.44 0.14 0.88 0.34 1.3 0.58" opacity="0"><animateTransform attributeName="transform" dur="30s" repeatCount="indefinite" type="rotate" values="0 12 12;360 12 12"/><set fill="freeze" attributeName="opacity" begin="0.8s" to="1"/><animate fill="freeze" attributeName="d" begin="0.8s" dur="0.2s" values="M8.74 6.38c0.4 -0.24 0.84 -0.44 1.29 -0.57c0.28 -0.09 0.57 -0.16 0.85 -0.21c0.73 -0.12 1.49 -0.13 2.24 0c0.27 0.05 0.55 0.12 0.83 0.2c0.44 0.14 0.88 0.34 1.3 0.58;M8.74 6.38c0.4 -0.24 0.84 -0.44 1.29 -0.57c0 0 0.37 -2.81 0.4 -2.81c0 0 3.12 0 3.12 0c0.03 0.01 0.41 2.8 0.41 2.8c0.44 0.14 0.88 0.34 1.3 0.58"/></path></g></svg>',
   "line-md-text-box-multiple": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-dasharray="66" d="M22 3v14c0 0.55 -0.45 1 -1 1h-14c-0.55 0 -1 -0.45 -1 -1v-14c0 -0.55 0.45 -1 1 -1h14c0.55 0 1 0.45 1 1Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="66;0"/></path><g stroke-dasharray="10" stroke-dashoffset="10"><path d="M10 6h8"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.7s" dur="0.2s" to="0"/></path><path d="M10 10h8"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.9s" dur="0.2s" to="0"/></path></g><path stroke-dasharray="8" stroke-dashoffset="8" d="M10 14h5"><animate fill="freeze" attributeName="stroke-dashoffset" begin="1.1s" dur="0.2s" to="0"/></path><path d="M2 6v15c0 0.55 0.45 1 1 1h15" opacity="0"><set fill="freeze" attributeName="opacity" begin="1.4s" to="1"/><animate fill="freeze" attributeName="d" begin="1.4s" dur="0.2s" values="M6 3v14c0 0.55 0.45 1 1 1h14;M2 6v15c0 0.55 0.45 1 1 1h15"/></path></g></svg>',
   "line-md-paint-drop": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-dasharray="28" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3c0 0 7 6 7 12c0 2 -1 6 -7 6M12 3c0 0 -7 6 -7 12c0 2 1 6 7 6"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="28;0"/></path></svg>',
+  "line-md-single-callout": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-dasharray="68" d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.55s" values="68;0"/></path><path stroke-dasharray="12" stroke-dashoffset="12" d="M7 9h10"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.55s" dur="0.2s" to="0"/></path><path stroke-dasharray="8" stroke-dashoffset="8" d="M7 14h6"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.75s" dur="0.2s" to="0"/></path></g></svg>',
   "line-md-grid-3": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-dasharray="12" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM10.5 5c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM17.5 5c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.2s" values="12;0"/></path><path stroke-dashoffset="12" d="M3.5 12c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM10.5 12c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM17.5 12c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5Z"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.2s" dur="0.2s" to="0"/></path><path stroke-dashoffset="12" d="M3.5 19c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM10.5 19c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM17.5 19c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5Z"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.4s" dur="0.2s" to="0"/></path></g></svg>',
   "line-md-paint-drop-filled": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity="0" stroke="currentColor" stroke-dasharray="28" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3c0 0 7 6 7 12c0 2 -1 6 -7 6M12 3c0 0 -7 6 -7 12c0 2 1 6 7 6"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="28;0"/><animate fill="freeze" attributeName="fill-opacity" begin="0.6s" dur="0.4s" to="1"/></path></svg>',
-  "line-md-compass-loop": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs><mask id="SVGmx43bbEM"><path fill="none" stroke="#fff" stroke-dasharray="60" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3c4.97 0 9 4.03 9 9c0 4.97 -4.03 9 -9 9c-4.97 0 -9 -4.03 -9 -9c0 -4.97 4.03 -9 9 -9Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="60;0"/></path><path fill="#fff" d="M11 11l1 1l1 1l-1 -1Z" transform="rotate(-180 12 12)"><animate fill="freeze" attributeName="d" begin="0.6s" dur="0.3s" to="M10.2 10.2l6.8 -3.2l-3.2 6.8l-6.8 3.2Z"/><animateTransform attributeName="transform" begin="0.6s" dur="9s" keyTimes="0;0.8;0.3;0.36;0.42;0.5;0.58;0.65;0.76;0.84;0.92;1" repeatCount="indefinite" type="rotate" values="-180 12 12;0 12 12;0 12 12;270 12 12;-90 12 12;0 12 12;-180 12 12;-35 12 12;-45 12 12;-110 12 12;-135 12 12;-180 12 12"/></path><circle cx="12" cy="12"><animate fill="freeze" attributeName="r" begin="0.6s" dur="0.3s" to="1"/></circle></mask></defs><path fill="currentColor" d="M0 0h24v24H0z" mask="url(#SVGmx43bbEM)"/></svg>',
+  "line-md-compass-loop": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-dasharray="60" d="M12 3c4.97 0 9 4.03 9 9c0 4.97 -4.03 9 -9 9c-4.97 0 -9 -4.03 -9 -9c0 -4.97 4.03 -9 9 -9Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="60;0"/></path><path fill="currentColor" stroke="none" d="M11 11l1 1l1 1l-1 -1Z" transform="rotate(-180 12 12)"><animate fill="freeze" attributeName="d" begin="0.6s" dur="0.3s" to="M10.2 10.2l6.8 -3.2l-3.2 6.8l-6.8 3.2Z"/><animateTransform attributeName="transform" begin="0.6s" dur="9s" keyTimes="0;0.8;0.3;0.36;0.42;0.5;0.58;0.65;0.76;0.84;0.92;1" repeatCount="indefinite" type="rotate" values="-180 12 12;0 12 12;0 12 12;270 12 12;-90 12 12;0 12 12;-180 12 12;-35 12 12;-45 12 12;-110 12 12;-135 12 12;-180 12 12"/></path></g></svg>',
   "line-md-edit": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-dasharray="44" stroke-dashoffset="44" d="M7 17v-4l10 -10l4 4l-10 10h-4"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.3s" dur="0.5s" to="0"/></path><path stroke-dasharray="20" d="M3 21h18"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.3s" values="20;0"/></path><path stroke-dasharray="8" stroke-dashoffset="8" d="M14 6l4 4"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.8s" dur="0.2s" to="0"/></path></g></svg>',
   "line-md-trash": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-dasharray="24" d="M12 20h5c0.5 0 1 -0.5 1 -1v-14M12 20h-5c-0.5 0 -1 -0.5 -1 -1v-14"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.5s" values="24;0"/></path><path stroke-dasharray="18" stroke-dashoffset="18" d="M4 5h16"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.5s" dur="0.3s" to="0"/></path><path stroke-dasharray="10" stroke-dashoffset="10" d="M10 4h4M10 9v7M14 9v7"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.8s" dur="0.2s" to="0"/></path></g></svg>',
   "generative-reset-preferences": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" preserveAspectRatio="xMidYMid meet" stroke="currentColor" fill="none"><path d="M21.5 25.526C25.812 23.037 27.914 17.962 26.625 13.153C25.337 8.344 20.979 5 16 5C11.021 5 6.663 8.344 5.375 13.153C4.086 17.962 6.188 23.037 10.5 25.526" fill="none" stroke="currentColor" stroke-width="2"><animate id="cf_la_generative_reset_preferences" begin="0s;cf_lb_generative_reset_preferences.end+0.8s" attributeName="d" values="M21.5 25.526C25.812 23.037 27.914 17.962 26.625 13.153C25.337 8.344 20.979 5 16 5C11.021 5 6.663 8.344 5.375 13.153C4.086 17.962 6.188 23.037 10.5 25.526" dur=".55s" fill="freeze"/><animate id="cf_lb_generative_reset_preferences" begin="cf_la_generative_reset_preferences.end+0.8s" attributeName="d" values="M21.5 25.526C25.812 23.037 27.914 17.962 26.625 13.153C25.337 8.344 20.979 5 16 5C11.021 5 6.663 8.344 5.375 13.153C4.086 17.962 6.188 23.037 10.5 25.526;M21.5 25.526C25.812 23.037 27.914 17.962 26.625 13.153C25.337 8.344 20.979 5 16 5C11.021 5 6.663 8.344 5.375 13.153C4.086 17.962 6.188 23.037 10.5 25.526;M21.577 25.482C25.868 22.958 27.929 17.866 26.602 13.067C25.275 8.269 20.89 4.96 15.911 5C10.933 5.041 6.602 8.42 5.352 13.239C4.102 18.058 6.245 23.116 10.577 25.57;M22.025 25.203C26.19 22.477 28.005 17.292 26.449 12.563C24.893 7.833 20.355 4.738 15.384 5.017C10.413 5.296 6.249 8.879 5.232 13.752C4.215 18.626 6.598 23.575 11.042 25.819;M22.813 24.636C26.722 21.552 28.072 16.227 26.105 11.654C24.138 7.08 19.344 4.398 14.417 5.114C9.49 5.831 5.659 9.767 5.076 14.711C4.492 19.656 7.303 24.375 11.928 26.218;M23.842 23.714C27.333 20.165 28.005 14.713 25.481 10.422C22.956 6.131 17.864 4.071 13.066 5.398C8.268 6.726 4.96 11.111 5 16.09C5.041 21.068 8.421 25.399 13.24 26.648;M24.968 22.369C27.851 18.31 27.648 12.821 24.473 8.986C21.299 5.151 15.944 3.926 11.418 6C6.892 8.074 4.323 12.929 5.155 17.838C5.986 22.747 10.012 26.485 14.968 26.952;M26.013 20.555C28.074 16.023 26.835 10.671 22.991 7.507C19.147 4.343 13.657 4.155 9.606 7.049C5.555 9.943 3.952 15.197 5.699 19.86C7.446 24.522 12.107 27.429 17.062 26.949;M26.762 18.277C27.792 13.406 25.423 8.45 20.985 6.194C16.547 3.938 11.146 4.944 7.819 8.647C4.491 12.35 4.065 17.827 6.78 22C9.496 26.173 14.675 28.001 19.409 26.458;M26.993 15.62C26.822 10.645 23.329 6.405 18.479 5.283C13.628 4.161 8.629 6.437 6.29 10.832C3.951 15.227 4.855 20.645 8.495 24.042C12.135 27.439 17.602 27.967 21.825 25.331;M26.512 12.76C25.045 8.002 20.566 4.822 15.591 5.008C10.616 5.193 6.385 8.696 5.276 13.55C4.167 18.404 6.457 23.397 10.858 25.724C15.259 28.051 20.675 27.133 24.062 23.484;M25.19 9.955C22.455 5.796 17.266 3.992 12.54 5.558C7.814 7.124 4.729 11.669 5.019 16.64C5.308 21.61 8.9 25.766 13.776 26.773C18.651 27.78 23.596 25.386 25.83 20.937;M23.011 7.524C19.175 4.351 13.685 4.15 9.627 7.034C5.569 9.918 3.954 15.169 5.69 19.835C7.426 24.501 12.079 27.42 17.036 26.951C21.992 26.482 26.016 22.743 26.846 17.834;M20.092 5.789C15.47 3.937 10.181 5.42 7.196 9.405C4.211 13.389 4.275 18.882 7.351 22.797C10.427 26.711 15.749 28.072 20.327 26.113C24.904 24.155 27.595 19.367 26.889 14.438;M16.686 5.021C11.717 4.711 7.159 7.777 5.573 12.496C3.987 17.215 5.769 22.412 9.917 25.165C14.065 27.918 19.545 27.542 23.278 24.248C27.011 20.954 28.066 15.563 25.851 11.105;M13.15 5.376C8.341 6.665 4.999 11.024 5 16.003C5.001 20.982 8.346 25.339 13.156 26.626C17.965 27.913 23.04 25.81 25.528 21.497C28.016 17.185 27.297 11.739 23.776 8.22;M9.889 6.854C5.749 9.62 3.983 14.821 5.584 19.536C7.184 24.25 11.751 27.302 16.719 26.976C21.687 26.651 25.817 23.029 26.789 18.146C27.76 13.263 25.33 8.336 20.865 6.134;M7.279 9.296C4.245 13.243 4.24 18.736 7.267 22.688C10.294 26.641 15.599 28.068 20.2 26.166C24.802 24.265 27.553 19.511 26.907 14.574C26.262 9.637 22.381 5.75 17.446 5.095;M5.604 12.406C3.977 17.111 5.714 22.323 9.838 25.112C13.962 27.901 19.445 27.572 23.206 24.311C26.968 21.049 28.07 15.668 25.893 11.19C23.716 6.713 18.803 4.256 13.914 5.2;M5.002 15.81C4.916 20.788 8.184 25.203 12.97 26.575C17.756 27.946 22.867 25.931 25.43 21.663C27.993 17.395 27.37 11.938 23.911 8.357C20.452 4.776 15.019 3.966 10.665 6.38;M5.454 19.127C6.869 23.901 11.314 27.128 16.291 26.996C21.268 26.864 25.536 23.406 26.697 18.565C27.858 13.723 25.622 8.706 21.246 6.331C16.87 3.957 11.445 4.818 8.019 8.43;M6.802 22.033C9.533 26.196 14.719 28.006 19.447 26.446C24.175 24.886 27.265 20.345 26.982 15.374C26.699 10.403 23.112 6.243 18.238 5.23C13.363 4.217 8.416 6.605 6.176 11.051;M8.793 24.31C12.554 27.572 18.037 27.901 22.162 25.112C26.286 22.323 28.023 17.112 26.397 12.407C24.77 7.701 20.186 4.675 15.22 5.028C10.254 5.381 6.144 9.025 5.2 13.914;M11.135 25.866C15.6 28.068 20.988 26.996 24.27 23.253C27.553 19.51 27.912 14.028 25.146 9.889C22.38 5.749 17.179 3.983 12.464 5.584C7.75 7.184 4.698 11.751 5.024 16.719;M13.55 26.724C18.404 27.833 23.397 25.543 25.724 21.142C28.051 16.741 27.132 11.325 23.484 7.938C19.835 4.551 14.366 4.037 10.15 6.685C5.933 9.333 4.022 14.482 5.488 19.24;M15.814 26.998C20.792 27.083 25.206 23.813 26.575 19.027C27.945 14.24 25.929 9.13 21.661 6.568C17.392 4.006 11.934 4.631 8.355 8.091C4.775 11.552 3.966 16.985 6.382 21.338;M17.771 26.857C22.685 26.055 26.447 22.053 26.945 17.099C27.442 12.146 24.551 7.475 19.895 5.713C15.238 3.95 9.979 5.534 7.071 9.575C4.163 13.617 4.332 19.107 7.483 22.962;M19.336 26.482C24.08 24.972 27.219 20.464 26.988 15.491C26.758 10.517 23.215 6.319 18.352 5.254C13.488 4.19 8.516 6.525 6.229 10.947C3.942 15.369 4.911 20.776 8.59 24.13;M20.477 26.048C25.025 24.021 27.644 19.193 26.864 14.276C26.084 9.359 22.098 5.579 17.146 5.06C12.195 4.541 7.512 7.413 5.729 12.061C3.947 16.71 5.509 21.976 9.537 24.901;M21.194 25.696C25.583 23.346 27.845 18.34 26.71 13.492C25.575 8.645 21.326 5.164 16.35 5.006C11.374 4.847 6.912 8.051 5.471 12.816C4.03 17.582 5.969 22.721 10.2 25.346;M21.491 25.531C25.805 23.046 27.912 17.973 26.628 13.163C25.344 8.352 20.989 5.005 16.01 5C11.031 4.996 6.67 8.336 5.377 13.143C4.084 17.951 6.182 23.028 10.491 25.521;M21.5 25.526C25.812 23.037 27.914 17.962 26.625 13.153C25.337 8.344 20.979 5 16 5C11.021 5 6.663 8.344 5.375 13.153C4.086 17.962 6.188 23.037 10.5 25.526;M21.5 25.526C25.812 23.037 27.914 17.962 26.625 13.153C25.337 8.344 20.979 5 16 5C11.021 5 6.663 8.344 5.375 13.153C4.086 17.962 6.188 23.037 10.5 25.526" keyTimes="0;.05882;.08824;.11765;.14706;.17647;.20588;.23529;.26471;.29412;.32353;.35294;.38235;.41176;.44118;.47059;.5;.52941;.55882;.58824;.61765;.64706;.67647;.70588;.73529;.76471;.79412;.82353;.85294;.88235;.91176;.94118;1" dur=".5667s" fill="freeze"/></path><path d="M9.404 23.279C9.404 23.279 10.5 25.526 10.5 25.526C10.5 25.526 8.006 25.701 8.006 25.701" fill="none" stroke="currentColor" stroke-width="2"><animate begin="cf_la_generative_reset_preferences.begin" attributeName="d" values="M9.404 23.279C9.404 23.279 10.5 25.526 10.5 25.526C10.5 25.526 8.006 25.701 8.006 25.701" dur=".55s" fill="freeze"/><animate begin="cf_lb_generative_reset_preferences.begin" attributeName="d" values="M9.404 23.279C9.404 23.279 10.5 25.526 10.5 25.526C10.5 25.526 8.006 25.701 8.006 25.701;M9.404 23.279C9.404 23.279 10.5 25.526 10.5 25.526C10.5 25.526 8.006 25.701 8.006 25.701;M9.463 23.332C9.463 23.332 10.577 25.57 10.577 25.57C10.577 25.57 8.085 25.765 8.085 25.765;M9.822 23.637C9.822 23.637 11.042 25.819 11.042 25.819C11.042 25.819 8.562 26.133 8.562 26.133;M10.52 24.153C10.52 24.153 11.928 26.218 11.928 26.218C11.928 26.218 9.485 26.75 9.485 26.75;M11.584 24.775C11.584 24.775 13.24 26.648 13.24 26.648C13.24 26.648 10.883 27.481 10.883 27.481;M13.036 25.365C13.036 25.365 14.968 26.952 14.968 26.952C14.968 26.952 12.774 28.149 12.774 28.149;M14.864 25.757C14.864 25.757 17.062 26.949 17.062 26.949C17.062 26.949 15.134 28.54 15.134 28.54;M17.005 25.772C17.005 25.772 19.409 26.458 19.409 26.458C19.409 26.458 17.872 28.43 17.872 28.43;M19.327 25.243C19.327 25.243 21.825 25.331 21.825 25.331C21.825 25.331 20.808 27.614 20.808 27.614;M21.627 24.052C21.627 24.052 24.062 23.484 24.062 23.484C24.062 23.484 23.677 25.954 23.677 25.954;M23.651 22.162C23.651 22.162 25.83 20.937 25.83 20.937C25.83 20.937 26.149 23.416 26.149 23.416;M25.122 19.644C25.122 19.644 26.846 17.834 26.846 17.834C26.846 17.834 27.879 20.11 27.879 20.11;M25.799 16.688C25.799 16.688 26.889 14.438 26.889 14.438C26.889 14.438 28.567 16.291 28.567 16.291;M25.521 13.583C25.521 13.583 25.851 11.105 25.851 11.105C25.851 11.105 28.025 12.338 28.025 12.338;M24.254 10.674C24.254 10.674 23.776 8.22 23.776 8.22C23.776 8.22 26.23 8.696 26.23 8.696;M22.106 8.305C22.106 8.305 20.865 6.134 20.865 6.134C20.865 6.134 23.342 5.797 23.342 5.797;M19.317 6.754C19.317 6.754 17.446 5.095 17.446 5.095C17.446 5.095 19.684 3.982 19.684 3.982;M16.215 6.179C16.215 6.179 13.914 5.2 13.914 5.2C13.914 5.2 15.684 3.434 15.684 3.434;M13.156 6.598C13.156 6.598 10.665 6.38 10.665 6.38C10.665 6.38 11.8 4.153 11.8 4.153;M10.459 7.889C10.459 7.889 8.019 8.43 8.019 8.43C8.019 8.43 8.431 5.965 8.431 5.965;M8.357 9.829C8.357 9.829 6.176 11.051 6.176 11.051C6.176 11.051 5.86 8.571 5.86 8.571;M6.965 12.144C6.965 12.144 5.2 13.914 5.2 13.914C5.2 13.914 4.22 11.614 4.22 11.614;M6.283 14.56C6.283 14.56 5.024 16.719 5.024 16.719C5.024 16.719 3.493 14.743 3.493 14.743;M6.213 16.848C6.213 16.848 5.488 19.24 5.488 19.24C5.488 19.24 3.542 17.671 3.542 17.671;M6.599 18.847C6.599 18.847 6.382 21.338 6.382 21.338C6.382 21.338 4.154 20.204 4.154 20.204;M7.254 20.472C7.254 20.472 7.483 22.962 7.483 22.962C7.483 22.962 5.089 22.242 5.089 22.242;M8 21.701C8 21.701 8.59 24.13 8.59 24.13C8.59 24.13 6.117 23.767 6.117 23.767;M8.681 22.552C8.681 22.552 9.537 24.901 9.537 24.901C9.537 24.901 7.039 24.815 7.039 24.815;M9.176 23.066C9.176 23.066 10.2 25.346 10.2 25.346C10.2 25.346 7.702 25.441 7.702 25.441;M9.397 23.273C9.397 23.273 10.491 25.521 10.491 25.521C10.491 25.521 7.997 25.693 7.997 25.693;M9.404 23.279C9.404 23.279 10.5 25.526 10.5 25.526C10.5 25.526 8.006 25.701 8.006 25.701;M9.404 23.279C9.404 23.279 10.5 25.526 10.5 25.526C10.5 25.526 8.006 25.701 8.006 25.701" keyTimes="0;.05882;.08824;.11765;.14706;.17647;.20588;.23529;.26471;.29412;.32353;.35294;.38235;.41176;.44118;.47059;.5;.52941;.55882;.58824;.61765;.64706;.67647;.70588;.73529;.76471;.79412;.82353;.85294;.88235;.91176;.94118;1" dur=".5667s" fill="freeze"/></path><path d="M10 12.5L22 12.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 19.5L22 19.5" fill="none" stroke="currentColor" stroke-width="2"/><g transform="translate(-3.5 0)"><animateTransform begin="cf_la_generative_reset_preferences.begin" attributeName="transform" type="translate" values="-3.5,0;-3.5,0;-3.498,0;-3.472,0;-3.418,0;-3.341,0;-3.241,0;-3.121,0;-2.983,0;-2.829,0;-2.662,0;-2.485,0;-2.298,0;-2.106,0;-1.909,0;-1.71,0;-1.512,0;-1.317,0;-1.126,0;-.943,0;-.769,0;-.608,0;-.46,0;-.329,0;-.217,0;-.125,0;-.057,0;-.015,0;0,0;0,0" keyTimes="0;.09091;.12121;.15152;.18182;.21212;.24242;.27273;.30303;.33333;.36364;.39394;.42424;.45455;.48485;.51515;.54545;.57576;.60606;.63636;.66667;.69697;.72727;.75758;.78788;.81818;.84848;.87879;.90909;1" dur=".55s" fill="freeze"/><animateTransform begin="cf_lb_generative_reset_preferences.begin" attributeName="transform" type="translate" values="0,0;0,0;-.001,0;-.023,0;-.075,0;-.155,0;-.259,0;-.386,0;-.531,0;-.694,0;-.871,0;-1.059,0;-1.256,0;-1.46,0;-1.667,0;-1.875,0;-2.082,0;-2.284,0;-2.48,0;-2.666,0;-2.84,0;-2.999,0;-3.141,0;-3.263,0;-3.363,0;-3.437,0;-3.484,0;-3.5,0;-3.5,0" keyTimes="0;.11765;.14706;.17647;.20588;.23529;.26471;.29412;.32353;.35294;.38235;.41176;.44118;.47059;.5;.52941;.55882;.58824;.61765;.64706;.67647;.70588;.73529;.76471;.79412;.82353;.85294;.88235;1" dur=".5667s" fill="freeze"/><path d="M19.5 10.2C20.77 10.2 21.8 11.23 21.8 12.5C21.8 13.77 20.77 14.8 19.5 14.8C18.23 14.8 17.2 13.77 17.2 12.5C17.2 11.23 18.23 10.2 19.5 10.2Z" fill="currentColor"/></g><g transform="translate(4 0)"><animateTransform begin="cf_la_generative_reset_preferences.begin" attributeName="transform" type="translate" values="4,0;4,0;3.997,0;3.967,0;3.907,0;3.818,0;3.704,0;3.566,0;3.409,0;3.233,0;3.043,0;2.84,0;2.627,0;2.407,0;2.182,0;1.955,0;1.728,0;1.505,0;1.287,0;1.078,0;.879,0;.695,0;.526,0;.376,0;.248,0;.143,0;.065,0;.017,0;0,0;0,0" keyTimes="0;.09091;.12121;.15152;.18182;.21212;.24242;.27273;.30303;.33333;.36364;.39394;.42424;.45455;.48485;.51515;.54545;.57576;.60606;.63636;.66667;.69697;.72727;.75758;.78788;.81818;.84848;.87879;.90909;1" dur=".55s" fill="freeze"/><animateTransform begin="cf_lb_generative_reset_preferences.begin" attributeName="transform" type="translate" values="0,0;0,0;.001,0;.026,0;.086,0;.177,0;.296,0;.441,0;.607,0;.793,0;.995,0;1.21,0;1.435,0;1.668,0;1.905,0;2.143,0;2.379,0;2.61,0;2.834,0;3.047,0;3.246,0;3.428,0;3.59,0;3.73,0;3.843,0;3.928,0;3.982,0;4,0;4,0" keyTimes="0;.11765;.14706;.17647;.20588;.23529;.26471;.29412;.32353;.35294;.38235;.41176;.44118;.47059;.5;.52941;.55882;.58824;.61765;.64706;.67647;.70588;.73529;.76471;.79412;.82353;.85294;.88235;1" dur=".5667s" fill="freeze"/><path d="M12 17.2C13.27 17.2 14.3 18.23 14.3 19.5C14.3 20.77 13.27 21.8 12 21.8C10.73 21.8 9.7 20.77 9.7 19.5C9.7 18.23 10.73 17.2 12 17.2Z" fill="currentColor"/></g></svg>',
@@ -7637,28 +9052,29 @@ var ANIMATED_UI_ICONS = {
   "line-md-pencil-twotone": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2"><path stroke-dasharray="56" d="M3 21l2 -6l11 -11c1 -1 3 -1 4 0c1 1 1 3 0 4l-11 11l-6 2"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="56;0"/></path><path stroke-dasharray="8" stroke-dashoffset="8" d="M15 5l4 4"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.6s" dur="0.2s" to="0"/></path></g><path stroke-dasharray="8" stroke-dashoffset="8" d="M6 15l3 3"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.8s" dur="0.2s" to="0"/></path></g><path fill="currentColor" fill-opacity="0" d="M17 4h3v3l-11 11l-3 -3l11 -11Z"><animate fill="freeze" attributeName="fill-opacity" begin="1s" dur="0.15s" to=".3"/></path></svg>',
   "line-md-grid-3-twotone": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor" fill-opacity="0" stroke="currentColor" stroke-dasharray="12" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM10.5 5c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM17.5 5c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.2s" values="12;0"/><animate fill="freeze" attributeName="fill-opacity" begin="0.6s" dur="0.15s" to=".3"/></path><path stroke-dashoffset="12" d="M3.5 12c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM10.5 12c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM17.5 12c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5Z"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.2s" dur="0.2s" to="0"/><animate fill="freeze" attributeName="fill-opacity" begin="0.85s" dur="0.15s" to=".3"/></path><path stroke-dashoffset="12" d="M3.5 19c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM10.5 19c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM17.5 19c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5Z"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.4s" dur="0.2s" to="0"/><animate fill="freeze" attributeName="fill-opacity" begin="1.1s" dur="0.15s" to=".3"/></path></g></svg>',
   "line-md-document-add-twotone": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity="0" d="M5 3h7.5v5.5h6.5v12.5h-14v-18Z"><animate fill="freeze" attributeName="fill-opacity" begin="1.3s" dur="0.15s" to=".3"/></path><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-dasharray="64" stroke-width="2" d="M13 3l6 6v12h-14v-18h8"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="64;0"/></path><path stroke-dasharray="14" stroke-dashoffset="14" d="M12.5 3v5.5h6.5"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.7s" dur="0.2s" to="0"/></path><g stroke-dasharray="8" stroke-dashoffset="8" stroke-width="2"><path d="M9 14h6"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.9s" dur="0.2s" to="0"/></path><path d="M12 11v6"><animate fill="freeze" attributeName="stroke-dashoffset" begin="1.1s" dur="0.2s" to="0"/></path></g></g></svg>',
-  "generative-dashboard": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 28 28" preserveAspectRatio="xMidYMid meet" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3L11.75 3C13.13 3 14.25 4.12 14.25 5.5L14.25 11.75C14.25 13.13 13.13 14.25 11.75 14.25L5.5 14.25C4.12 14.25 3 13.13 3 11.75L3 5.5C3 4.12 4.12 3 5.5 3Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.25 3L26.5 3C27.88 3 29 4.12 29 5.5L29 11.75C29 13.13 27.88 14.25 26.5 14.25L20.25 14.25C18.87 14.25 17.75 13.13 17.75 11.75L17.75 5.5C17.75 4.12 18.87 3 20.25 3Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 17.75L11.75 17.75C13.13 17.75 14.25 18.87 14.25 20.25L14.25 26.5C14.25 27.88 13.13 29 11.75 29L5.5 29C4.12 29 3 27.88 3 26.5L3 20.25C3 18.87 4.12 17.75 5.5 17.75Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.25 17.75L26.5 17.75C27.88 17.75 29 18.87 29 20.25L29 26.5C29 27.88 27.88 29 26.5 29L20.25 29C18.87 29 17.75 27.88 17.75 26.5L17.75 20.25C17.75 18.87 18.87 17.75 20.25 17.75Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 10.75L8.625 8L10.75 10.75" fill="none" stroke="currentColor" stroke-width="2"/><g opacity="1"><animate attributeName="opacity" values="1;.496;.199;.053;.005;0;0" keyTimes="0;.04762;.09524;.14286;.19048;.2381;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="opacity" values="0;0;.225;.45;.45;.461;.563;.725;.887;.989;1;1" keyTimes="0;.04167;.0625;.08333;.1875;.20833;.22917;.25;.27083;.29167;.3125;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/><path d="M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625" fill="none" stroke="currentColor" stroke-width="2"><animate attributeName="d" values="M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625;M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625;M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625;M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625" keyTimes="0;.33333;.38095;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="d" values="M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625;M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625;M21.25 8.625C21.25 8.625 21.296 8.625 21.341 8.625C21.387 8.625 21.433 8.625 21.433 8.625;M21.25 8.625C21.25 8.625 21.525 8.625 21.801 8.625C22.076 8.625 22.352 8.625 22.352 8.625;M21.25 8.625C21.25 8.625 21.848 8.625 22.445 8.625C23.043 8.625 23.64 8.625 23.64 8.625;M21.25 8.625C21.25 8.625 22.146 8.625 23.043 8.625C23.939 8.625 24.836 8.625 24.836 8.625;M21.25 8.625C21.25 8.625 22.307 8.625 23.364 8.625C24.421 8.625 25.478 8.625 25.478 8.625;M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625;M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625" keyTimes="0;.04167;.0625;.08333;.10417;.125;.14583;.16667;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/></path></g><g opacity="1"><animate attributeName="opacity" values="1;.496;.199;.053;.005;0;0" keyTimes="0;.04762;.09524;.14286;.19048;.2381;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="opacity" values="0;0;.117;.45;.45;.453;.536;.691;.857;.976;1;1" keyTimes="0;.3125;.33333;.35417;.45833;.47917;.5;.52083;.54167;.5625;.58333;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/><path d="M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25" fill="none" stroke="currentColor" stroke-width="2"><animate attributeName="d" values="M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25;M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25;M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5;M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5" keyTimes="0;.33333;.38095;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="d" values="M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5;M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5;M6.5 25.5C6.5 25.5 6.521 25.479 6.542 25.458C6.563 25.437 6.584 25.416 6.584 25.416;M6.5 25.5C6.5 25.5 6.718 25.282 6.937 25.063C7.155 24.845 7.374 24.626 7.374 24.626;M6.5 25.5C6.5 25.5 7.031 24.969 7.563 24.438C8.094 23.906 8.625 23.375 8.625 23.375;M6.5 25.5C6.5 25.5 7.344 24.656 8.188 23.812C9.032 22.968 9.876 22.124 9.876 22.124;M6.5 25.5C6.5 25.5 7.542 24.458 8.583 23.417C9.625 22.375 10.666 21.334 10.666 21.334;M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25;M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25" keyTimes="0;.3125;.33333;.35417;.375;.39583;.41667;.4375;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/></path></g><g opacity="1"><animate attributeName="opacity" values="1;.496;.199;.053;.005;0;0" keyTimes="0;.04762;.09524;.14286;.19048;.2381;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="opacity" values="0;0;.033;.45;.45;.512;.657;.826;.959;1;1" keyTimes="0;.58333;.60417;.625;.75;.77083;.79167;.8125;.83333;.85417;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/><path d="M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5" fill="none" stroke="currentColor" stroke-width="2"><animate attributeName="d" values="M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5;M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5" keyTimes="0;.33333;.38095;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="d" values="M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.261 21.25 21.272C21.25 21.282 21.25 21.293 21.25 21.293C21.25 21.293 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.582 21.25 21.914C21.25 22.246 21.25 22.578 21.25 22.578C21.25 22.578 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 22.18 21.25 23.11C21.25 24.04 21.25 24.97 21.25 24.97C21.25 24.97 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 23.296 25.5 23.296 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.135 25.5 25.135 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5" keyTimes="0;.58333;.60417;.625;.64583;.66667;.6875;.70833;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/></path></g><rect width="0" height="0"><set id="storyboard_a" attributeName="x" to="0" begin="0s;storyboard_b.end" dur=".35s"/><set id="storyboard_b" attributeName="x" to="0" begin="storyboard_a.end" dur="1.8s"/></rect></svg>'
+  "generative-dashboard": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 28 28" preserveAspectRatio="xMidYMid meet" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3L11.75 3C13.13 3 14.25 4.12 14.25 5.5L14.25 11.75C14.25 13.13 13.13 14.25 11.75 14.25L5.5 14.25C4.12 14.25 3 13.13 3 11.75L3 5.5C3 4.12 4.12 3 5.5 3Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.25 3L26.5 3C27.88 3 29 4.12 29 5.5L29 11.75C29 13.13 27.88 14.25 26.5 14.25L20.25 14.25C18.87 14.25 17.75 13.13 17.75 11.75L17.75 5.5C17.75 4.12 18.87 3 20.25 3Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 17.75L11.75 17.75C13.13 17.75 14.25 18.87 14.25 20.25L14.25 26.5C14.25 27.88 13.13 29 11.75 29L5.5 29C4.12 29 3 27.88 3 26.5L3 20.25C3 18.87 4.12 17.75 5.5 17.75Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.25 17.75L26.5 17.75C27.88 17.75 29 18.87 29 20.25L29 26.5C29 27.88 27.88 29 26.5 29L20.25 29C18.87 29 17.75 27.88 17.75 26.5L17.75 20.25C17.75 18.87 18.87 17.75 20.25 17.75Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 10.75L8.625 8L10.75 10.75" fill="none" stroke="currentColor" stroke-width="2"/><g opacity="1"><animate attributeName="opacity" values="1;.496;.199;.053;.005;0;0" keyTimes="0;.04762;.09524;.14286;.19048;.2381;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="opacity" values="0;0;.225;.45;.45;.461;.563;.725;.887;.989;1;1" keyTimes="0;.04167;.0625;.08333;.1875;.20833;.22917;.25;.27083;.29167;.3125;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/><path d="M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625" fill="none" stroke="currentColor" stroke-width="2"><animate attributeName="d" values="M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625;M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625;M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625;M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625" keyTimes="0;.33333;.38095;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="d" values="M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625;M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625;M21.25 8.625C21.25 8.625 21.296 8.625 21.341 8.625C21.387 8.625 21.433 8.625 21.433 8.625;M21.25 8.625C21.25 8.625 21.525 8.625 21.801 8.625C22.076 8.625 22.352 8.625 22.352 8.625;M21.25 8.625C21.25 8.625 21.848 8.625 22.445 8.625C23.043 8.625 23.64 8.625 23.64 8.625;M21.25 8.625C21.25 8.625 22.146 8.625 23.043 8.625C23.939 8.625 24.836 8.625 24.836 8.625;M21.25 8.625C21.25 8.625 22.307 8.625 23.364 8.625C24.421 8.625 25.478 8.625 25.478 8.625;M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625;M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625" keyTimes="0;.04167;.0625;.08333;.10417;.125;.14583;.16667;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/></path></g><g opacity="1"><animate attributeName="opacity" values="1;.496;.199;.053;.005;0;0" keyTimes="0;.04762;.09524;.14286;.19048;.2381;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="opacity" values="0;0;.117;.45;.45;.453;.536;.691;.857;.976;1;1" keyTimes="0;.3125;.33333;.35417;.45833;.47917;.5;.52083;.54167;.5625;.58333;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/><path d="M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25" fill="none" stroke="currentColor" stroke-width="2"><animate attributeName="d" values="M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25;M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25;M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5;M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5" keyTimes="0;.33333;.38095;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="d" values="M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5;M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5;M6.5 25.5C6.5 25.5 6.521 25.479 6.542 25.458C6.563 25.437 6.584 25.416 6.584 25.416;M6.5 25.5C6.5 25.5 6.718 25.282 6.937 25.063C7.155 24.845 7.374 24.626 7.374 24.626;M6.5 25.5C6.5 25.5 7.031 24.969 7.563 24.438C8.094 23.906 8.625 23.375 8.625 23.375;M6.5 25.5C6.5 25.5 7.344 24.656 8.188 23.812C9.032 22.968 9.876 22.124 9.876 22.124;M6.5 25.5C6.5 25.5 7.542 24.458 8.583 23.417C9.625 22.375 10.666 21.334 10.666 21.334;M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25;M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25" keyTimes="0;.3125;.33333;.35417;.375;.39583;.41667;.4375;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/></path></g><g opacity="1"><animate attributeName="opacity" values="1;.496;.199;.053;.005;0;0" keyTimes="0;.04762;.09524;.14286;.19048;.2381;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="opacity" values="0;0;.033;.45;.45;.512;.657;.826;.959;1;1" keyTimes="0;.58333;.60417;.625;.75;.77083;.79167;.8125;.83333;.85417;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/><path d="M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5" fill="none" stroke="currentColor" stroke-width="2"><animate attributeName="d" values="M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5;M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5" keyTimes="0;.33333;.38095;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="d" values="M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.261 21.25 21.272C21.25 21.282 21.25 21.293 21.25 21.293C21.25 21.293 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.582 21.25 21.914C21.25 22.246 21.25 22.578 21.25 22.578C21.25 22.578 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 22.18 21.25 23.11C21.25 24.04 21.25 24.97 21.25 24.97C21.25 24.97 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 23.296 25.5 23.296 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.135 25.5 25.135 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5" keyTimes="0;.58333;.60417;.625;.64583;.66667;.6875;.70833;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/></path></g><rect width="0" height="0"><set id="storyboard_a" attributeName="x" to="0" begin="0s;storyboard_b.end" dur=".35s"/><set id="storyboard_b" attributeName="x" to="0" begin="storyboard_a.end" dur="1.8s"/></rect></svg>',
+  "generative-pill": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" preserveAspectRatio="xMidYMid meet" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;.4,0;5.2,0;5.4,0;5.4,0;0,0;0,0" keyTimes="0;.0291656;.0291666;.13333;.16667;.174999;.175;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,.4;0,5.2;0,5.4;0,5.4;0,0;0,0" keyTimes="0;.0291656;.0291666;.13333;.16667;.174999;.175;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.02917;.04167;.125;.16667;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r="1.1" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;-.4,0;-5.2,0;-5.4,0;-5.4,0;0,0;0,0" keyTimes="0;.0416656;.0416666;.14583;.17917;.187499;.1875;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,-.4;0,-5.2;0,-5.4;0,-5.4;0,0;0,0" keyTimes="0;.0416656;.0416666;.14583;.17917;.187499;.1875;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.04167;.05417;.1375;.17917;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r="1.1" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;.2,0;3.3,0;3.5,0;3.5,0;0,0;0,0" keyTimes="0;.062499;.0625;.15833;.18333;.1916656;.1916666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .4781 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,.6;0,4.6;0,4.8;0,4.8;0,0;0,0" keyTimes="0;.062499;.0625;.15833;.18333;.1916656;.1916666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .494 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.0625;.075;.14167;.18333;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r=".95" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;-.2,0;-3.3,0;-3.5,0;-3.5,0;0,0;0,0" keyTimes="0;.074999;.075;.17083;.19583;.2041656;.2041666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .4781 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,-.6;0,-4.6;0,-4.8;0,-4.8;0,0;0,0" keyTimes="0;.074999;.075;.17083;.19583;.2041656;.2041666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .494 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.075;.0875;.15417;.19583;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r=".95" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;-1.5,0;-1.5,0;0,0;-.25,0;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,1.5;0,1.5;0,0;0,.25;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><path d="M13.172 13.172L7.67 18.673C7.67 18.673 7.67 18.673 7.67 18.673C7.67 18.673 7.67 18.673 7.67 18.673C6.108 20.235 6.108 22.768 7.67 24.33C9.232 25.892 11.765 25.892 13.327 24.33L18.828 18.828L13.172 13.172Z" fill="none" stroke="currentColor" stroke-width="2"/></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;1.5,0;1.5,0;0,0;.25,0;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,-1.5;0,-1.5;0,0;0,-.25;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><path d="M18.828 18.828L24.33 13.327C24.33 13.327 24.33 13.327 24.33 13.327C24.33 13.327 24.33 13.327 24.33 13.327C25.892 11.765 25.892 9.232 24.33 7.67C22.768 6.108 20.235 6.108 18.673 7.67L13.172 13.172L18.828 18.828Z" fill="none" stroke="currentColor" stroke-width="2"/></g></g></g></svg>'
 };
 function registerAnimatedUiIcons() {
-  const existing = new Set(typeof import_obsidian9.getIconIds === "function" ? (0, import_obsidian9.getIconIds)() : []);
+  const existing = new Set(typeof import_obsidian12.getIconIds === "function" ? (0, import_obsidian12.getIconIds)() : []);
   for (const [id, svg] of Object.entries(ANIMATED_UI_ICONS)) {
     if (!existing.has(id)) {
-      (0, import_obsidian9.addIcon)(id, svg);
+      (0, import_obsidian12.addIcon)(id, svg);
     }
   }
 }
 
 // src/services/ChangelogService.ts
-var import_obsidian11 = require("obsidian");
+var import_obsidian14 = require("obsidian");
 
 // src/modals/ChangelogModal.ts
-var import_obsidian10 = require("obsidian");
-var ChangelogModal = class extends import_obsidian10.Modal {
+var import_obsidian13 = require("obsidian");
+var ChangelogModal = class extends import_obsidian13.Modal {
   constructor(app, content, version = "") {
     super(app);
     this.content = content;
     this.version = version;
-    this.renderComponent = new import_obsidian10.Component();
+    this.renderComponent = new import_obsidian13.Component();
   }
   onOpen() {
     const { contentEl, modalEl } = this;
@@ -7678,7 +9094,7 @@ var ChangelogModal = class extends import_obsidian10.Modal {
     }
     const body = contentEl.createDiv({ cls: "sc-changelog-body" });
     this.renderComponent.load();
-    import_obsidian10.MarkdownRenderer.render(this.app, this.content, body, "", this.renderComponent).catch((err) => {
+    import_obsidian13.MarkdownRenderer.render(this.app, this.content, body, "", this.renderComponent).catch((err) => {
       console.error("Callout Atelier: failed to render changelog markdown", err);
     });
     const footer = contentEl.createDiv({ cls: "sc-changelog-footer" });
@@ -7727,7 +9143,7 @@ var ChangelogService = class {
       let content = "";
       for (const url of VERSION_URLS) {
         try {
-          const response = await (0, import_obsidian11.requestUrl)({ url });
+          const response = await (0, import_obsidian14.requestUrl)({ url });
           if (response.status === 200 && response.text) {
             content = response.text;
             if (content.includes(currentVersion)) break;
@@ -7745,15 +9161,15 @@ var ChangelogService = class {
 };
 
 // main.ts
-var SpecialCallouts = class extends import_obsidian12.Plugin {
+var SpecialCallouts = class extends import_obsidian15.Plugin {
   constructor() {
     super(...arguments);
     this.registeredStyleCommands = /* @__PURE__ */ new Set();
   }
   async onload() {
-    registerAnimatedUiIcons();
     await this.loadSettings();
     this.processor = new CalloutProcessor(this.settings);
+    this.inlineEngine = new InlineCalloutEngine(this.settings);
     this.changelogService = new ChangelogService({
       app: this.app,
       getVersion: () => this.manifest.version,
@@ -7763,6 +9179,7 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
     this.addSettingTab(new SpecialCalloutsSettingTab(this.app, this));
     this.registerCommands();
     this.registerEditorSuggest(new CalloutEditorSuggest(this.app, () => this.settings));
+    this.registerEditorExtension(this.inlineEngine.createEditorExtension());
     this.registerMarkdownPostProcessor((element) => {
       var _a;
       if ((_a = element.classList) == null ? void 0 : _a.contains("callout")) {
@@ -7772,6 +9189,7 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
       for (let i = 0; i < nested.length; i++) {
         this.processor.processCallout(nested[i]);
       }
+      this.inlineEngine.processReadingView(element);
     });
     const pendingNodes = /* @__PURE__ */ new Set();
     let rafId = null;
@@ -7837,7 +9255,7 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
       const target = evt.target;
       const cmCallout = target == null ? void 0 : target.closest(".cm-callout");
       if (!cmCallout) return;
-      const activeView = this.app.workspace.getActiveViewOfType(import_obsidian12.MarkdownView);
+      const activeView = this.app.workspace.getActiveViewOfType(import_obsidian15.MarkdownView);
       const editor = activeView == null ? void 0 : activeView.editor;
       if (!editor) return;
       let targetLine;
@@ -7876,13 +9294,10 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
     });
     this.app.workspace.onLayoutReady(() => {
       const initRaf = window.requestAnimationFrame(() => {
+        registerAnimatedUiIcons();
         this.processor.reprocessContainer(this.app.workspace.containerEl);
       });
       this.register(() => window.cancelAnimationFrame(initRaf));
-      const delayedScanTimer = window.setTimeout(() => {
-        this.processor.reprocessContainer(this.app.workspace.containerEl);
-      }, 1200);
-      this.register(() => window.clearTimeout(delayedScanTimer));
       const changelogTimer = window.setTimeout(() => {
         void this.changelogService.checkVersionChangelog();
       }, 1e3);
@@ -7902,7 +9317,7 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
         }
         layoutSyncTimer = window.setTimeout(() => {
           layoutSyncTimer = null;
-          const activeView = this.app.workspace.getActiveViewOfType(import_obsidian12.MarkdownView);
+          const activeView = this.app.workspace.getActiveViewOfType(import_obsidian15.MarkdownView);
           const targetRoot = (activeView == null ? void 0 : activeView.containerEl) || this.app.workspace.containerEl;
           this.processor.reprocessContainer(targetRoot);
           this.processor.restartAnimatedIcons(targetRoot);
@@ -7961,6 +9376,24 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
         }
       });
     });
+    (this.settings.inlinePresets || []).filter((pill) => pill.showInCommandPalette === true).forEach((pill) => {
+      const id = `insert-inline-${pill.name.toLowerCase().replace(/[^a-z0-9]/g, "-")}`;
+      if (this.registeredStyleCommands.has(id)) return;
+      this.registeredStyleCommands.add(id);
+      this.addCommand({
+        id,
+        name: `Insert "${pill.name}" Inline Pill`,
+        editorCallback: (editor) => {
+          const sel = editor.getSelection().trim();
+          const token = `[!${pill.name}: ${sel}]`;
+          const cursor = editor.getCursor("from");
+          editor.replaceSelection(token);
+          if (!sel) {
+            editor.setCursor({ line: cursor.line, ch: cursor.ch + token.length - 1 });
+          }
+        }
+      });
+    });
   }
   /**
    * Helper to insert a callout template
@@ -7974,7 +9407,11 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
   }
   onunload() {
     this.processor.cleanup();
+    this.inlineEngine.cleanup();
     clearMetadataCache();
+    clearUtilsCaches();
+    clearUiIconCache();
+    clearIconPickerCache();
   }
   /**
    * Fetches version.md and displays the ChangelogModal.
@@ -7989,13 +9426,16 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
     const saved = await this.loadData() || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
     this.settings.customStyles = Array.isArray(saved.customStyles) ? saved.customStyles : DEFAULT_SETTINGS.customStyles || [];
+    this.settings.inlinePresets = Array.isArray(saved.inlinePresets) ? saved.inlinePresets : buildStarterInlinePresets();
     this.settings.customColors = Array.isArray(saved.customColors) ? saved.customColors : DEFAULT_SETTINGS.customColors || [];
-    this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : DEFAULT_SETTINGS.customLayouts || [];
-    const existingLayoutNames = new Set(this.settings.customLayouts.map((l) => l.name.toLowerCase()));
-    for (const starter of buildStarterCustomLayouts()) {
-      if (!existingLayoutNames.has(starter.name.toLowerCase())) {
-        this.settings.customLayouts.push(starter);
-        existingLayoutNames.add(starter.name.toLowerCase());
+    this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : buildStarterCustomLayouts();
+    if (Array.isArray(saved.customLayouts) && saved.lastVersion !== this.manifest.version) {
+      const existingLayoutNames = new Set(this.settings.customLayouts.map((l) => l.name.toLowerCase()));
+      for (const starter of buildStarterCustomLayouts()) {
+        if (!existingLayoutNames.has(starter.name.toLowerCase())) {
+          this.settings.customLayouts.push(starter);
+          existingLayoutNames.add(starter.name.toLowerCase());
+        }
       }
     }
     this.settings.standardStyles = Object.assign({}, DEFAULT_SETTINGS.standardStyles, saved.standardStyles);
@@ -8011,6 +9451,9 @@ var SpecialCallouts = class extends import_obsidian12.Plugin {
     if (this.processor) {
       this.processor.updateSettings(this.settings);
       this.processor.reprocessContainer(this.app.workspace.containerEl);
+    }
+    if (this.inlineEngine) {
+      this.inlineEngine.updateSettings(this.settings);
     }
   }
 };

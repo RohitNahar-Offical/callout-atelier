@@ -79,16 +79,17 @@ export interface MultiColumnBuilderOptions {
 
 export class SavePresetDialogModal extends BaseScModal {
     private initialName: string;
-    private onSave: (name: string) => Promise<void> | void;
+    private onSave: (name: string, showInCommandPalette: boolean) => Promise<void> | void;
     private modalTitle: string;
     private modalDesc: string;
     private placeholder: string;
+    private initialShowInCommandPalette: boolean;
 
     constructor(
         app: App,
         initialName: string,
-        onSave: (name: string) => Promise<void> | void,
-        opts?: { title?: string; desc?: string; placeholder?: string }
+        onSave: (name: string, showInCommandPalette: boolean) => Promise<void> | void,
+        opts?: { title?: string; desc?: string; placeholder?: string; showInCommandPalette?: boolean }
     ) {
         super(app);
         this.initialName = initialName;
@@ -96,6 +97,7 @@ export class SavePresetDialogModal extends BaseScModal {
         this.modalTitle = opts?.title || 'Save Layout Preset';
         this.modalDesc = opts?.desc || 'Enter a name for this custom preset to reuse it across notes and in settings.';
         this.placeholder = opts?.placeholder || 'my-preset';
+        this.initialShowInCommandPalette = Boolean(opts?.showInCommandPalette);
     }
 
     onOpen() {
@@ -125,6 +127,16 @@ export class SavePresetDialogModal extends BaseScModal {
 
         const errorEl = card.createDiv({ cls: 'sc-dialog-error sc-hidden', text: 'Please enter a name for the preset.' });
 
+        let showInCommandPalette = this.initialShowInCommandPalette;
+        this.createToggleRow(card, {
+            label: 'Add to Command Palette',
+            desc: 'Register a quick-insert command (bindable to a hotkey)',
+            value: showInCommandPalette,
+            onChange: (val) => {
+                showInCommandPalette = val;
+            }
+        });
+
         const saveAction = async () => {
             const trimmed = presetName.trim();
             if (!trimmed) {
@@ -133,7 +145,7 @@ export class SavePresetDialogModal extends BaseScModal {
                 return;
             }
             this.close();
-            await this.onSave(trimmed);
+            await this.onSave(trimmed, showInCommandPalette);
         };
 
         input.addEventListener('input', () => {
@@ -247,7 +259,7 @@ export class MultiColumnBuilderModal extends BaseScModal {
         this.applyPresetLayout(hasEditorialSaved ? 'custom-layout:editorial-bento' : 'editorial_bento');
     }
 
-    public async saveCurrentAsPreset(customName?: string): Promise<boolean> {
+    public async saveCurrentAsPreset(customName?: string, showInCommandPalette?: boolean): Promise<boolean> {
         let name = customName?.trim() || this.presetLayoutName?.trim();
         if (!name) {
             new Notice('Please enter a name for the layout preset.');
@@ -312,9 +324,9 @@ export class MultiColumnBuilderModal extends BaseScModal {
             rows: this.gridRows,
             gridAreas,
             boxes,
-            showInCommandPalette: existingIdx >= 0
-                ? Boolean(this.settings.customLayouts[existingIdx].showInCommandPalette)
-                : false
+            showInCommandPalette: showInCommandPalette !== undefined
+                ? showInCommandPalette
+                : (existingIdx >= 0 ? Boolean(this.settings.customLayouts[existingIdx].showInCommandPalette) : false)
         };
 
         if (existingIdx >= 0) {
@@ -1042,10 +1054,17 @@ export class MultiColumnBuilderModal extends BaseScModal {
             activeMode: this.editor ? 'multi' : undefined,
             onSwitchMode: this.editor
                 ? (mode) => {
-                    if (mode === 'single') {
+                    if (mode === 'single' || mode === 'inline') {
                         this.closeSuggesters();
                         this.close();
-                        new InsertCalloutModal(this.app, this.settings, this.editor, undefined, this.pluginInstance).open();
+                        new InsertCalloutModal(
+                            this.app,
+                            this.settings,
+                            this.editor,
+                            undefined,
+                            this.pluginInstance,
+                            mode === 'inline'
+                        ).open();
                     }
                 }
                 : undefined
@@ -1126,9 +1145,9 @@ export class MultiColumnBuilderModal extends BaseScModal {
                         label: 'Save as New',
                         icon: 'bookmark-plus',
                         onClick: () => {
-                            new SavePresetDialogModal(this.app, '', async (name) => {
+                            new SavePresetDialogModal(this.app, '', async (name, showInCmd) => {
                                 this.presetLayoutName = name;
-                                const saved = await this.saveCurrentAsPreset(name);
+                                const saved = await this.saveCurrentAsPreset(name, showInCmd);
                                 if (saved) this.close();
                             }).open();
                         }
@@ -1139,9 +1158,9 @@ export class MultiColumnBuilderModal extends BaseScModal {
                 onPrimary: () => {
                     void (async () => {
                         if (!this.presetLayoutName.trim()) {
-                            new SavePresetDialogModal(this.app, this.presetLayoutName, async (name) => {
+                            new SavePresetDialogModal(this.app, this.presetLayoutName, async (name, showInCmd) => {
                                 this.presetLayoutName = name;
-                                const saved = await this.saveCurrentAsPreset(name);
+                                const saved = await this.saveCurrentAsPreset(name, showInCmd);
                                 if (saved) this.close();
                             }).open();
                             return;
@@ -1157,11 +1176,19 @@ export class MultiColumnBuilderModal extends BaseScModal {
                     label: 'Save as Preset',
                     icon: 'bookmark-plus',
                     onClick: () => {
-                        new SavePresetDialogModal(this.app, this.presetLayoutName, async (name) => {
-                            this.presetLayoutName = name;
-                            await this.saveCurrentAsPreset(name);
-                            this.renderModal();
-                        }).open();
+                        const existingLayout = this.settings.customLayouts?.find(
+                            l => l.name.toLowerCase() === (this.presetLayoutName || '').trim().toLowerCase()
+                        );
+                        new SavePresetDialogModal(
+                            this.app,
+                            this.presetLayoutName,
+                            async (name, showInCmd) => {
+                                this.presetLayoutName = name;
+                                await this.saveCurrentAsPreset(name, showInCmd);
+                                this.renderModal();
+                            },
+                            { showInCommandPalette: existingLayout?.showInCommandPalette }
+                        ).open();
                     }
                 },
                 primaryLabel: this.isEditingExisting ? 'Update Dashboard Callout' : 'Insert Dashboard Callout',

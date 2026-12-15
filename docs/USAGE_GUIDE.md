@@ -7,6 +7,7 @@ Everything you need to know about using Special Callouts in Obsidian. From basic
 ## Table of Contents
 
 - [Basic Syntax](#-basic-syntax)
+- [Inline Callout Pills (`[!type: label]`)](#inline-callout-pills-type-label)
 - [Colors & Backgrounds](#-colors--backgrounds)
 - [Typography](#-typography)
 - [Borders & Shapes](#-borders--shapes)
@@ -44,6 +45,25 @@ Add parameters inside parentheses `( )` right after the callout type:
 > [!note] (bg:blue, text:white) Hello World
 > This is a blue callout with white text.
 ```
+
+---
+
+## Inline Callout Pills (`[!type: label]`)
+
+Drop styled callout pills directly inside sentences, bullet lists, and Markdown tables—rendered identically in **Live Preview** and **Reading View**:
+
+```markdown
+Release status: [!verified-badge: Done] — see [!tip (neon:cyan): Migration Notes] or [!cyber-alert (gradient:purple-pink): Breaking].
+```
+
+- **Mid-line `[!` autocomplete**: Type `[!` mid-sentence to insert an inline pill preset, custom style, or standard callout type.
+- **Click-to-edit**: Click any rendered pill in Live Preview to reveal its raw Markdown, or right-click → **Callout Studio (Create / Edit)...** to edit it in **Inline Pill** mode.
+- **Code-safe**: Tokens inside inline code (`` `[!note: x]` ``), fenced code blocks, and Markdown links are automatically skipped.
+- **8 Starter Inline Pill Presets**: `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, `blueprint-ref` — manage them in **Settings → Presets & Palettes → Inline Pills**, or toggle inline pills globally in **Settings → Defaults & Commands**.
+
+### Animated & Custom Icon Packs
+
+`icon:<name>` and Callout Studio's **Icon Picker** automatically discover all icons registered in **Obsidian's icon registry** (`getIconIds()`), including built-in Lucide icons, bundled animated icons, and icons registered by external plugins such as **Iconize**, **Colorful Folders** (for animated SVG icons), or any plugin using Obsidian's `addIcon()` API. Enable **Continuous Icon Animation** in **Settings → Defaults & Commands** to loop single-shot animated SVGs.
 
 ---
 

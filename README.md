@@ -1,23 +1,32 @@
-# Callout Atelier — Custom Callouts, Gradients & Bento Dashboards for Obsidian
-
-> **Craft Bento callout dashboards, gradients, neon glows, and multi-column lists with one click — all in one visual Studio.**
-
-**Callout Atelier** is an Obsidian plugin that turns plain Markdown callouts into custom styled cards, neon glow alerts, multi-column checklists, and responsive CSS Grid Bento dashboards—visually via the **Callout Studio** or directly in Markdown across **Live Preview** and **Reading View**.
-
+<p align="center">
+  <a href="https://community.obsidian.md/plugins/callout-atelier"><img src="https://img.shields.io/badge/Obsidian-Community%20Plugin-7c3aed?logo=obsidian&logoColor=white" alt="Install from Obsidian Community Plugins"/></a>
+  <a href="https://github.com/sponsors/RohitNahar-Offical"><img src="https://img.shields.io/badge/Sponsor-RohitNahar--Offical-ea4aaa?style=flat&logo=github-sponsors" alt="Sponsor RohitNahar-Offical"/></a>
+  <img src="https://img.shields.io/github/stars/RohitNahar-Offical/callout-atelier?style=flat&color=3498db" alt="Stars"/>
+  <img src="https://img.shields.io/github/issues/RohitNahar-Offical/callout-atelier?style=flat&color=e74c3c" alt="Issues"/>
+  <img src="https://img.shields.io/github/license/RohitNahar-Offical/callout-atelier?style=flat&color=2ecc71" alt="License"/>
+  <img src="https://img.shields.io/github/v/release/RohitNahar-Offical/callout-atelier?style=flat&color=f39c12" alt="Version"/>
+  <img src="https://img.shields.io/github/v/release/RohitNahar-Offical/callout-atelier?include_prereleases&label=BRAT%20beta&style=flat&color=ff69b4" alt="BRAT Beta Version"/>
+  <img src="https://img.shields.io/github/downloads/RohitNahar-Offical/callout-atelier/total?style=flat&color=blueviolet" alt="Downloads"/>
+  <a href="skills/special-callouts/"><img src="https://img.shields.io/badge/AI%20Agent%20Skill-ready-8b5cf6?style=flat" alt="AI Agent Skill"/></a>
+</p>
 
 <p align="center">
-  <a href="https://github.com/sponsors/RohitNahar-Offical"><img src="https://img.shields.io/badge/Sponsor-RohitNahar--Offical-ea4aaa?style=flat&logo=github-sponsors" alt="Sponsor RohitNahar-Offical" /></a>
-  <a href="https://github.com/RohitNahar-Offical/callout-atelier/releases"><img src="https://img.shields.io/github/v/release/RohitNahar-Offical/callout-atelier?style=flat&color=f39c12&label=Release" alt="Release" /></a>
-  <a href="https://github.com/RohitNahar-Offical/callout-atelier/releases"><img src="https://img.shields.io/github/downloads/RohitNahar-Offical/callout-atelier/total?style=flat&color=blueviolet&label=Downloads" alt="Downloads" /></a>
-  <a href="skills/special-callouts/"><img src="https://img.shields.io/badge/AI%20Agent%20Skill-Ready-8b5cf6?style=flat" alt="AI Agent Skill" /></a>
+ <a href="https://github.com/sponsors/RohitNahar-Offical">❤️ Sponsor</a>
 </p>
+
+# Callout Atelier — Custom Callouts, Inline Pills, Gradients & Multi-Column Dashboards for Obsidian
+
+> **Craft multi-column callout dashboards, inline callout pills, gradients, neon glows, and multi-column lists with one click — all in one visual Studio.**
+
+**Callout Atelier** is an Obsidian plugin that turns plain Markdown callouts into custom styled cards, mid-sentence inline callout pills, neon glow alerts, multi-column checklists, and responsive CSS Grid multi-column dashboards—visually via the **Callout Studio** or directly in Markdown across **Live Preview** and **Reading View**.
 
 ---
 
 ## ✨ Highlights
 
-- **Unified Bento Studio** — Right-click anywhere in a note (or use the command palette) to design single callouts and multi-panel dashboards with a live interactive preview.
-- **Instant `>[!` Autocomplete** — Type `>[!` in any note to search and insert built-in callout types, custom presets, or multi-callout dashboard layouts directly from the editor.
+- **Unified 3-Mode Callout Studio** — Right-click anywhere in a note (or use the command palette) to design **Single** callouts, **Dashboard** multi-column grids, and **Inline Pills** with a live interactive preview and searchable type picker.
+- **Inline Callout Pills (`[!type: label]`)** — Drop compact styled pills mid-sentence inside paragraphs, lists, or tables with custom presets, gradients, neon glows, fonts, and click-to-edit in Live Preview.
+- **Instant `>[!` & `[!` Autocomplete** — Type `>[!` for block callouts/dashboards or `[!` mid-line for inline pills directly from the editor.
 - **Multi-Stop Gradient Studio** — Mix 2 or more colors with custom hex/HSV pickers, angles (`0°–360°`), directions (`Horiz`, `Vert`, `Diag`, `Radial`, `Conic`), rainbow mode, and curated presets.
 - **Drag-to-Merge Grid Matrix** — Build custom multi-column dashboard layouts visually or start from 1-click curated presets (*Editorial Bento*, *Studio Workspace*, *Telemetry Trio*, *Minimalist Quad*).
 - **Identical Live Preview & Reading View** — Custom icons, colors, typography, borders, and grids render consistently across both modes.
@@ -30,26 +39,26 @@
 
 Create, customize, and preview callouts in real time before inserting or updating them in your note:
 
-- **Right-click** anywhere in a note (or inside an existing callout) → **Callout Studio (Create / Edit)...**
-- **Type `>[!`** in any note to trigger the inline **Callout Autocomplete** menu for built-in types, custom presets, and multi-callout layouts.
+- **Right-click** anywhere in a note (or inside an existing callout / inline pill) → **Callout Studio (Create / Edit)...**
+- **Type `>[!`** for block callouts & dashboard layouts, or **`[!` mid-line** for **Inline Callout Pills** autocomplete.
 - Or press `Ctrl+P` / `Cmd+P` (**Command Palette**) → **Callout Studio (Create / Edit Single & Multi)**
 
 <table>
   <thead>
     <tr>
       <th width="50%" align="center">Single Callout Studio</th>
-      <th width="50%" align="center">Multi-Stop Gradient Mixer</th>
+      <th width="50%" align="center">Colors, Glow &amp; HSV Picker</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td width="50%" align="center">
-        <img src="assets/studio-single-callout.jpg" alt="Obsidian Callout Studio single callout editor with Obsidian Glass default" width="420" /><br/>
-        <sub><em>Full-width markdown editor, typography, borders &amp; 4×2 color tiles</em></sub>
+        <img src="assets/desktop/studio-single-callout.jpg" alt="Callout Studio single callout editor with Obsidian Glass default" width="420" /><br/>
+        <sub><em>3-mode Studio header, markdown toolbar, typography, borders &amp; collapsible flags</em></sub>
       </td>
       <td width="50%" align="center">
-        <img src="assets/studio-gradient-mixer.jpg" alt="Obsidian Gradient Studio multi-stop linear and radial gradient mixer" width="420" /><br/>
-        <sub><em>Unlimited color stops, angles, radial/conic/rainbow &amp; curated presets</em></sub>
+        <img src="assets/desktop/studio-color-picker.jpg" alt="Callout Studio colors, neon glow, and visual HSV color picker" width="420" /><br/>
+        <sub><em>4×2 color tiles, outer neon glow, and visual HSV + palette color picker</em></sub>
       </td>
     </tr>
     <tr>
@@ -58,12 +67,21 @@ Create, customize, and preview callouts in real time before inserting or updatin
     </tr>
     <tr>
       <td width="50%" align="center">
-        <img src="assets/studio-dashboard-builder.jpg" alt="Obsidian Multi-Column Dashboard Studio Bento grid preview" width="420" /><br/>
+        <img src="assets/desktop/studio-dashboard-builder.jpg" alt="Multi-Column Dashboard Studio Bento grid preview" width="420" /><br/>
         <sub><em>Live dashboard preview with quick box switcher pills</em></sub>
       </td>
       <td width="50%" align="center">
-        <img src="assets/studio-grid-matrix.jpg" alt="Obsidian Layout Presets and drag-to-merge Grid Matrix builder" width="420" /><br/>
+        <img src="assets/desktop/studio-grid-matrix.jpg" alt="Layout Presets and drag-to-merge Grid Matrix builder" width="420" /><br/>
         <sub><em>1-click curated layout templates and drag-to-merge grid matrix canvas</em></sub>
+      </td>
+    </tr>
+    <tr>
+      <th colspan="2" align="center">Inline Callout Pill Studio &amp; Multi-Stop Gradient Mixer</th>
+    </tr>
+    <tr>
+      <td colspan="2" align="center">
+        <img src="assets/desktop/studio-inline-pill-gradient.jpg" alt="Inline Callout Pill Studio with live sentence preview and multi-stop Gradient Studio" width="520" /><br/>
+        <sub><em>Live sentence pill preview, compact pill controls, and multi-stop Gradient Studio</em></sub>
       </td>
     </tr>
   </tbody>
@@ -71,11 +89,27 @@ Create, customize, and preview callouts in real time before inserting or updatin
 
 ---
 
+## 🏷️ Inline Callout Pills (`[!type: label]`)
 
+Drop compact, styled callout pills directly inside sentences, bullet lists, and Markdown tables—rendered identically in **Live Preview** and **Reading View**:
+
+```markdown
+Release status: [!verified-badge: Ready] — see [!tip (neon:cyan): Migration Notes] or [!cyber-alert (gradient:purple-pink): Breaking].
+```
+
+- **Mid-Line `[!` Autocomplete**: Type `[!` anywhere inside a line to pick from your Inline Pill presets, custom styles, or standard callout types; inserts `[!name: Label]` with `Label` selected for immediate typing.
+- **Click-to-Edit in Live Preview**: Click any rendered pill in Live Preview to reveal its raw Markdown, or right-click it → **Callout Studio (Create / Edit)...** to open it directly in **Inline Pill** mode.
+
+- **8 Starter Inline Pill Presets**: `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, and `blueprint-ref` — manage, duplicate, or reset them in **Settings → Presets & Palettes → Inline Pills**, and toggle rendering globally under **Settings → Defaults & Commands → Inline Callout Pills**.
+
+---
 
 ## 📖 Quick Metadata Reference
 
-Syntax: `> [!type] (param:value, param2:value2) Title` or `> [!type] Title (param:value, param2:value2)`
+Block Syntax: `> [!type] (param:value, param2:value2) Title` or `> [!type] Title (param:value, param2:value2)`  
+Inline Pill Syntax: `[!type: Label]` or `[!type (param:value): Label]` (e.g. `[!verified-badge: Done]`, `[!tip (neon:cyan): Ready]`)
+
+> **Starter Inline Pill Presets:** `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, `blueprint-ref` — manage or customize them in **Settings → Presets & Palettes → Inline Pills**.
 
 ### Colors & Effects
 | Parameter | Example | Description |
@@ -86,9 +120,11 @@ Syntax: `> [!type] (param:value, param2:value2) Title` or `> [!type] Title (para
 | `link` | `link:orange` | Link color |
 | `gradient` | `gradient:blue-purple` | Multi-color gradient (`c1-c2` or CSS `linear`/`radial`/`conic`) |
 | `neon` | `neon:#00f2ff` | Neon border + glow |
-| `icon` | `icon:sun` | Lucide icon name |
+| `icon` | `icon:sun` | Lucide icon name, animated SVG, or any Obsidian-registered icon |
 | `icon-color` | `icon-color:cyan` | Icon color (defaults to title color) |
 | `no-icon` | `(no-icon)` | Hide callout icon |
+
+> **🎨 Animated & Custom Icon Packs:** Callout Atelier automatically discovers icons from **Obsidian's icon registry** (`getIconIds()`), including built-in Lucide icons, **animated SVG icons**, and icons registered by other plugins or icon packs—such as **Iconize**, **Colorful Folders** (for animated icons), or any plugin that registers icons through Obsidian. Enable **Continuous Icon Animation** in **Settings → Defaults & Commands** to loop single-shot animated icons.
 
 ### Borders, Typography & Layout
 | Parameter | Example | Description |

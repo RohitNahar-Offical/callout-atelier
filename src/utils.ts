@@ -170,8 +170,8 @@ export function neonStyles(color: string): Record<string, string> {
     const glow = (percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
     const result = {
         '--sc-neon-border': `2px solid ${color}`,
-        // 25% / 12% match the alpha the old hex suffixes produced (0x40, 0x20)
-        '--sc-neon-shadow': `0 0 8px 2px ${glow(25)}, inset 0 0 8px 2px ${glow(12)}`
+        // Two-layer outer glow radiating outside the border without eating into inner colors
+        '--sc-neon-shadow': `0 0 6px 1px ${glow(45)}, 0 0 14px 3px ${glow(28)}`
     };
 
     if (neonCache.size >= 100) {

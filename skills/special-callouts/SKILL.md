@@ -18,6 +18,17 @@ This skill instructs AI agents on emitting, transforming, and debugging Obsidian
 > Content lines...
 ```
 
+### Inline Callout Pills (`[!type: label]`)
+
+Mid-sentence styled pills work inside paragraphs, lists, and tables in both Reading View and Live Preview:
+
+```markdown
+Release status: [!verified-badge: Ready] — see [!tip (neon:cyan): Migration Notes].
+```
+
+- Starter inline pill presets: `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, `blueprint-ref`.
+- Tokens inside inline code (`` `[!note: x]` ``), fenced code blocks, and Markdown links are skipped.
+
 ### Grammar Rules for Generation
 
 1. **Metadata Position**: The parenthesized block `(...)` may appear **immediately after `]`** (leading) OR at the **end of the title text** (trailing). The v2.1.0 parser (`extractMetadata`) accepts both:
@@ -73,7 +84,7 @@ Two flag pairs resolve by branch rather than by order: `no-icon` beats `icon:`; 
 | `neon:` | — | Color | — | 2px solid border + outer/inner glow via `color-mix`. Best on dark `bg:`. |
 | `font:` | — | `mono`, `serif`, `sans`, `hand`, `marker` | Theme font | `mono` → `var(--font-monospace)`; `serif`/`sans` start from theme variables; `hand`/`marker` visibly change on most setups. |
 | `font-size:` | — | Integer `1`–`5` | `3` (1em) | `1`=0.85em, `2`=0.92em, `3`=1em, `4`=1.2em, `5`=1.5em. Out-of-range ignored. |
-| `icon:` | — | Lucide id (lowercase) | Type default | e.g. `sparkles`, `cpu`, `terminal`. Re-applied on next tick to resist Obsidian's native icon reset. |
+| `icon:` | — | Lucide, animated, or Obsidian-registered id | Type default | e.g. `sparkles`, `cpu`, `terminal`, or icons from **Iconize** / **Colorful Folders** / `addIcon()`. Re-applied on next tick to resist Obsidian's native icon reset. |
 | `no-icon` | `noicon` | Flag | `false` | Hides the icon. Beats `icon:`. |
 | `col:` | `column:` | Integer `1`–`6` | None | Reflows `ul`/`ol` lists inside the callout into N columns (newspaper order). |
 | `span:` | — | Integer ≥ 1 | None | Grid colSpan inside a `multi-callout` container; clamped to column count. |

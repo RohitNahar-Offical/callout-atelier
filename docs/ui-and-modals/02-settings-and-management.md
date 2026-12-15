@@ -2,16 +2,18 @@
 
 ## 1. Tabbed Interface Architecture
 
-In [src/settings/SettingsTab.ts](file:///r:/Obsidian/Testsub1/.obsidian/plugins/special-callouts/src/settings/SettingsTab.ts), the configuration interface is organized into **4 primary panels** (pill navigation):
+In [src/settings/SettingsTab.ts](file:///r:/Obsidian/Testsub1/.obsidian/plugins/special-callouts/src/settings/SettingsTab.ts) (orchestrating `PresetSectionController.ts`, `StandardAndDefaultsView.ts`, `SyntaxGuideView.ts`, and `SettingsContext.ts`), the configuration interface is organized into **3 primary panels** stretched across the top navigation bar:
 
 ```
-[🎨 Presets & Palettes]  [📝 Standard Callouts]  [⚙️ Defaults & Commands]  [📖 Syntax Guide]
+[🎨 Presets & Palettes]   [⚙️ Defaults & Commands]   [📖 Syntax Guide]
 ```
 
-Inside **Presets & Palettes**, a secondary pill navigation switches between:
-- **Single Styles** — custom callout presets
-- **Multi-Callout Layouts** — dashboard grid templates
-- **Color Palette** — built-in & custom named colors
+Inside **Presets & Palettes**, a centered secondary pill navigation switches between **5 sub-tabs**:
+- **Single Styles** (`line-md-single-callout`) — custom block callout presets
+- **Multi-Callout Layouts** (`line-md-grid-3`) — dashboard grid templates
+- **Inline Pills** (`generative-pill`) — mid-sentence inline pill presets
+- **Standard Callouts** (`line-md-star-alt`) — overrides for Obsidian's 13 canonical callout types
+- **Color Palette** (`line-md-paint-drop-filled`) — built-in & custom named colors (full-width horizontal grids)
 
 ### 1. Custom Presets (Presets & Palettes → Single Styles)
 
@@ -28,26 +30,33 @@ Inside **Presets & Palettes**, a secondary pill navigation switches between:
 - Actions per layout: **Edit** (opens `MultiColumnBuilderModal` in preset mode), **Delete**.
 - Each layout card shows the insert snippet: `> [!multi-callout] (name)`.
 
-### 3. Color Palette (Presets & Palettes → Colors)
+### 3. Inline Pills (Presets & Palettes → Inline Pills)
 
-- **Built-in Color Keywords** (`standardColors`): 10 defaults (red, blue, green, yellow, orange, purple, pink, teal, grey, gray). Each editable via native `<input type="color">`.
-- **Custom Named Colors** (`customColors`): user-defined `{ name, hex }` tokens usable directly in markdown: `> [!note] (bg:brand, text:accent)`.
-- Add row with name + hex + color picker; delete per entry.
+- Searchable grid of `inlinePresets` with live pill previews rendered via `buildInlineCalloutPill()`.
+- **Starter Pills** button: imports the 8 curated inline pill presets (`verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, `blueprint-ref`).
+- Actions per pill: **Edit** (opens `StyleEditorModal` in Inline Pill mode), **Duplicate**, and **Reset to Default** (for starter pills) or **Delete** (for custom pills).
 
-### 4. Standard Callouts
+### 4. Standard Callouts (Presets & Palettes → Standard Callouts)
 
 Color and icon overrides for Obsidian's 13 canonical callout types (`note`, `abstract`, `info`, `todo`, `tip`, `success`, `question`, `warning`, `failure`, `danger`, `bug`, `example`, `quote`). Each card shows a preview, the `[!type]` badge, **Customize** (opens `StandardStyleEditorModal`), and **Reset to default**.
 
 Aliases (`summary`→`abstract`, `tldr`→`abstract`, `hint`→`tip`, `important`→`tip`, `check`→`success`, `done`→`success`, `help`→`question`, `faq`→`question`, `caution`→`warning`, `attention`→`warning`, `fail`→`failure`, `missing`→`failure`, `error`→`danger`, `cite`→`quote`) resolve to their canonical type and do not create separate settings rows.
 
-### 5. Defaults & Commands
+### 5. Color Palette (Presets & Palettes → Color Palette)
 
-- **New Callout Defaults** (`defaultPreset`): live-preview box + **Default Studio Preset** selector (choosing any saved style/preset, standard callout, or `None`; defaults to `'obsidian-glass'`) + **Continuous Icon Animation** toggle (`continuousIconAnimation`).
-- **Command Palette & Hotkeys**: per-item `showInCommandPalette` toggles for custom styles and multi-layouts. Granular Enable All / Disable All. Notice reminds user to reload Obsidian to register new commands.
-- **Backup & Data**: **Export JSON** (copies full settings JSON to clipboard), **Import JSON...** (opens `ImportSettingsModal`), **Reset All Settings** (opens `ConfirmResetModal`).
-- Sponsor card linking to GitHub Sponsors.
+- Full-width stacked cards with responsive multi-column horizontal chip grids (`repeat(auto-fill, minmax(150px, 1fr))`).
+- **Built-in Color Keywords** (`standardColors`): 10 defaults (red, blue, green, yellow, orange, purple, pink, teal, grey, gray). Each editable via native `<input type="color">`.
+- **Custom Named Colors** (`customColors`): user-defined `{ name, hex }` tokens usable directly in markdown: `> [!note] (bg:brand, text:accent)`.
+- Add row with name + hex + color picker; delete per entry.
 
-### 6. Syntax Guide
+### 6. Defaults & Commands
+
+- Full-width horizontal Bento layout (`DefaultsBentoView`):
+  - **Studio & Behavior Defaults**: live-preview box + **Default Studio Preset** selector (defaults to `'obsidian-glass'`), **Continuous Icon Animation** toggle (`continuousIconAnimation`) with an **`i` info button** explaining how to use animated/external icon packs (**Iconize**, **Colorful Folders**, or any Obsidian-registered icons), and **Inline Callout Pills** toggle (`enableInlineCallouts`).
+  - **Command Palette & Hotkeys**: tabbed (`Styles` | `Layouts` | `Inline Pills`) responsive multi-column grid of per-item `showInCommandPalette` toggles with **Enable All / Disable All** actions.
+  - **Backup & Data** + **Support Callout Atelier**: side-by-side bottom row with **Export JSON**, **Import JSON...**, **Reset All Settings**, and GitHub Sponsors link.
+
+### 7. Syntax Guide
 
 Collapsible sections covering: Core Syntax, Colors & Gradients, Typography & Readability, Borders & Icons, Layouts/Lists/Multi-Callout Grids — each with example code blocks.
 
@@ -61,6 +70,7 @@ Settings stored at the top level of `SpecialCalloutsSettings` (`DEFAULT_SETTINGS
 | :--- | :--- | :--- | :--- |
 | `defaultPreset` | Any saved `customStyles` name, standard callout key, or `''` | `'obsidian-glass'` | Preset pre-loaded when opening Callout Studio for a new callout |
 | `continuousIconAnimation` | Boolean | `false` | Loops single-shot animated icons (e.g. `line-md`) continuously in Editing & Reading views |
+| `enableInlineCallouts` | Boolean | `true` | Enables mid-sentence `[!type: label]` inline pill rendering in Reading View & Live Preview |
 | `lastVersion` | Semver string | `''` | Tracks last seen version to show `ChangelogModal` once after update |
 
 ---

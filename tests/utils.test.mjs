@@ -45,10 +45,11 @@ describe('toPx', () => {
 });
 
 describe('neonStyles', () => {
-    test('produces a border and a two-part glow', () => {
+    test('produces a border and a two-part outer glow', () => {
         const props = neonStyles('#00f2ff');
         assert.equal(props['--sc-neon-border'], '2px solid #00f2ff');
-        assert.match(props['--sc-neon-shadow'], /inset/);
+        assert.doesNotMatch(props['--sc-neon-shadow'], /inset/);
+        assert.match(props['--sc-neon-shadow'], /0 0 6px 1px.*0 0 14px 3px/);
     });
 
     test('builds the glow with color-mix, not by concatenating hex alpha', () => {

@@ -47,9 +47,12 @@ callout-atelier/
 │   └── USAGE_GUIDE.md       # Complete user guide
 ├── skills/special-callouts/ # AI Agent skill & reference docs
 ├── src/                     # Plugin TypeScript source
-│   ├── modals/              # Callout Studio, Dashboard Builder, Icon Picker & Changelog
+│   ├── modals/              # Callout Studio (Single/Dashboard/Inline), Grid Builder, Icon Picker & Changelog
+│   ├── core/                # InlineCalloutParser & StyleTokenEngine (shared token resolution)
+│   ├── rendering/           # InlineCalloutEngine (CM6 live preview & Reading View inline pills)
 │   ├── services/            # Animated icon controller & changelog service
-│   ├── settings/            # Tabbed Settings UI
+│   ├── settings/            # Modular Bento Settings UI (SettingsTab, PresetSectionController, StandardAndDefaultsView, SyntaxGuideView)
+│   ├── ui/                  # Editor >[! / [! suggest, animatedIcons, virtualized icon grid & UI helpers
 │   ├── ui/                  # Editor >[! suggest, virtualized icon grid & UI helpers
 │   ├── utils/               # Color math & shared utilities
 │   ├── constants.ts         # Default presets, palettes & settings schema
@@ -91,7 +94,7 @@ Explore the mathematics of CSS `color-mix` neon glows (2px border, 25%/12% glow)
 A tour of the Callout Studio modal, visual matrix drag/click selection, Save as Preset workflows, and Markdown Editor toolbar with real-time autocompletion.
 
 ### 9. [Settings & Palette Management](ui-and-modals/02-settings-and-management.md)
-How the tabbed interface (Presets → Standard → Defaults → Guide) manages universal vault defaults with live preview, custom single/multi styles, command palette toggles, and JSON export/import.
+How the 3-tab Bento interface (*Presets & Palettes*, *Defaults & Commands*, *Syntax Guide*) manages single styles, multi-callout layouts, inline pill presets, standard callouts, horizontal color palettes, universal vault defaults, command palette toggles, and JSON export/import.
 
 ### 10. [Developer Handbook & Testing](internals-and-developer-guide/01-developer-handbook.md)
 Full guide on building with `esbuild`, running the test suite in Node.js (`node:test`), and maintaining strict type safety via `tsc --noEmit`.

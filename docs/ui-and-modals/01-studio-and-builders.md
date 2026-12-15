@@ -2,23 +2,27 @@
 
 ## 1. Unified Studio Modal Architecture
 
-Special Callouts provides an integrated modal system that allows users to switch seamlessly between **Single Callouts** and **Multi-Column Dashboards** without losing unsaved configurations.
+Special Callouts provides a unified 3-mode modal system (`Single` | `Dashboard` | `Inline Pill`) so users can design block callouts, multi-column Bento dashboards, and mid-sentence inline pills in one place.
 
 ```mermaid
 graph LR
     User[User / Command Palette] --> Studio[Callout Studio]
     Studio --> ModeSwitch{Mode Switcher}
     ModeSwitch --> Single[InsertCalloutModal: Single Mode]
-    ModeSwitch --> Multi[MultiColumnBuilderModal: Multi Mode]
+    ModeSwitch --> Multi[MultiColumnBuilderModal: Dashboard Mode]
+    ModeSwitch --> Inline[InsertCalloutModal: Inline Pill Mode]
     
     Single --> LivePreview1[Sticky Live Callout Preview]
     Multi --> LivePreview2[Live Multi-Box Preview]
+    Inline --> LivePreview3[Live Sentence Pill Preview]
     
     Single --> SavePreset1[💾 Save as Preset]
     Multi --> SavePreset2[💾 Save as Preset]
+    Inline --> SavePreset3[💾 Save as Inline Pill]
     
     Single --> Insert[Insert / Update Note]
     Multi --> Insert
+    Inline --> Insert
 ```
 
 Both modals extend `BaseScModal` (`src/modals/BaseScModal.ts`), which provides:
@@ -36,19 +40,19 @@ Located in [src/modals/InsertCalloutModal.ts](file:///r:/Obsidian/Testsub1/.obsi
 
 ### Features & Workflow
 
-1. **Sticky Live Preview**: Real-time rendering card reflecting all current color, border, typography, and flag configurations instantly (rendered via `renderUnifiedCalloutNode` in `src/ui/UIComponents.ts`).
+1. **Sticky Live Preview**: Real-time rendering card reflecting all current color, border, typography, and flag configurations instantly (rendered via `renderUnifiedCalloutNode` in `src/ui/UIComponents.ts`, or `buildInlineCalloutPill` in **Inline Pill** mode).
 
 2. **Universal Bento Customization Sections** (shared with `BaseScModal`):
-   - **Content & Identity**: Callout Type selector (built-in standard types + `custom:<name>` custom presets), Header Title, optional content editor with markdown toolbar.
+   - **Content & Identity**: Searchable Callout Type combobox (filtering standard types, custom presets, and inline pills, or creating custom `[!name]` types), Header Title / Pill Label, optional content editor with markdown toolbar.
    - **Typography**: Font family, font size (1–5).
    - **Borders**: Border width/style, corner radius.
-   - **Colors**: Background tint/gradient, Border color, Text color, Link color, Title & Icon colors, Neon glow.
+   - **Colors**: Background tint/gradient, Border color, Text color, Link color, Title & Icon colors, Outer Neon glow.
 
-3. **💾 Save as Preset**: Save the current single callout configuration directly as a named `CalloutStyle` into `customStyles` for reuse via `> [!my-preset]` and in the Command Palette.
+3. **💾 Save as Preset (with Command Palette Toggle)**: Save the current configuration directly into `customStyles` or `inlinePresets`, with an **Add to Command Palette** toggle right in the save dialog.
 
-4. **Existing Callout Detection**: Automatically detects when cursor/selection is inside an existing single callout (`findCalloutAtCursor`) and switches to "Edit Callout" mode, updating the note cleanly in-place via `editor.replaceRange`.
+4. **Existing Callout & Pill Detection**: Automatically detects when the cursor is inside an existing single callout, multi-callout dashboard, or inline pill (`[!type: label]`) and opens in the matching mode for in-place editing.
 
-5. **Mode Switcher**: One-click switch to Multi-Column Dashboard mode (`MultiColumnBuilderModal`).
+5. **Mode Switcher**: Seamless 3-way switch between **Single**, **Dashboard** (`MultiColumnBuilderModal`), and **Inline Pill** mode (which hides block-only controls like list columns and collapsible state).
 
 ---
 
@@ -74,7 +78,7 @@ Located in [src/modals/MultiColumnBuilderModal.ts](file:///r:/Obsidian/Testsub1/
 
 4. **Per-Box Customization**:
    - Callout Type (`note`, `info`, `tip`, `warning`, `quote`, etc., plus custom styles).
-   - Lucide Icon Picker with real-time fuzzy search (`IconPickerModal`).
+   - Virtualized Icon Picker (`IconPickerModal`) with real-time fuzzy search across all icons registered in Obsidian (`getIconIds()`), including Lucide icons, bundled animated icons, and icons from external plugins such as **Iconize** or **Colorful Folders**.
    - Background Color / Gradient, Border Color, Title & Icon Colors.
    - Neon glow, Radius, Font, Flags (`compact`, `center`, `no-icon`, etc.).
 

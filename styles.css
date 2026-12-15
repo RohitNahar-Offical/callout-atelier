@@ -355,10 +355,27 @@ body .callout .callout-title .callout-icon.sc-has-animated-icon svg animateMotio
     color: var(--text-normal);
 }
 
-/* Neon glow effect */
-.callout[data-sc-neon] {
-    border: var(--sc-neon-border);
+/* Neon glow effect (box-shadow only; preserves user border color/width/style) */
+body .callout.callout[data-sc-neon],
+.markdown-rendered .callout.callout[data-sc-neon],
+.markdown-preview-view .callout.callout[data-sc-neon],
+.cm-embed-block .callout.callout[data-sc-neon],
+.sc-live-callout[data-sc-neon] {
     box-shadow: var(--sc-neon-shadow);
+}
+
+body .callout.callout[data-sc-neon]:not([data-sc-border]):not([data-sc-no-border]),
+.sc-live-callout[data-sc-neon]:not([data-sc-border]):not([data-sc-no-border]) {
+    border: var(--sc-neon-border);
+}
+
+.markdown-source-view.mod-cm6 .cm-embed-block.cm-callout[data-sc-neon-host],
+.markdown-source-view.mod-cm6 .cm-callout[data-sc-neon-host],
+.cm-embed-block[data-sc-neon-host],
+.cm-callout[data-sc-neon-host] {
+    overflow: visible;
+    contain: layout style;
+    padding: 12px;
 }
 
 /* Compact mode */
@@ -744,30 +761,6 @@ p.sc-wrapper-p,
     padding-bottom: 2rem;
 }
 
-.sc-header-banner {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 1.25rem 1.5rem;
-    background: linear-gradient(135deg, rgba(var(--color-accent-rgb, 100, 100, 255), 0.15) 0%, rgba(var(--color-accent-rgb, 100, 100, 255), 0.05) 100%);
-    border: 1px solid var(--background-modifier-border);
-    border-radius: var(--radius-m, 8px);
-    margin-bottom: 1.25rem;
-}
-
-.sc-header-title {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--text-normal);
-    margin: 0;
-}
-
-.sc-header-subtitle {
-    font-size: 0.85rem;
-    color: var(--text-muted);
-    margin: 4px 0 0 0;
-}
-
 .modal.sc-inserter-modal {
     width: min(760px, 92vw);
     max-width: 760px;
@@ -787,136 +780,6 @@ p.sc-wrapper-p,
     border: 1px solid var(--background-modifier-border-focus, rgba(255, 255, 255, 0.12));
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
     overflow: hidden;
-}
-
-.sc-nav-tabs {
-    display: flex;
-    gap: 6px;
-    background: var(--background-secondary-alt, var(--background-secondary));
-    padding: 4px;
-    border-radius: 8px;
-    border: 1px solid var(--background-modifier-border);
-    margin-bottom: 1.25rem;
-    width: 100%;
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    box-sizing: border-box;
-}
-
-.sc-nav-tabs::-webkit-scrollbar {
-    height: 4px;
-}
-
-.sc-nav-tabs::-webkit-scrollbar-thumb {
-    background: var(--interactive-accent);
-    border-radius: 2px;
-}
-
-.sc-nav-tab {
-    flex: 1 0 auto;
-    min-width: max-content;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 8px 14px;
-    background: transparent;
-    border: none;
-    border-radius: 6px;
-    color: var(--text-muted);
-    font-weight: 500;
-    font-size: 0.85rem;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: all 0.15s ease;
-    line-height: 1;
-}
-
-.sc-nav-tab>span {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    vertical-align: middle;
-}
-
-.sc-nav-tab>span:first-child {
-    line-height: 0;
-}
-
-.sc-nav-tab svg,
-.sc-nav-tab .svg-icon {
-    display: block;
-    margin: 0;
-    padding: 0;
-}
-
-.sc-nav-tab:hover {
-    background: var(--background-modifier-hover);
-    color: var(--text-normal);
-}
-
-.sc-nav-tab.is-active {
-    background: var(--interactive-accent);
-    color: var(--text-on-accent);
-    font-weight: 600;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-}
-
-.sc-sub-tabs {
-    display: inline-flex;
-    gap: 4px;
-    background: var(--background-secondary-alt, var(--background-secondary));
-    padding: 3px;
-    border-radius: 8px;
-    border: 1px solid var(--background-modifier-border);
-    margin-bottom: 1.25rem;
-}
-
-.sc-sub-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
-    background: transparent;
-    border: none;
-    border-radius: 6px;
-    color: var(--text-muted);
-    font-weight: 500;
-    font-size: 0.82rem;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    line-height: 1;
-}
-
-.sc-sub-tab>span {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.sc-sub-tab>span:first-child {
-    line-height: 0;
-}
-
-.sc-sub-tab svg,
-.sc-sub-tab .svg-icon {
-    display: block;
-    margin: 0;
-    padding: 0;
-}
-
-.sc-sub-tab:hover {
-    background: var(--background-modifier-hover);
-    color: var(--text-normal);
-}
-
-.sc-sub-tab.is-active {
-    background: var(--interactive-accent);
-    color: var(--text-on-accent);
-    font-weight: 600;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 
 .sc-live-preview-container {
@@ -2697,66 +2560,6 @@ p.sc-wrapper-p,
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
-/* Studio Sub-Navigation Tabs */
-.sc-nav-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 2px;
-    margin-bottom: 10px;
-}
-
-.sc-nav-tab {
-    flex: 1 1 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 6px 10px;
-    font-size: 0.83rem;
-    font-weight: 500;
-    border-radius: 6px;
-    background: var(--background-secondary);
-    color: var(--text-muted);
-    border: 1px solid var(--background-modifier-border);
-    cursor: pointer;
-    transition: all 0.15s ease;
-    white-space: nowrap;
-    height: auto;
-    line-height: 1;
-}
-
-.sc-nav-tab>span {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    vertical-align: middle;
-}
-
-.sc-nav-tab>span:first-child {
-    line-height: 0;
-}
-
-.sc-nav-tab svg,
-.sc-nav-tab .svg-icon {
-    display: block;
-    margin: 0;
-    padding: 0;
-}
-
-.sc-nav-tab:hover {
-    background: var(--background-modifier-hover);
-    color: var(--text-normal);
-}
-
-.sc-nav-tab.is-active {
-    background: var(--interactive-accent);
-    color: var(--text-on-accent, #ffffff);
-    border-color: var(--interactive-accent);
-    font-weight: 600;
-}
-
 /* Markdown Editor Toolbar & Suggester UI */
 .sc-markdown-textarea {
     width: 100%;
@@ -4435,9 +4238,9 @@ p.sc-wrapper-p,
 
 .sc-settings-color-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 10px;
-    margin-bottom: 1.25rem;
+    margin-bottom: 0.5rem;
 }
 
 .sc-settings-color-chip {
@@ -4965,9 +4768,9 @@ p.sc-wrapper-p,
 
 .sc-settings-color-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 10px;
-    margin-bottom: 1.25rem;
+    margin-bottom: 0.5rem;
 }
 
 .sc-settings-color-chip {
@@ -5661,4 +5464,597 @@ p.sc-wrapper-p,
 
 .sc-suggest-badge.is-preset {
     color: var(--text-accent);
+}
+
+/* ── Inline Callout Pills ──────────────────────────────────────────────── */
+.sc-inline-callout {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    margin: 0 2px;
+    border-radius: var(--sc-inline-radius, 999px);
+    background: var(--sc-inline-bg, rgba(var(--interactive-accent-rgb, 100, 120, 255), 0.14));
+    border: var(--sc-inline-bw, 1px) var(--sc-inline-bs, solid) var(--sc-inline-border, rgba(var(--interactive-accent-rgb, 100, 120, 255), 0.4));
+    color: var(--sc-inline-text, var(--text-normal));
+    font-size: var(--sc-inline-font-size, 0.9em);
+    font-weight: 500;
+    line-height: 1.2;
+    vertical-align: middle;
+    transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.sc-inline-callout[data-sc-compact] {
+    padding: 1px 7px;
+    line-height: 1.1;
+}
+
+.sc-inline-callout[data-sc-gradient] {
+    background: var(--sc-inline-gradient);
+}
+
+.sc-inline-callout[data-sc-neon] {
+    box-shadow: var(--sc-inline-glow);
+}
+
+.sc-inline-callout[data-sc-no-border] {
+    border-color: transparent;
+}
+
+.sc-inline-callout[data-sc-font="mono"] {
+    font-family: var(--font-monospace);
+}
+
+.sc-inline-callout[data-sc-font="serif"] {
+    font-family: Georgia, Cambria, "Times New Roman", serif;
+}
+
+.sc-inline-callout[data-sc-font="sans"] {
+    font-family: var(--font-interface);
+}
+
+.sc-inline-callout[data-sc-font="hand"] {
+    font-family: "Segoe Print", "Bradley Hand", Chilanka, TSCu_Comic, cursive;
+}
+
+.sc-inline-callout[data-sc-font="marker"] {
+    font-family: "Marker Felt", "Comic Sans MS", cursive;
+}
+
+.sc-inline-callout-live {
+    cursor: pointer;
+}
+
+.sc-inline-callout-live:hover {
+    filter: brightness(1.06);
+}
+
+.sc-inline-callout-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--sc-inline-icon, var(--sc-inline-text, var(--text-accent)));
+    flex-shrink: 0;
+    line-height: 1;
+}
+
+.sc-inline-callout-icon svg {
+    width: 1.05em;
+    height: 1.05em;
+    display: block;
+}
+
+.sc-inline-callout-icon.sc-has-animated-icon svg {
+    transform: scale(1.12);
+    transform-origin: center center;
+}
+
+.sc-inline-callout-text {
+    white-space: pre-wrap;
+    line-height: 1.15;
+    display: inline-flex;
+    align-items: center;
+}
+
+.sc-inline-preview-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 12px;
+    font-size: 0.95em;
+    color: var(--text-muted);
+}
+
+/* ── Searchable Callout Type Combobox ──────────────────────────────────── */
+.sc-type-combo {
+    position: relative;
+    width: 100%;
+}
+
+.sc-type-combo-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.sc-type-combo-input {
+    width: 100%;
+    padding-right: 30px;
+}
+
+.sc-bento-shell button.sc-type-combo-toggle {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.sc-bento-shell button.sc-type-combo-toggle:hover {
+    color: var(--text-normal);
+    background: transparent;
+}
+
+.sc-type-combo-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 80;
+    max-height: 240px;
+    overflow-y: auto;
+    padding: 4px;
+    border-radius: 9px;
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+.sc-type-combo-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.86em;
+    color: var(--text-normal);
+}
+
+.sc-type-combo-item:hover,
+.sc-type-combo-item.is-active {
+    background: var(--background-modifier-hover);
+}
+
+.sc-type-combo-ic {
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-accent);
+    flex-shrink: 0;
+}
+
+.sc-type-combo-ic svg {
+    width: 14px;
+    height: 14px;
+}
+
+.sc-type-combo-label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sc-type-combo-badge {
+    font-size: 0.72em;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--background-secondary);
+    color: var(--text-muted);
+    border: 1px solid var(--background-modifier-border);
+    flex-shrink: 0;
+}
+
+/* ── Redesigned Settings Bento Grid & Hero Stats ───────────────────────── */
+.sc-settings-hero-bento {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+button.sc-settings-hero-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    padding: 10px 14px;
+    height: auto;
+    border-radius: 10px;
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+    cursor: pointer;
+    box-shadow: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+button.sc-settings-hero-tile:hover {
+    border-color: var(--interactive-accent);
+    background: var(--background-modifier-hover);
+    transform: translateY(-1px);
+}
+
+.sc-settings-hero-count {
+    font-size: 1.25em;
+    font-weight: 700;
+    color: var(--interactive-accent);
+    line-height: 1.1;
+}
+
+.sc-settings-hero-label {
+    font-size: 0.78em;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.sc-settings-bento-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+}
+
+.sc-settings-bento-grid.is-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sc-settings-bento-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+@media (max-width: 780px) {
+    .sc-settings-hero-bento {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sc-settings-bento-grid,
+    .sc-settings-bento-grid.is-cols-3 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ── Preview-First Preset Cards (Big Preview, Compact Metadata Bar) ────── */
+.sc-cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+}
+
+.sc-card-item.sc-card-preview-first {
+    padding: 10px;
+    gap: 10px;
+    cursor: default;
+}
+
+.sc-card-stage {
+    flex: 1;
+    min-height: 96px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sc-card-stage > .callout {
+    width: 100%;
+    margin: 0;
+}
+
+.sc-card-stage.is-layout {
+    align-items: stretch;
+    padding: 10px;
+}
+
+.sc-card-stage.is-layout > .sc-layout-mini-grid {
+    width: 100%;
+    margin: 0;
+}
+
+.sc-card-stage.is-inline {
+    min-height: 82px;
+}
+
+.sc-card-stage.is-inline .sc-inline-callout {
+    transform: scale(1.12);
+    transform-origin: center center;
+}
+
+.sc-card-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 2px;
+}
+
+.sc-card-meta-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+}
+
+.sc-card-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sc-card-icon-sm {
+    display: inline-flex;
+    align-items: center;
+    color: var(--sc-card-icon-color, var(--text-accent));
+    flex-shrink: 0;
+}
+
+.sc-card-icon-sm svg {
+    width: 13px;
+    height: 13px;
+}
+
+.sc-card-name-sm {
+    font-size: 0.84em;
+    font-weight: 600;
+    color: var(--text-normal);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sc-card-badge-sm {
+    font-size: 0.68em;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--background-secondary);
+    color: var(--text-muted);
+    border: 1px solid var(--background-modifier-border);
+    flex-shrink: 0;
+    letter-spacing: 0.02em;
+}
+
+code.sc-card-syntax-sm {
+    font-size: 0.72em;
+    color: var(--text-muted);
+    background: transparent;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sc-card-meta-bar .sc-card-actions {
+    margin-top: 0;
+    flex-shrink: 0;
+}
+
+/* ── Defaults & Commands Bento Fixes ──────────────────────────────────── */
+.sc-settings-bento-card .sc-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.sc-cmd-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px;
+    margin-bottom: 10px;
+    border-radius: 9px;
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+}
+
+.sc-cmd-tab {
+    flex: 1 1 auto;
+    font-size: 0.78em;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.sc-cmd-tab:hover {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+}
+
+.sc-cmd-tab.is-active {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+}
+
+.sc-cmd-group-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.sc-cmd-group-desc {
+    font-size: 0.78em;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+.sc-cmd-bulk-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.sc-cmd-bulk-actions button {
+    font-size: 0.76em;
+    padding: 4px 10px;
+    height: auto;
+}
+
+.sc-cmd-body .sc-settings-list-card {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px;
+    padding: 10px;
+}
+
+.sc-cmd-body .sc-settings-list-row {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+}
+
+.sc-cmd-body .sc-settings-list-row:not(:last-child) {
+    border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* ── Minimal Settings Navigation & Sub-Navigation ─────────────────────── */
+.special-callouts-ui .sc-nav-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    gap: 6px;
+    padding: 5px;
+    margin-top: 4px;
+    margin-bottom: 24px;
+    border-radius: 10px;
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+}
+
+.special-callouts-ui .sc-nav-tab {
+    flex: 1 1 0%;
+    min-width: max-content;
+    max-width: none;
+    height: auto;
+    min-height: 0;
+    padding: 9px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    gap: 8px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    box-shadow: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.special-callouts-ui .sc-nav-tab:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+}
+
+.special-callouts-ui .sc-nav-tab svg,
+.special-callouts-ui .sc-nav-tab .svg-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.special-callouts-ui .sc-nav-tab.is-active {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.special-callouts-ui .sc-sub-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    gap: 3px;
+    padding: 3px;
+    margin: 0 auto 18px auto;
+    margin-left: auto;
+    margin-right: auto;
+    border-radius: 7px;
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+}
+
+.special-callouts-ui .sc-sub-tab {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: auto;
+    min-height: 0;
+    padding: 3px 8px;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    gap: 4px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    box-shadow: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.special-callouts-ui .sc-sub-tab:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+}
+
+.special-callouts-ui .sc-sub-tab svg,
+.special-callouts-ui .sc-sub-tab .svg-icon {
+    width: 11px;
+    height: 11px;
+}
+
+.special-callouts-ui .sc-sub-tab.is-active {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+    border-color: transparent;
+    box-shadow: none;
 }

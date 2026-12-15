@@ -10,17 +10,19 @@
 
 import { Plugin, Editor, Menu, MarkdownView } from 'obsidian';
 import { SpecialCalloutsSettings } from './src/types';
-import { DEFAULT_SETTINGS, buildStarterCustomLayouts } from './src/constants';
+import { DEFAULT_SETTINGS, buildStarterCustomLayouts, buildStarterInlinePresets } from './src/constants';
 import { CalloutProcessor } from './src/processor';
 import { clearMetadataCache } from './src/parser';
-import { isCursorInMultiCallout } from './src/utils';
+import { isCursorInMultiCallout, clearUtilsCaches } from './src/utils';
 import { SpecialCalloutsSettingTab } from './src/settings/SettingsTab';
 import { InsertCalloutModal } from './src/modals/InsertCalloutModal';
 import { MultiColumnBuilderModal } from './src/modals/MultiColumnBuilderModal';
+import { clearIconPickerCache } from './src/modals/IconPickerModal';
 import { CalloutEditorSuggest, buildLayoutMarkdown } from './src/ui/CalloutEditorSuggest';
 import { registerAnimatedUiIcons } from './src/ui/animatedIcons';
-import { renderUiIcon } from './src/ui/iconUtils';
+import { renderUiIcon, clearUiIconCache } from './src/ui/iconUtils';
 import { ChangelogService } from './src/services/ChangelogService';
+import { InlineCalloutEngine } from './src/rendering/InlineCalloutEngine';
 
 /**
  * Main plugin class
@@ -28,15 +30,16 @@ import { ChangelogService } from './src/services/ChangelogService';
 export default class SpecialCallouts extends Plugin {
     settings: SpecialCalloutsSettings;
     private processor: CalloutProcessor;
+    private inlineEngine: InlineCalloutEngine;
     private changelogService: ChangelogService;
     private registeredStyleCommands: Set<string> = new Set();
 
     async onload(): Promise<void> {
-        registerAnimatedUiIcons();
         await this.loadSettings();
 
-        // Initialize callout processor & changelog service
+        // Initialize callout processor, inline pill engine & changelog service
         this.processor = new CalloutProcessor(this.settings);
+        this.inlineEngine = new InlineCalloutEngine(this.settings);
         this.changelogService = new ChangelogService({
             app: this.app,
             getVersion: () => this.manifest.version,
@@ -47,11 +50,12 @@ export default class SpecialCallouts extends Plugin {
         // Add settings tab
         this.addSettingTab(new SpecialCalloutsSettingTab(this.app, this));
 
-        // Register commands & >[! autocomplete suggest
+        // Register commands, >[! / [! autocomplete suggest & Live Preview inline pill extension
         this.registerCommands();
         this.registerEditorSuggest(new CalloutEditorSuggest(this.app, () => this.settings));
+        this.registerEditorExtension(this.inlineEngine.createEditorExtension());
 
-        // Register markdown post processor for callouts
+        // Register markdown post processor for callouts & inline pills
         this.registerMarkdownPostProcessor((element) => {
             if (element.classList?.contains('callout')) {
                 this.processor.processCallout(element);
@@ -60,6 +64,7 @@ export default class SpecialCallouts extends Plugin {
             for (let i = 0; i < nested.length; i++) {
                 this.processor.processCallout(nested[i]);
             }
+            this.inlineEngine.processReadingView(element);
         });
 
         // Live Preview (Editing Mode) observer for dynamic CodeMirror 6 widget additions with debounced RAF batching
@@ -203,17 +208,13 @@ export default class SpecialCallouts extends Plugin {
             });
         });
 
-        // Process already-mounted callouts & defer changelog check until layout is ready
+        // Process already-mounted callouts & defer icon registration / changelog check until layout is ready
         this.app.workspace.onLayoutReady(() => {
             const initRaf = window.requestAnimationFrame(() => {
+                registerAnimatedUiIcons();
                 this.processor.reprocessContainer(this.app.workspace.containerEl);
             });
             this.register(() => window.cancelAnimationFrame(initRaf));
-
-            const delayedScanTimer = window.setTimeout(() => {
-                this.processor.reprocessContainer(this.app.workspace.containerEl);
-            }, 1200);
-            this.register(() => window.clearTimeout(delayedScanTimer));
 
             const changelogTimer = window.setTimeout(() => {
                 void this.changelogService.checkVersionChangelog();
@@ -308,6 +309,28 @@ export default class SpecialCallouts extends Plugin {
                     }
                 });
             });
+
+        (this.settings.inlinePresets || [])
+            .filter((pill) => pill.showInCommandPalette === true)
+            .forEach((pill) => {
+                const id = `insert-inline-${pill.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+                if (this.registeredStyleCommands.has(id)) return;
+                this.registeredStyleCommands.add(id);
+
+                this.addCommand({
+                    id,
+                    name: `Insert "${pill.name}" Inline Pill`,
+                    editorCallback: (editor) => {
+                        const sel = editor.getSelection().trim();
+                        const token = `[!${pill.name}: ${sel}]`;
+                        const cursor = editor.getCursor('from');
+                        editor.replaceSelection(token);
+                        if (!sel) {
+                            editor.setCursor({ line: cursor.line, ch: cursor.ch + token.length - 1 });
+                        }
+                    }
+                });
+            });
     }
 
     /**
@@ -322,7 +345,11 @@ export default class SpecialCallouts extends Plugin {
 
     onunload(): void {
         this.processor.cleanup();
+        this.inlineEngine.cleanup();
         clearMetadataCache();
+        clearUtilsCaches();
+        clearUiIconCache();
+        clearIconPickerCache();
     }
 
     /**
@@ -340,13 +367,16 @@ export default class SpecialCallouts extends Plugin {
 
         this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
         this.settings.customStyles = Array.isArray(saved.customStyles) ? saved.customStyles : (DEFAULT_SETTINGS.customStyles || []);
+        this.settings.inlinePresets = Array.isArray(saved.inlinePresets) ? saved.inlinePresets : buildStarterInlinePresets();
         this.settings.customColors = Array.isArray(saved.customColors) ? saved.customColors : (DEFAULT_SETTINGS.customColors || []);
-        this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : (DEFAULT_SETTINGS.customLayouts || []);
-        const existingLayoutNames = new Set(this.settings.customLayouts.map(l => l.name.toLowerCase()));
-        for (const starter of buildStarterCustomLayouts()) {
-            if (!existingLayoutNames.has(starter.name.toLowerCase())) {
-                this.settings.customLayouts.push(starter);
-                existingLayoutNames.add(starter.name.toLowerCase());
+        this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : buildStarterCustomLayouts();
+        if (Array.isArray(saved.customLayouts) && saved.lastVersion !== this.manifest.version) {
+            const existingLayoutNames = new Set(this.settings.customLayouts.map(l => l.name.toLowerCase()));
+            for (const starter of buildStarterCustomLayouts()) {
+                if (!existingLayoutNames.has(starter.name.toLowerCase())) {
+                    this.settings.customLayouts.push(starter);
+                    existingLayoutNames.add(starter.name.toLowerCase());
+                }
             }
         }
         this.settings.standardStyles = Object.assign({}, DEFAULT_SETTINGS.standardStyles, saved.standardStyles);
@@ -363,6 +393,9 @@ export default class SpecialCallouts extends Plugin {
         if (this.processor) {
             this.processor.updateSettings(this.settings);
             this.processor.reprocessContainer(this.app.workspace.containerEl);
+        }
+        if (this.inlineEngine) {
+            this.inlineEngine.updateSettings(this.settings);
         }
     }
 }

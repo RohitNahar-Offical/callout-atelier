@@ -19,6 +19,8 @@ export interface ResolvedInlineCalloutTokens {
     attrs: Record<string, string>;
 }
 
+const TOKEN_CACHE_MAX = 200;
+
 /**
  * Shared style resolution engine (Single Source of Truth) for Inline Callouts
  * and preview surfaces, ensuring consistent colors, gradients, neon glows, and fonts.
@@ -26,6 +28,7 @@ export interface ResolvedInlineCalloutTokens {
 export class StyleTokenEngine {
     private customStylesByKey = new Map<string, CalloutStyle>();
     private inlinePresetsByKey = new Map<string, CalloutStyle>();
+    private tokenCache = new Map<string, ResolvedInlineCalloutTokens>();
     private settings: SpecialCalloutsSettings;
 
     constructor(settings: SpecialCalloutsSettings) {
@@ -35,6 +38,7 @@ export class StyleTokenEngine {
 
     updateSettings(settings: SpecialCalloutsSettings): void {
         this.settings = settings;
+        this.tokenCache.clear();
         this.rebuildStyleIndex(settings);
     }
 
@@ -78,6 +82,14 @@ export class StyleTokenEngine {
      * Resolves complete CSS custom properties, attributes, and icon for an inline callout token.
      */
     resolveInlineCallout(typeName: string, rawMetadata = ''): ResolvedInlineCalloutTokens {
+        const cacheKey = `${typeName}\0${rawMetadata}`;
+        const cached = this.tokenCache.get(cacheKey);
+        if (cached) {
+            this.tokenCache.delete(cacheKey);
+            this.tokenCache.set(cacheKey, cached);
+            return cached;
+        }
+
         const { canonicalType, baseStyle } = this.resolveBaseStyle(typeName);
         let config: CalloutConfig | null = null;
         let styleOverride: CalloutStyle | null = baseStyle;
@@ -220,6 +232,14 @@ export class StyleTokenEngine {
         const noIcon = Boolean(config?.noIcon || styleOverride?.noIcon);
         const icon = noIcon ? '' : (config?.icon || styleOverride?.icon || 'info');
 
-        return { canonicalType, icon, noIcon, cssProps, attrs };
+        const result: ResolvedInlineCalloutTokens = { canonicalType, icon, noIcon, cssProps, attrs };
+        if (this.tokenCache.size >= TOKEN_CACHE_MAX) {
+            for (const firstKey of this.tokenCache.keys()) {
+                this.tokenCache.delete(firstKey);
+                break;
+            }
+        }
+        this.tokenCache.set(cacheKey, result);
+        return result;
     }
 }

@@ -24,8 +24,9 @@
 
 ## ✨ Highlights
 
-- **Unified Bento Studio** — Right-click anywhere in a note (or use the command palette) to design single callouts and multi-panel dashboards with a live interactive preview.
-- **Instant `>[!` Autocomplete** — Type `>[!` in any note to search and insert built-in callout types, custom presets, or multi-callout dashboard layouts directly from the editor.
+- **Unified 3-Mode Bento Studio** — Right-click anywhere in a note (or use the command palette) to design **Single** callouts, **Dashboard** Bento grids, and **Inline Pills** with a live interactive preview and searchable type picker.
+- **Inline Callout Pills (`[!type: label]`)** — Drop compact styled pills mid-sentence inside paragraphs, lists, or tables with custom presets, gradients, neon glows, fonts, and click-to-edit in Live Preview.
+- **Instant `>[!` & `[!` Autocomplete** — Type `>[!` for block callouts/dashboards or `[!` mid-line for inline pills directly from the editor.
 - **Multi-Stop Gradient Studio** — Mix 2 or more colors with custom hex/HSV pickers, angles (`0°–360°`), directions (`Horiz`, `Vert`, `Diag`, `Radial`, `Conic`), rainbow mode, and curated presets.
 - **Drag-to-Merge Grid Matrix** — Build custom multi-column dashboard layouts visually or start from 1-click curated presets (*Editorial Bento*, *Studio Workspace*, *Telemetry Trio*, *Minimalist Quad*).
 - **Identical Live Preview & Reading View** — Custom icons, colors, typography, borders, and grids render consistently across both modes.
@@ -38,8 +39,8 @@
 
 Create, customize, and preview callouts in real time before inserting or updating them in your note:
 
-- **Right-click** anywhere in a note (or inside an existing callout) → **Callout Studio (Create / Edit)...**
-- **Type `>[!`** in any note to trigger the inline **Callout Autocomplete** menu for built-in types, custom presets, and multi-callout layouts.
+- **Right-click** anywhere in a note (or inside an existing callout / inline pill) → **Callout Studio (Create / Edit)...**
+- **Type `>[!`** for block callouts & dashboard layouts, or **`[!` mid-line** for **Inline Callout Pills** autocomplete.
 - Or press `Ctrl+P` / `Cmd+P` (**Command Palette**) → **Callout Studio (Create / Edit Single & Multi)**
 
 <table>
@@ -83,7 +84,10 @@ Create, customize, and preview callouts in real time before inserting or updatin
 
 ## 📖 Quick Metadata Reference
 
-Syntax: `> [!type] (param:value, param2:value2) Title` or `> [!type] Title (param:value, param2:value2)`
+Block Syntax: `> [!type] (param:value, param2:value2) Title` or `> [!type] Title (param:value, param2:value2)`  
+Inline Pill Syntax: `[!type: Label]` or `[!type (param:value): Label]` (e.g. `[!verified-badge: Done]`, `[!tip (neon:cyan): Ready]`)
+
+> **Starter Inline Pill Presets:** `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, `blueprint-ref` — manage or customize them in **Settings → Presets & Palettes → Inline Pills**.
 
 ### Colors & Effects
 | Parameter | Example | Description |

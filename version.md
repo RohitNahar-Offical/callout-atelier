@@ -1,4 +1,21 @@
-# Callout Atelier 1.0.1 — Release Notes
+# Callout Atelier 1.1.0 — Release Notes
+
+## ✨ Version 1.1.0 (Inline Callout Pills & Studio Upgrades)
+
+### 🏷️ Inline Callout Pills (`[!type: label]`)
+- **Mid-Sentence Callout Pills**: Drop styled pills right inside paragraphs, lists, and tables using `[!type: label]` or `[!type (meta): label]` (e.g. `[!tip (neon:cyan): Verified]`), rendered identically in **Reading View** and **Live Preview**.
+- **Click-to-Edit & Code-Safe**: Clicking a rendered pill in Live Preview reveals the raw Markdown for instant editing; tokens inside inline code, fenced code blocks, and Markdown links are automatically preserved.
+- **8 Starter Inline Pill Presets**: `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, and `blueprint-ref` — editable and previewable in **Settings → Presets & Palettes → Inline Pills**.
+- **Mid-Line `[!` Autocomplete**: Typing `[!` mid-sentence suggests Inline Pill presets, custom styles, and standard types, inserting `[!name: Label]` with the label selected for immediate typing.
+
+### 🎛️ Studio, Neon Glow & Settings Polish
+- **3-Mode Callout Studio**: Added **Inline Pill** mode (`Single | Dashboard | Inline Pill`) with live sentence preview, auto-detection when editing existing pills, and progressive disclosure (hiding block-only layout controls).
+- **Searchable Callout Type Combobox**: Filter standard callouts, custom styles, and inline pills by typing across all Studio modes, or create custom `[!name]` types on the fly.
+- **Add to Command Palette Toggle**: Save Preset dialogs now include an **Add to Command Palette** toggle for Single, Dashboard, and Inline Pill presets.
+- **Outer Neon Glow & Auto-Scroll Picker**: Decoupled neon glow (`box-shadow` only) from border color/width/style, fixed Live Preview paint clipping, and added smooth auto-scroll when opening the Color Picker or Gradient Studio.
+- **Scoped UI Icon Animations**: Hovering or clicking a Settings/Studio button animates only that specific icon without re-triggering sibling icons.
+
+---
 
 ## 🔧 Version 1.0.1 (Maintenance & Polish)
 

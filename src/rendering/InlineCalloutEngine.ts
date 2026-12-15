@@ -172,6 +172,7 @@ export class InlineCalloutEngine {
             class {
                 decorations: DecorationSet;
                 private lastSettingsVersion = getSnapshot().version;
+                private hasVisibleInlineTokens = false;
 
                 constructor(view: EditorView) {
                     this.decorations = this.buildDecorations(view);
@@ -179,11 +180,12 @@ export class InlineCalloutEngine {
 
                 update(update: ViewUpdate): void {
                     const snap = getSnapshot();
+                    const versionChanged = this.lastSettingsVersion !== snap.version;
                     if (
                         update.docChanged ||
                         update.viewportChanged ||
-                        update.selectionSet ||
-                        this.lastSettingsVersion !== snap.version
+                        versionChanged ||
+                        (update.selectionSet && this.hasVisibleInlineTokens)
                     ) {
                         this.lastSettingsVersion = snap.version;
                         this.decorations = this.buildDecorations(update.view);
@@ -193,15 +195,30 @@ export class InlineCalloutEngine {
                 private buildDecorations(view: EditorView): DecorationSet {
                     const snap = getSnapshot();
                     if (snap.settings.enableInlineCallouts === false || view.composing) {
+                        this.hasVisibleInlineTokens = false;
+                        return Decoration.none;
+                    }
+
+                    const doc = view.state.doc;
+                    // Fast-path: check if any visible range even contains `[!` before scanning fences
+                    let anyTokenInViewport = false;
+                    for (const { from, to } of view.visibleRanges) {
+                        if (doc.sliceString(from, to).includes('[!')) {
+                            anyTokenInViewport = true;
+                            break;
+                        }
+                    }
+                    if (!anyTokenInViewport) {
+                        this.hasVisibleInlineTokens = false;
                         return Decoration.none;
                     }
 
                     const builder = new RangeSetBuilder<Decoration>();
-                    const doc = view.state.doc;
                     const selections = view.state.selection.ranges;
                     const continuous = Boolean(snap.settings.continuousIconAnimation);
                     const sig = String(snap.version);
                     const processedLines = new Set<number>();
+                    let foundInline = false;
 
                     for (const { from, to } of view.visibleRanges) {
                         let inFencedCode = false;
@@ -225,6 +242,7 @@ export class InlineCalloutEngine {
                                 if (lineText.includes('[!') && !/^\s*(?:>\s*)+\[!/.test(lineText)) {
                                     const matches = findInlineCalloutMatches(lineText);
                                     for (let i = 0; i < matches.length; i++) {
+                                        foundInline = true;
                                         const m = matches[i];
                                         const absFrom = line.from + m.from;
                                         const absTo = line.from + m.to;
@@ -259,6 +277,7 @@ export class InlineCalloutEngine {
                         }
                     }
 
+                    this.hasVisibleInlineTokens = foundInline;
                     return builder.finish();
                 }
             },

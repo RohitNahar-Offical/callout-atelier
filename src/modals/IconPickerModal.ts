@@ -10,6 +10,11 @@ import { renderNormalizedIcon } from '../ui/iconUtils';
 let cachedIconIds: string[] | null = null;
 let cachedRawIconCount = -1;
 
+export function clearIconPickerCache(): void {
+    cachedIconIds = null;
+    cachedRawIconCount = -1;
+}
+
 function getNormalizedLucideIcons(): string[] {
     const raw = typeof getIconIds === 'function' ? getIconIds() : [];
     if (!cachedIconIds || raw.length !== cachedRawIconCount) {

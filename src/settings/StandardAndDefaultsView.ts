@@ -323,9 +323,13 @@ export class DefaultsBentoView extends BaseSettingsSection {
             .setButtonText('Export JSON')
             .onClick(() => {
                 void (async () => {
-                    const json = JSON.stringify(this.plugin.settings, null, 2);
-                    await navigator.clipboard.writeText(json);
-                    new Notice('Copied full settings JSON to clipboard!');
+                    try {
+                        const json = JSON.stringify(this.plugin.settings, null, 2);
+                        await navigator.clipboard.writeText(json);
+                        new Notice('Copied full settings JSON to clipboard!');
+                    } catch {
+                        new Notice('Could not copy to clipboard. Check browser/Obsidian clipboard permissions.');
+                    }
                 })();
             });
 
@@ -428,7 +432,9 @@ export class DefaultsBentoView extends BaseSettingsSection {
         settings.customColors = [];
         settings.customLayouts = buildStarterCustomLayouts();
         settings.standardColors = { ...DEFAULT_STANDARD_COLORS };
-        settings.standardStyles = { ...DEFAULT_STANDARD_STYLES };
+        settings.standardStyles = Object.fromEntries(
+            Object.entries(DEFAULT_STANDARD_STYLES).map(([k, v]) => [k, { ...v }])
+        );
         settings.defaultPreset = 'obsidian-glass';
         settings.continuousIconAnimation = false;
         settings.enableInlineCallouts = true;

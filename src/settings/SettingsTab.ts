@@ -600,10 +600,10 @@ export class ImportSettingsModal extends BaseScModal {
                         if (parsed.customLayouts && Array.isArray(parsed.customLayouts)) {
                             this.plugin.settings.customLayouts = parsed.customLayouts;
                         }
-                        if (parsed.standardColors && typeof parsed.standardColors === 'object') {
+                        if (parsed.standardColors && typeof parsed.standardColors === 'object' && !Array.isArray(parsed.standardColors)) {
                             this.plugin.settings.standardColors = parsed.standardColors;
                         }
-                        if (parsed.standardStyles && typeof parsed.standardStyles === 'object') {
+                        if (parsed.standardStyles && typeof parsed.standardStyles === 'object' && !Array.isArray(parsed.standardStyles)) {
                             this.plugin.settings.standardStyles = parsed.standardStyles;
                         }
                         await this.plugin.saveSettings();

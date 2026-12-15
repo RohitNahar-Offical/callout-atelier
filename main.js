@@ -1572,6 +1572,9 @@ var UI_TEMPLATE_CACHE_MAX = 100;
 var uiIconTemplateCache = /* @__PURE__ */ new Map();
 var uiSvgInstanceSeq = 0;
 var uiPlayOnMountEnabled = true;
+function clearUiIconCache() {
+  uiIconTemplateCache.clear();
+}
 function setUiIconPlayOnMount(enabled) {
   uiPlayOnMountEnabled = enabled;
 }
@@ -2521,6 +2524,11 @@ var StyleTokenEngine = class {
     this.tokenCache.clear();
     this.rebuildStyleIndex(settings);
   }
+  cleanup() {
+    this.tokenCache.clear();
+    this.customStylesByKey.clear();
+    this.inlinePresetsByKey.clear();
+  }
   rebuildStyleIndex(settings) {
     this.customStylesByKey.clear();
     for (const style of settings.customStyles || []) {
@@ -3389,6 +3397,10 @@ var VirtualizedIconGrid = class {
 // src/modals/IconPickerModal.ts
 var cachedIconIds = null;
 var cachedRawIconCount = -1;
+function clearIconPickerCache() {
+  cachedIconIds = null;
+  cachedRawIconCount = -1;
+}
 function getNormalizedLucideIcons() {
   const raw = typeof import_obsidian3.getIconIds === "function" ? (0, import_obsidian3.getIconIds)() : [];
   if (!cachedIconIds || raw.length !== cachedRawIconCount) {
@@ -5104,6 +5116,9 @@ var InlineCalloutEngine = class {
     this.settings = settings;
     this.tokenEngine.updateSettings(settings);
     this.settingsVersion++;
+  }
+  cleanup() {
+    this.tokenEngine.cleanup();
   }
   getTokenEngine() {
     return this.tokenEngine;
@@ -7640,9 +7655,13 @@ var DefaultsBentoView = class extends BaseSettingsSection {
     const backupRow = backupCard.createDiv({ cls: "sc-settings-actions" });
     new import_obsidian8.ButtonComponent(backupRow).setButtonText("Export JSON").onClick(() => {
       void (async () => {
-        const json = JSON.stringify(this.plugin.settings, null, 2);
-        await navigator.clipboard.writeText(json);
-        new import_obsidian8.Notice("Copied full settings JSON to clipboard!");
+        try {
+          const json = JSON.stringify(this.plugin.settings, null, 2);
+          await navigator.clipboard.writeText(json);
+          new import_obsidian8.Notice("Copied full settings JSON to clipboard!");
+        } catch (e) {
+          new import_obsidian8.Notice("Could not copy to clipboard. Check browser/Obsidian clipboard permissions.");
+        }
       })();
     });
     new import_obsidian8.ButtonComponent(backupRow).setButtonText("Import JSON...").onClick(() => this.onOpenImport());
@@ -7720,7 +7739,9 @@ var DefaultsBentoView = class extends BaseSettingsSection {
     settings.customColors = [];
     settings.customLayouts = buildStarterCustomLayouts();
     settings.standardColors = { ...DEFAULT_STANDARD_COLORS };
-    settings.standardStyles = { ...DEFAULT_STANDARD_STYLES };
+    settings.standardStyles = Object.fromEntries(
+      Object.entries(DEFAULT_STANDARD_STYLES).map(([k, v]) => [k, { ...v }])
+    );
     settings.defaultPreset = "obsidian-glass";
     settings.continuousIconAnimation = false;
     settings.enableInlineCallouts = true;
@@ -7737,6 +7758,9 @@ var PresetsTabView = class extends BaseSettingsSection {
     this.standardView = new StandardCalloutsView(app, plugin, host);
   }
   setSubTab(subTab) {
+    if (this.subTab !== subTab) {
+      this.searchQuery = "";
+    }
     this.subTab = subTab;
   }
   getSubTab() {
@@ -7762,6 +7786,9 @@ var PresetsTabView = class extends BaseSettingsSection {
       ],
       this.subTab,
       (nextSub) => {
+        if (this.subTab !== nextSub) {
+          this.searchQuery = "";
+        }
         this.subTab = nextSub;
         this.host.refresh();
       }
@@ -8136,12 +8163,20 @@ var PresetsTabView = class extends BaseSettingsSection {
           new import_obsidian9.Notice("Please enter a valid color name and hex code (e.g. #6366f1).");
           return;
         }
-        this.plugin.settings.customColors.push({ name, hex });
+        const existing = this.plugin.settings.customColors.find(
+          (c) => c.name.toLowerCase() === name
+        );
+        if (existing) {
+          existing.hex = hex;
+          new import_obsidian9.Notice(`Updated custom color "${name}"!`);
+        } else {
+          this.plugin.settings.customColors.push({ name, hex });
+          new import_obsidian9.Notice(`Added custom color "${name}"!`);
+        }
         await this.plugin.saveSettings();
         newNameInput.value = "";
         newHexInput.value = "#6366f1";
         colorPicker.value = "#6366f1";
-        new import_obsidian9.Notice(`Added custom color "${name}"!`);
         this.host.refresh();
       })();
     });
@@ -8761,10 +8796,10 @@ var ImportSettingsModal = class extends BaseScModal {
             if (parsed.customLayouts && Array.isArray(parsed.customLayouts)) {
               this.plugin.settings.customLayouts = parsed.customLayouts;
             }
-            if (parsed.standardColors && typeof parsed.standardColors === "object") {
+            if (parsed.standardColors && typeof parsed.standardColors === "object" && !Array.isArray(parsed.standardColors)) {
               this.plugin.settings.standardColors = parsed.standardColors;
             }
-            if (parsed.standardStyles && typeof parsed.standardStyles === "object") {
+            if (parsed.standardStyles && typeof parsed.standardStyles === "object" && !Array.isArray(parsed.standardStyles)) {
               this.plugin.settings.standardStyles = parsed.standardStyles;
             }
             await this.plugin.saveSettings();
@@ -9132,7 +9167,6 @@ var SpecialCallouts = class extends import_obsidian15.Plugin {
     this.registeredStyleCommands = /* @__PURE__ */ new Set();
   }
   async onload() {
-    registerAnimatedUiIcons();
     await this.loadSettings();
     this.processor = new CalloutProcessor(this.settings);
     this.inlineEngine = new InlineCalloutEngine(this.settings);
@@ -9260,13 +9294,10 @@ var SpecialCallouts = class extends import_obsidian15.Plugin {
     });
     this.app.workspace.onLayoutReady(() => {
       const initRaf = window.requestAnimationFrame(() => {
+        registerAnimatedUiIcons();
         this.processor.reprocessContainer(this.app.workspace.containerEl);
       });
       this.register(() => window.cancelAnimationFrame(initRaf));
-      const delayedScanTimer = window.setTimeout(() => {
-        this.processor.reprocessContainer(this.app.workspace.containerEl);
-      }, 1200);
-      this.register(() => window.clearTimeout(delayedScanTimer));
       const changelogTimer = window.setTimeout(() => {
         void this.changelogService.checkVersionChangelog();
       }, 1e3);
@@ -9376,7 +9407,11 @@ var SpecialCallouts = class extends import_obsidian15.Plugin {
   }
   onunload() {
     this.processor.cleanup();
+    this.inlineEngine.cleanup();
     clearMetadataCache();
+    clearUtilsCaches();
+    clearUiIconCache();
+    clearIconPickerCache();
   }
   /**
    * Fetches version.md and displays the ChangelogModal.
@@ -9393,12 +9428,14 @@ var SpecialCallouts = class extends import_obsidian15.Plugin {
     this.settings.customStyles = Array.isArray(saved.customStyles) ? saved.customStyles : DEFAULT_SETTINGS.customStyles || [];
     this.settings.inlinePresets = Array.isArray(saved.inlinePresets) ? saved.inlinePresets : buildStarterInlinePresets();
     this.settings.customColors = Array.isArray(saved.customColors) ? saved.customColors : DEFAULT_SETTINGS.customColors || [];
-    this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : DEFAULT_SETTINGS.customLayouts || [];
-    const existingLayoutNames = new Set(this.settings.customLayouts.map((l) => l.name.toLowerCase()));
-    for (const starter of buildStarterCustomLayouts()) {
-      if (!existingLayoutNames.has(starter.name.toLowerCase())) {
-        this.settings.customLayouts.push(starter);
-        existingLayoutNames.add(starter.name.toLowerCase());
+    this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : buildStarterCustomLayouts();
+    if (Array.isArray(saved.customLayouts) && saved.lastVersion !== this.manifest.version) {
+      const existingLayoutNames = new Set(this.settings.customLayouts.map((l) => l.name.toLowerCase()));
+      for (const starter of buildStarterCustomLayouts()) {
+        if (!existingLayoutNames.has(starter.name.toLowerCase())) {
+          this.settings.customLayouts.push(starter);
+          existingLayoutNames.add(starter.name.toLowerCase());
+        }
       }
     }
     this.settings.standardStyles = Object.assign({}, DEFAULT_SETTINGS.standardStyles, saved.standardStyles);

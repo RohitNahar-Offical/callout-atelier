@@ -13,13 +13,14 @@ import { SpecialCalloutsSettings } from './src/types';
 import { DEFAULT_SETTINGS, buildStarterCustomLayouts, buildStarterInlinePresets } from './src/constants';
 import { CalloutProcessor } from './src/processor';
 import { clearMetadataCache } from './src/parser';
-import { isCursorInMultiCallout } from './src/utils';
+import { isCursorInMultiCallout, clearUtilsCaches } from './src/utils';
 import { SpecialCalloutsSettingTab } from './src/settings/SettingsTab';
 import { InsertCalloutModal } from './src/modals/InsertCalloutModal';
 import { MultiColumnBuilderModal } from './src/modals/MultiColumnBuilderModal';
+import { clearIconPickerCache } from './src/modals/IconPickerModal';
 import { CalloutEditorSuggest, buildLayoutMarkdown } from './src/ui/CalloutEditorSuggest';
 import { registerAnimatedUiIcons } from './src/ui/animatedIcons';
-import { renderUiIcon } from './src/ui/iconUtils';
+import { renderUiIcon, clearUiIconCache } from './src/ui/iconUtils';
 import { ChangelogService } from './src/services/ChangelogService';
 import { InlineCalloutEngine } from './src/rendering/InlineCalloutEngine';
 
@@ -34,7 +35,6 @@ export default class SpecialCallouts extends Plugin {
     private registeredStyleCommands: Set<string> = new Set();
 
     async onload(): Promise<void> {
-        registerAnimatedUiIcons();
         await this.loadSettings();
 
         // Initialize callout processor, inline pill engine & changelog service
@@ -208,17 +208,13 @@ export default class SpecialCallouts extends Plugin {
             });
         });
 
-        // Process already-mounted callouts & defer changelog check until layout is ready
+        // Process already-mounted callouts & defer icon registration / changelog check until layout is ready
         this.app.workspace.onLayoutReady(() => {
             const initRaf = window.requestAnimationFrame(() => {
+                registerAnimatedUiIcons();
                 this.processor.reprocessContainer(this.app.workspace.containerEl);
             });
             this.register(() => window.cancelAnimationFrame(initRaf));
-
-            const delayedScanTimer = window.setTimeout(() => {
-                this.processor.reprocessContainer(this.app.workspace.containerEl);
-            }, 1200);
-            this.register(() => window.clearTimeout(delayedScanTimer));
 
             const changelogTimer = window.setTimeout(() => {
                 void this.changelogService.checkVersionChangelog();
@@ -349,7 +345,11 @@ export default class SpecialCallouts extends Plugin {
 
     onunload(): void {
         this.processor.cleanup();
+        this.inlineEngine.cleanup();
         clearMetadataCache();
+        clearUtilsCaches();
+        clearUiIconCache();
+        clearIconPickerCache();
     }
 
     /**
@@ -369,12 +369,14 @@ export default class SpecialCallouts extends Plugin {
         this.settings.customStyles = Array.isArray(saved.customStyles) ? saved.customStyles : (DEFAULT_SETTINGS.customStyles || []);
         this.settings.inlinePresets = Array.isArray(saved.inlinePresets) ? saved.inlinePresets : buildStarterInlinePresets();
         this.settings.customColors = Array.isArray(saved.customColors) ? saved.customColors : (DEFAULT_SETTINGS.customColors || []);
-        this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : (DEFAULT_SETTINGS.customLayouts || []);
-        const existingLayoutNames = new Set(this.settings.customLayouts.map(l => l.name.toLowerCase()));
-        for (const starter of buildStarterCustomLayouts()) {
-            if (!existingLayoutNames.has(starter.name.toLowerCase())) {
-                this.settings.customLayouts.push(starter);
-                existingLayoutNames.add(starter.name.toLowerCase());
+        this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : buildStarterCustomLayouts();
+        if (Array.isArray(saved.customLayouts) && saved.lastVersion !== this.manifest.version) {
+            const existingLayoutNames = new Set(this.settings.customLayouts.map(l => l.name.toLowerCase()));
+            for (const starter of buildStarterCustomLayouts()) {
+                if (!existingLayoutNames.has(starter.name.toLowerCase())) {
+                    this.settings.customLayouts.push(starter);
+                    existingLayoutNames.add(starter.name.toLowerCase());
+                }
             }
         }
         this.settings.standardStyles = Object.assign({}, DEFAULT_SETTINGS.standardStyles, saved.standardStyles);

@@ -42,6 +42,12 @@ export class StyleTokenEngine {
         this.rebuildStyleIndex(settings);
     }
 
+    cleanup(): void {
+        this.tokenCache.clear();
+        this.customStylesByKey.clear();
+        this.inlinePresetsByKey.clear();
+    }
+
     private rebuildStyleIndex(settings: SpecialCalloutsSettings): void {
         this.customStylesByKey.clear();
         for (const style of settings.customStyles || []) {

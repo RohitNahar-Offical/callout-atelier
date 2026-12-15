@@ -30,6 +30,9 @@ export class PresetsTabView extends BaseSettingsSection {
     }
 
     setSubTab(subTab: PresetsSubTabId): void {
+        if (this.subTab !== subTab) {
+            this.searchQuery = '';
+        }
         this.subTab = subTab;
     }
 
@@ -58,6 +61,9 @@ export class PresetsTabView extends BaseSettingsSection {
             ],
             this.subTab,
             (nextSub) => {
+                if (this.subTab !== nextSub) {
+                    this.searchQuery = '';
+                }
                 this.subTab = nextSub;
                 this.host.refresh();
             }
@@ -502,12 +508,20 @@ export class PresetsTabView extends BaseSettingsSection {
                         new Notice('Please enter a valid color name and hex code (e.g. #6366f1).');
                         return;
                     }
-                    this.plugin.settings.customColors.push({ name, hex });
+                    const existing = this.plugin.settings.customColors.find(
+                        c => c.name.toLowerCase() === name
+                    );
+                    if (existing) {
+                        existing.hex = hex;
+                        new Notice(`Updated custom color "${name}"!`);
+                    } else {
+                        this.plugin.settings.customColors.push({ name, hex });
+                        new Notice(`Added custom color "${name}"!`);
+                    }
                     await this.plugin.saveSettings();
                     newNameInput.value = '';
                     newHexInput.value = '#6366f1';
                     colorPicker.value = '#6366f1';
-                    new Notice(`Added custom color "${name}"!`);
                     this.host.refresh();
                 })();
             });

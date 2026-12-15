@@ -101,6 +101,10 @@ export class InlineCalloutEngine {
         this.settingsVersion++;
     }
 
+    cleanup(): void {
+        this.tokenEngine.cleanup();
+    }
+
     getTokenEngine(): StyleTokenEngine {
         return this.tokenEngine;
     }

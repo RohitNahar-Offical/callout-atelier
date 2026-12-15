@@ -63,6 +63,10 @@ const uiIconTemplateCache = new Map<string, SVGElement>();
 let uiSvgInstanceSeq = 0;
 let uiPlayOnMountEnabled = true;
 
+export function clearUiIconCache(): void {
+    uiIconTemplateCache.clear();
+}
+
 /**
  * Controls whether newly mounted UI icons play their one-shot intro animation on mount.
  * Set to `false` during settings re-renders so unrelated icons don't all replay together.

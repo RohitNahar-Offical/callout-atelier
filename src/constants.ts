@@ -136,37 +136,46 @@ export const FONT_SIZES: Record<number, string> = {
     5: '1.5em'
 };
 
-export interface QuickStartPreset {
-    name: string;
-    bg: string;
-    border: string;
-    title: string;
-    text: string;
-    link?: string;
-    icon: string;
-    iconColor?: string;
-    gradient?: string;
-    neon?: string;
-    font?: string;
-    fontSize?: number;
-    borderWidth?: string;
-    borderStyle?: string;
-    borderRadius?: string;
-    compact?: boolean;
-    center?: boolean;
-    titleCenter?: boolean;
-    noIcon?: boolean;
+/**
+ * Fields tracked when checking whether a user customized a built-in standard callout style.
+ */
+export const MODIFIED_STANDARD_FIELDS: ReadonlyArray<keyof CalloutStyle> = [
+    'bg',
+    'border',
+    'icon',
+    'text',
+    'titleColor',
+    'link'
+];
+
+/**
+ * Returns true if a standard callout style entry differs from its built-in default
+ * across any tracked field (bg, border, icon, text, titleColor, link).
+ */
+export function isStandardStyleModified(
+    style?: CalloutStyle | null,
+    def?: CalloutStyle | null
+): boolean {
+    if (!style || !def) return false;
+    return (
+        (style.bg || '') !== (def.bg || '') ||
+        (style.border || '') !== (def.border || '') ||
+        (style.icon || '') !== (def.icon || '') ||
+        (style.text || '') !== (def.text || '') ||
+        (style.titleColor || '') !== (def.titleColor || '') ||
+        (style.link || '') !== (def.link || '')
+    );
 }
 
 /**
- * Curated starter presets for the settings UI — showcasing every Studio styling option
+ * Curated starter callout style presets — showcasing every Studio styling option
  */
-export const QUICK_START_PRESETS: ReadonlyArray<QuickStartPreset> = [
+export const STARTER_CALLOUT_STYLES: ReadonlyArray<CalloutStyle> = [
     {
-        name: 'Nordic Slate',
+        name: 'nordic-slate',
         bg: '#1e293b',
         border: '#64748b',
-        title: '#e2e8f0',
+        titleColor: '#e2e8f0',
         text: '#cbd5e1',
         link: '#93c5fd',
         icon: 'layers',
@@ -176,13 +185,14 @@ export const QUICK_START_PRESETS: ReadonlyArray<QuickStartPreset> = [
         borderWidth: '3px',
         borderStyle: 'solid',
         borderRadius: '10px',
-        compact: true
+        compact: true,
+        showInCommandPalette: false
     },
     {
-        name: 'Obsidian Glass',
+        name: 'obsidian-glass',
         bg: '#1e1b4b',
         border: '#818cf8',
-        title: '#c7d2fe',
+        titleColor: '#c7d2fe',
         text: '#e2e8f0',
         link: '#a5b4fc',
         icon: 'sparkles',
@@ -192,13 +202,14 @@ export const QUICK_START_PRESETS: ReadonlyArray<QuickStartPreset> = [
         borderWidth: '3px',
         borderStyle: 'solid',
         borderRadius: '14px',
-        titleCenter: true
+        titleCenter: true,
+        showInCommandPalette: false
     },
     {
-        name: 'Swiss Editorial',
+        name: 'swiss-editorial',
         bg: '#18181b',
         border: '#f43f5e',
-        title: '#fda4af',
+        titleColor: '#fda4af',
         text: '#f4f4f5',
         link: '#fb7185',
         icon: 'book-open',
@@ -207,13 +218,14 @@ export const QUICK_START_PRESETS: ReadonlyArray<QuickStartPreset> = [
         fontSize: 4,
         borderWidth: '3px',
         borderStyle: 'double',
-        borderRadius: '4px'
+        borderRadius: '4px',
+        showInCommandPalette: false
     },
     {
-        name: 'Sage Botanical',
+        name: 'sage-botanical',
         bg: '#064e3b',
         border: '#34d399',
-        title: '#a7f3d0',
+        titleColor: '#a7f3d0',
         text: '#d1fae5',
         link: '#6ee7b7',
         icon: 'leaf',
@@ -222,13 +234,14 @@ export const QUICK_START_PRESETS: ReadonlyArray<QuickStartPreset> = [
         fontSize: 3,
         borderWidth: '3px',
         borderStyle: 'solid',
-        borderRadius: '16px'
+        borderRadius: '16px',
+        showInCommandPalette: false
     },
     {
-        name: 'Amber Warmth',
+        name: 'amber-warmth',
         bg: '#451a03',
         border: '#fbbf24',
-        title: '#fde68a',
+        titleColor: '#fde68a',
         text: '#fef3c7',
         link: '#fcd34d',
         icon: 'sun',
@@ -238,13 +251,14 @@ export const QUICK_START_PRESETS: ReadonlyArray<QuickStartPreset> = [
         borderWidth: '3px',
         borderStyle: 'solid',
         borderRadius: '12px',
-        center: true
+        center: true,
+        showInCommandPalette: false
     },
     {
-        name: 'Cyan Telemetry',
+        name: 'cyan-telemetry',
         bg: '#0b1320',
         border: '#22d3ee',
-        title: '#67e8f9',
+        titleColor: '#67e8f9',
         text: '#cbd5e1',
         link: '#38bdf8',
         icon: 'terminal',
@@ -255,13 +269,14 @@ export const QUICK_START_PRESETS: ReadonlyArray<QuickStartPreset> = [
         borderWidth: '3px',
         borderStyle: 'solid',
         borderRadius: '6px',
-        compact: true
+        compact: true,
+        showInCommandPalette: false
     },
     {
-        name: 'Rose Quartz',
+        name: 'rose-quartz',
         bg: '#4c0519',
         border: '#f472b6',
-        title: '#fbcfe8',
+        titleColor: '#fbcfe8',
         text: '#fce7f3',
         link: '#f9a8d4',
         icon: 'feather',
@@ -271,13 +286,14 @@ export const QUICK_START_PRESETS: ReadonlyArray<QuickStartPreset> = [
         borderWidth: '3px',
         borderStyle: 'solid',
         borderRadius: '15px',
-        titleCenter: true
+        titleCenter: true,
+        showInCommandPalette: false
     },
     {
-        name: 'Cobalt Blueprint',
+        name: 'cobalt-blueprint',
         bg: '#0f172a',
         border: '#38bdf8',
-        title: '#bae6fd',
+        titleColor: '#bae6fd',
         text: '#e0f2fe',
         link: '#7dd3fc',
         icon: 'compass',
@@ -287,33 +303,13 @@ export const QUICK_START_PRESETS: ReadonlyArray<QuickStartPreset> = [
         borderWidth: '3px',
         borderStyle: 'dashed',
         borderRadius: '8px',
-        compact: true
+        compact: true,
+        showInCommandPalette: false
     }
 ];
 
 export function buildStarterCalloutStyles(): CalloutStyle[] {
-    return QUICK_START_PRESETS.map((preset) => ({
-        name: preset.name.toLowerCase().replace(/\s+/g, '-'),
-        bg: preset.bg,
-        border: preset.border,
-        text: preset.text,
-        link: preset.link || '',
-        icon: preset.icon,
-        iconColor: preset.iconColor,
-        titleColor: preset.title,
-        gradient: preset.gradient,
-        neon: preset.neon,
-        font: preset.font,
-        fontSize: preset.fontSize,
-        borderWidth: preset.borderWidth,
-        borderStyle: preset.borderStyle,
-        borderRadius: preset.borderRadius,
-        compact: preset.compact,
-        center: preset.center,
-        titleCenter: preset.titleCenter,
-        noIcon: preset.noIcon,
-        showInCommandPalette: false
-    }));
+    return STARTER_CALLOUT_STYLES.map((preset) => ({ ...preset }));
 }
 
 export const STARTER_CUSTOM_LAYOUTS: ReadonlyArray<CustomLayout> = [

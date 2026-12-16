@@ -3,6 +3,9 @@
  * Reusable helper functions
  */
 
+import type { CalloutFold } from './types';
+export type { CalloutFold };
+
 /**
  * Debounce: Controls frequently called functions
  * Waits until the specified time has passed since the last call
@@ -108,6 +111,24 @@ export function isCssGradient(value: string): boolean {
     return /^(repeating-)?(linear|radial|conic)-gradient\(/i.test(value.trim());
 }
 
+function isWrappedInBalancedParens(value: string): boolean {
+    if (!value.startsWith('(') || !value.endsWith(')') || value.length < 2) {
+        return false;
+    }
+    let depth = 0;
+    for (let i = 0; i < value.length; i++) {
+        const ch = value[i];
+        if (ch === '(') {
+            depth++;
+        } else if (ch === ')') {
+            depth--;
+            if (depth === 0 && i < value.length - 1) return false;
+            if (depth < 0) return false;
+        }
+    }
+    return depth === 0;
+}
+
 /**
  * Resolves any gradient string (full CSS function or hyphen-separated stops like `red-blue`
  * or `purple-pink-blue`) into a valid CSS gradient declaration, mapping palette names when provided.
@@ -120,6 +141,27 @@ export function resolveGradientCss(
     const trimmed = (gradient || '').trim();
     if (!trimmed) return null;
     if (isCssGradient(trimmed)) return trimmed;
+
+    if (isWrappedInBalancedParens(trimmed)) {
+        const inner = trimmed.slice(1, -1).trim();
+        if (!inner) return null;
+        if (isCssGradient(inner)) return inner;
+        const innerParts = smartSplit(inner);
+        if (innerParts.length >= 2) {
+            const resolved = innerParts.map(c => resolveColor(c, standardColors, customColors));
+            return `linear-gradient(90deg, ${resolved.join(', ')})`;
+        }
+        if (innerParts.length === 1) {
+            return resolveGradientCss(innerParts[0], standardColors, customColors);
+        }
+        return null;
+    }
+
+    const commaParts = smartSplit(trimmed);
+    if (commaParts.length >= 2) {
+        const resolved = commaParts.map(c => resolveColor(c, standardColors, customColors));
+        return `linear-gradient(90deg, ${resolved.join(', ')})`;
+    }
 
     const parts = trimmed.split('-').map(s => s.trim()).filter(Boolean);
     if (parts.length < 2) return null;
@@ -251,8 +293,6 @@ export interface EditorLike {
     lineCount(): number;
     getLine(line: number): string;
 }
-
-export type CalloutFold = '' | '+' | '-';
 
 export function normalizeCalloutFold(value?: string | null): CalloutFold {
     return value === '+' || value === '-' ? value : '';

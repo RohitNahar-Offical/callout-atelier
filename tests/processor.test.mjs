@@ -1,5 +1,5 @@
 /**
- * Focused unit & contract tests for CalloutProcessor (src/processor.ts).
+ * Unit & contract tests for CalloutProcessor (src/processor.ts) and calloutDomApplier (src/rendering/calloutDomApplier.ts).
  */
 
 import { test, describe } from 'node:test';
@@ -7,9 +7,123 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { createObsidianStub, loadModule, loadModuleWithStubs } from './helpers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const processorSource = readFileSync(join(here, '..', 'src', 'processor.ts'), 'utf8');
+
+const { DEFAULT_CALLOUT_CONFIG, DEFAULT_SETTINGS } = await loadModule('src/constants.ts');
+const { CalloutProcessor } = await loadModuleWithStubs(
+    'src/processor.ts',
+    { obsidian: createObsidianStub() }
+);
+const { applyResolvedCalloutStyle, applyListColumns } = await loadModuleWithStubs(
+    'src/rendering/calloutDomApplier.ts',
+    { obsidian: createObsidianStub() }
+);
+
+function createMockEl(tagName = 'DIV', classes = []) {
+    const attrs = new Map();
+    const cssProps = new Map();
+    const classSet = new Set(classes);
+    const children = [];
+
+    const el = {
+        tagName: tagName.toUpperCase(),
+        children,
+        parentElement: null,
+        classList: {
+            contains: (c) => classSet.has(c),
+            add: (...cs) => cs.forEach(c => classSet.add(c)),
+            remove: (...cs) => cs.forEach(c => classSet.delete(c)),
+            toggle: (c, force) => {
+                if (force === undefined ? !classSet.has(c) : force) classSet.add(c);
+                else classSet.delete(c);
+            }
+        },
+        addClass(...cs) { cs.forEach(c => classSet.add(c)); },
+        removeClass(...cs) { cs.forEach(c => classSet.delete(c)); },
+        setAttribute(k, v) { attrs.set(k, String(v)); },
+        getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+        hasAttribute(k) { return attrs.has(k); },
+        removeAttribute(k) { attrs.delete(k); },
+        setCssProps(props) {
+            for (const [k, v] of Object.entries(props)) {
+                cssProps.set(k, v);
+            }
+        },
+        getCssProp(k) { return cssProps.get(k); },
+        empty() { children.length = 0; },
+        appendChild(child) {
+            child.parentElement = el;
+            children.push(child);
+            return child;
+        },
+        prepend(child) {
+            child.parentElement = el;
+            children.unshift(child);
+            return child;
+        },
+        createDiv(opts = {}) {
+            const d = createMockEl('DIV', opts.cls ? opts.cls.split(/\s+/) : []);
+            el.appendChild(d);
+            return d;
+        },
+        matches(sel) {
+            return sel.split(',').some(part => {
+                const s = part.trim().replace(/^:scope\s*>\s*/, '');
+                if (s.startsWith('.')) return classSet.has(s.slice(1));
+                return el.tagName === s.toUpperCase();
+            });
+        },
+        closest(sel) {
+            let cur = el;
+            while (cur) {
+                if (cur.matches(sel)) return cur;
+                cur = cur.parentElement;
+            }
+            return null;
+        },
+        contains(target) {
+            let cur = target;
+            while (cur) {
+                if (cur === el) return true;
+                cur = cur.parentElement;
+            }
+            return false;
+        },
+        querySelector(sel) {
+            const parts = sel.split(',').map(s => s.trim());
+            for (const part of parts) {
+                const directOnly = part.startsWith(':scope >');
+                const cls = part.replace(/^:scope\s*>\s*/, '').replace(/^\./, '');
+                if (directOnly) {
+                    const hit = children.find(c => c.classList.contains(cls));
+                    if (hit) return hit;
+                } else {
+                    const queue = [...children];
+                    while (queue.length > 0) {
+                        const node = queue.shift();
+                        if (node.matches(part)) return node;
+                        queue.push(...node.children);
+                    }
+                }
+            }
+            return null;
+        },
+        querySelectorAll(sel) {
+            const results = [];
+            const queue = [...children];
+            while (queue.length > 0) {
+                const node = queue.shift();
+                if (node.matches(sel)) results.push(node);
+                queue.push(...node.children);
+            }
+            return results;
+        }
+    };
+    return el;
+}
 
 describe('CalloutProcessor contract & lifecycle', () => {
     test('uses cross-window safe Node.ELEMENT_NODE check for title children', () => {
@@ -43,5 +157,159 @@ describe('CalloutProcessor contract & lifecycle', () => {
             processorSource.includes('this.customLayoutNames = (this.settings.customLayouts || []).map(l => l.name)'),
             'updateSettings() should keep customLayoutNames in sync with settings.customLayouts'
         );
+    });
+
+    test('processCallout() bypasses fast-path early return when element carries data-sc-styled', () => {
+        assert.ok(
+            processorSource.includes("!calloutEl.hasAttribute('data-sc-styled')"),
+            'processCallout() must never early-return without resetting an element marked data-sc-styled'
+        );
+    });
+});
+
+describe('calloutDomApplier behavioral stale-state reset & style application', () => {
+    test('applyResolvedCalloutStyle clears stale attributes, CSS vars, neon host, hidden icon, and list columns on reset', () => {
+        const embedHost = createMockEl('DIV', ['cm-embed-block', 'cm-callout']);
+        const calloutEl = createMockEl('DIV', ['callout']);
+        calloutEl.setAttribute('data-callout', 'note');
+        embedHost.appendChild(calloutEl);
+
+        const titleEl = calloutEl.createDiv({ cls: 'callout-title' });
+        const iconEl = titleEl.createDiv({ cls: 'callout-icon' });
+        const contentEl = calloutEl.createDiv({ cls: 'callout-content' });
+        const ulEl = createMockEl('UL');
+        ulEl.appendChild(createMockEl('LI'));
+        ulEl.appendChild(createMockEl('LI'));
+        contentEl.appendChild(ulEl);
+
+        const styledConfig = {
+            ...DEFAULT_CALLOUT_CONFIG,
+            bg: '#1e293b',
+            border: '#38bdf8',
+            neon: '#38bdf8',
+            noIcon: true,
+            compact: true,
+            dense: true,
+            center: true,
+            col: 2,
+            textBorder: 'dark-border',
+            titleBorder: 'light-border'
+        };
+
+        applyResolvedCalloutStyle(calloutEl, styledConfig);
+        applyListColumns(calloutEl, 2);
+
+        assert.equal(calloutEl.getAttribute('data-sc-styled'), 'true');
+        assert.equal(calloutEl.hasAttribute('data-sc-bg'), true);
+        assert.equal(calloutEl.hasAttribute('data-sc-neon'), true);
+        assert.equal(embedHost.hasAttribute('data-sc-neon-host'), true);
+        assert.equal(iconEl.classList.contains('sc-hidden'), true);
+        assert.equal(calloutEl.getAttribute('data-col'), '2');
+        assert.equal(ulEl.classList.contains('sc-multi-col-list'), true);
+        assert.equal(contentEl.getAttribute('data-sc-text-border'), 'dark-border');
+        assert.equal(titleEl.getAttribute('data-sc-text-border'), 'light-border');
+
+        // Re-apply an empty default config (simulating preset deletion / metadata removal)
+        applyResolvedCalloutStyle(calloutEl, { ...DEFAULT_CALLOUT_CONFIG }, { clearMetaAttr: true });
+
+        assert.equal(calloutEl.hasAttribute('data-sc-styled'), false);
+        assert.equal(calloutEl.hasAttribute('data-sc-bg'), false);
+        assert.equal(calloutEl.hasAttribute('data-sc-border'), false);
+        assert.equal(calloutEl.hasAttribute('data-sc-neon'), false);
+        assert.equal(calloutEl.hasAttribute('data-compact'), false);
+        assert.equal(calloutEl.hasAttribute('data-dense'), false);
+        assert.equal(calloutEl.hasAttribute('data-center'), false);
+        assert.equal(calloutEl.hasAttribute('data-col'), false);
+        assert.equal(calloutEl.getCssProp('--sc-bg-color'), '');
+        assert.equal(calloutEl.getCssProp('--sc-neon-shadow'), '');
+        assert.equal(calloutEl.getCssProp('--smart-list-cols'), '');
+        assert.equal(embedHost.hasAttribute('data-sc-neon-host'), false);
+        assert.equal(iconEl.classList.contains('sc-hidden'), false);
+        assert.equal(ulEl.classList.contains('sc-multi-col-list'), false);
+        assert.equal(contentEl.hasAttribute('data-sc-text-border'), false);
+        assert.equal(titleEl.hasAttribute('data-sc-text-border'), false);
+    });
+
+    test('applyResolvedCalloutStyle sets --sc-gradient and preserves border unless border:none', () => {
+        const calloutEl = createMockEl('DIV', ['callout']);
+        calloutEl.setAttribute('data-callout', 'tip');
+        calloutEl.createDiv({ cls: 'callout-title' });
+        calloutEl.createDiv({ cls: 'callout-content' });
+
+        applyResolvedCalloutStyle(calloutEl, {
+            ...DEFAULT_CALLOUT_CONFIG,
+            gradient: 'red-blue'
+        }, { standardColors: { red: '#e74c3c', blue: '#3498db' } });
+
+        assert.equal(calloutEl.hasAttribute('data-sc-gradient'), true);
+        assert.equal(calloutEl.getCssProp('--sc-gradient'), 'linear-gradient(90deg, #e74c3c, #3498db)');
+        assert.equal(calloutEl.hasAttribute('data-sc-no-border'), false);
+        assert.equal(calloutEl.getAttribute('data-sc-styled'), 'true');
+    });
+
+    test('CalloutProcessor.clearGridWrapper removes sc-area-inner when unwrapping sc-grid-item-wrapper while preserving it for custom-layout children', () => {
+        const hadNode = 'Node' in globalThis;
+        const prevNode = globalThis.Node;
+        const hadWindow = 'window' in globalThis;
+        const prevWindow = globalThis.window;
+
+        if (!hadNode) {
+            globalThis.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
+        }
+        if (!hadWindow) {
+            globalThis.window = {
+                setTimeout: (...args) => setTimeout(...args),
+                clearTimeout: (id) => clearTimeout(id),
+                requestAnimationFrame: (cb) => { cb(); return 0; }
+            };
+        }
+
+        try {
+            const processor = new CalloutProcessor(structuredClone(DEFAULT_SETTINGS));
+
+            const buildNestedCallout = (wrapperClasses) => {
+                const outer = createMockEl('DIV', ['callout']);
+                outer.setAttribute('data-callout', 'multi-callout');
+                const outerContent = outer.createDiv({ cls: 'callout-content' });
+                const wrapper = createMockEl('BLOCKQUOTE', wrapperClasses);
+                outerContent.appendChild(wrapper);
+
+                const childCallout = createMockEl('DIV', ['callout', 'sc-area-inner']);
+                childCallout.setAttribute('data-callout', 'note');
+                childCallout.setAttribute('data-sc-styled', 'true');
+                const titleEl = childCallout.createDiv({ cls: 'callout-title' });
+                const innerTitle = titleEl.createDiv({ cls: 'callout-title-inner' });
+                innerTitle.textContent = 'Panel Title';
+                innerTitle.childNodes = [];
+                childCallout.createDiv({ cls: 'callout-content' });
+                wrapper.appendChild(childCallout);
+
+                return { outer, wrapper, childCallout };
+            };
+
+            // Case 1: unwrapping sc-grid-item-wrapper (layout token removed) removes sc-area-inner
+            const gridCase = buildNestedCallout(['sc-wrapper-bq', 'sc-grid-item-wrapper']);
+            gridCase.wrapper.setCssProps({ '--sc-grid-col-start': '1' });
+            processor.processCallout(gridCase.childCallout);
+
+            assert.equal(gridCase.wrapper.classList.contains('sc-grid-item-wrapper'), false);
+            assert.equal(gridCase.childCallout.classList.contains('sc-area-inner'), false);
+            assert.equal(gridCase.childCallout.getCssProp('--sc-callout-width'), '');
+
+            // Case 2: data-sc-custom-layout child (sc-area-child without sc-grid-item-wrapper) preserves sc-area-inner
+            const customLayoutCase = buildNestedCallout(['sc-wrapper-bq', 'sc-area-child']);
+            customLayoutCase.outer.setAttribute('data-sc-custom-layout', '');
+            processor.processCallout(customLayoutCase.childCallout);
+
+            assert.equal(customLayoutCase.wrapper.classList.contains('sc-area-child'), true);
+            assert.equal(customLayoutCase.childCallout.classList.contains('sc-area-inner'), true);
+
+            processor.cleanup();
+        } finally {
+            if (!hadNode) delete globalThis.Node;
+            else globalThis.Node = prevNode;
+            if (!hadWindow) delete globalThis.window;
+            else globalThis.window = prevWindow;
+        }
     });
 });

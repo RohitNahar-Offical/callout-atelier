@@ -11,7 +11,6 @@ import { resolveColor, smartSplit, clearUtilsCaches } from './utils';
 
 // Module-level constants for maximum performance
 const LAYOUT_REGEX = /(?:^|[\s,])(\d+(?:-\d+)?(?:[:,/]\d+(?:-\d+)?){1,4})(?:$|[\s,])/;
-const GROUP_REGEX = /^\(([^)]+)\)$/;
 const GRID_REGEX = /^(\d+)(?:-(\d+))?[:,/](\d+)(?:[:,/](\d+)(?:-(\d+))?)?(?:[:,/](\d+))?(?:[:,/](\d+))?$/;
 const MASK_CHAR = '\u0000';
 
@@ -64,6 +63,30 @@ function maskGroups(content: string): string {
 }
 
 /**
+ * Extracts the inner content of a balanced `(...)` group only when the opening `(` at index 0
+ * closes at the final character.
+ */
+function unwrapBalancedGroup(val: string): string | null {
+    if (!val.startsWith('(') || !val.endsWith(')') || val.length < 2) {
+        return null;
+    }
+    let depth = 0;
+    for (let i = 0; i < val.length; i++) {
+        const ch = val[i];
+        if (ch === '(') {
+            depth++;
+        } else if (ch === ')') {
+            depth--;
+            if (depth === 0 && i < val.length - 1) {
+                return null;
+            }
+            if (depth < 0) return null;
+        }
+    }
+    return depth === 0 ? val.slice(1, -1) : null;
+}
+
+/**
  * Expands the grouped form `key:(v1, v2)` into one `key:v1` pair per value.
  */
 function expandGroups(params: string[]): string[] {
@@ -78,14 +101,23 @@ function expandGroups(params: string[]): string[] {
         }
 
         const key = pair.slice(0, colon).trim();
-        const groupMatch = pair.slice(colon + 1).trim().match(GROUP_REGEX);
-        if (!key || !groupMatch) {
+        const rawVal = pair.slice(colon + 1).trim();
+        const rawGroup = key ? unwrapBalancedGroup(rawVal) : null;
+        if (!key || rawGroup === null) {
             expanded.push(pair);
             continue;
         }
 
-        const rawGroup = groupMatch[1];
-        const parts = rawGroup.split(',');
+        const parts = smartSplit(rawGroup);
+        if (key.toLowerCase() === 'gradient') {
+            if (parts.length === 1) {
+                expanded.push(`${key}:${parts[0]}`);
+            } else if (parts.length > 1) {
+                expanded.push(`${key}:${rawVal}`);
+            }
+            continue;
+        }
+
         for (let j = 0; j < parts.length; j++) {
             const val = parts[j].trim();
             if (val) expanded.push(`${key}:${val}`);
@@ -592,6 +624,205 @@ export function findMetadataSpan(
             if (depth === 0) {
                 return { start: i, end: j, content: line.slice(i + 1, j) };
             }
+        }
+    }
+
+    return null;
+}
+
+export interface CursorMetadataContext {
+    source: 'block-leading' | 'block-trailing' | 'inline';
+    kind: 'key' | 'value';
+    query: string;
+    replaceFrom: number;
+    keyName?: string;
+    valuePrefix?: string;
+}
+
+const BLOCK_HEADER_PREFIX_RE = /^(\s*(?:>\s*)+\[![^\]]+\][+-]?\s*)(.*)$/;
+
+function findLastUnclosedParen(text: string): number {
+    const stack: number[] = [];
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '(') {
+            stack.push(i);
+        } else if (ch === ')') {
+            if (stack.length > 0) stack.pop();
+        }
+    }
+    return stack.length > 0 ? stack[0] : -1;
+}
+
+function hasKnownMetadataSignal(rawInside: string, customLayoutNames: string[]): boolean {
+    const segments = smartSplit(rawInside);
+    const hasComma = rawInside.includes(',');
+    const layoutSet = customLayoutNames.length > 0
+        ? new Set(customLayoutNames.map(l => l.toLowerCase()))
+        : null;
+
+    for (let i = 0; i < segments.length; i++) {
+        const seg = segments[i].trim();
+        if (!seg) continue;
+        const lower = seg.toLowerCase();
+        const colonIdx = lower.indexOf(':');
+        if (colonIdx > 0) {
+            const key = lower.slice(0, colonIdx).trim();
+            if (KNOWN_METADATA_KEYS.has(key)) return true;
+        }
+        if (hasComma) {
+            if (KNOWN_STANDALONE_FLAGS.has(lower)) return true;
+            if (layoutSet && layoutSet.has(lower)) return true;
+            if (LAYOUT_REGEX.test(seg)) return true;
+        }
+    }
+    return false;
+}
+
+function parseInsideMetadataFragment(
+    rawInside: string,
+    insideStart: number,
+    source: CursorMetadataContext['source']
+): CursorMetadataContext {
+    let depth = 0;
+    let lastTopCommaIdx = -1;
+    let activeGroup: { key: string; openIdx: number; lastCommaIdx: number } | null = null;
+
+    for (let i = 0; i < rawInside.length; i++) {
+        const ch = rawInside[i];
+        if (ch === '(') {
+            if (depth === 0) {
+                const segStart = lastTopCommaIdx !== -1 ? lastTopCommaIdx + 1 : 0;
+                const beforeParen = rawInside.slice(segStart, i);
+                const colonIdx = beforeParen.indexOf(':');
+                const key = colonIdx > 0 ? beforeParen.slice(0, colonIdx).trim().toLowerCase() : '';
+                activeGroup = key ? { key, openIdx: i, lastCommaIdx: -1 } : null;
+            }
+            depth++;
+        } else if (ch === ')') {
+            depth = Math.max(0, depth - 1);
+            if (depth === 0) {
+                activeGroup = null;
+            }
+        } else if (ch === ',') {
+            if (depth === 0) {
+                lastTopCommaIdx = i;
+            } else if (depth === 1 && activeGroup) {
+                activeGroup.lastCommaIdx = i;
+            }
+        }
+    }
+
+    if (depth === 1 && activeGroup && activeGroup.key) {
+        const fragStart = activeGroup.lastCommaIdx !== -1 ? activeGroup.lastCommaIdx + 1 : activeGroup.openIdx + 1;
+        const rawFrag = rawInside.slice(fragStart);
+        const leadingSpaces = rawFrag.length - rawFrag.trimStart().length;
+        const valuePrefix = rawFrag.trimStart();
+        return {
+            source,
+            kind: 'value',
+            query: valuePrefix,
+            valuePrefix,
+            keyName: activeGroup.key,
+            replaceFrom: insideStart + fragStart + leadingSpaces
+        };
+    }
+
+    const segStart = lastTopCommaIdx !== -1 ? lastTopCommaIdx + 1 : 0;
+    const rawSeg = rawInside.slice(segStart);
+    const colonIdx = rawSeg.indexOf(':');
+    if (colonIdx !== -1) {
+        const keyName = rawSeg.slice(0, colonIdx).trim().toLowerCase();
+        const rawVal = rawSeg.slice(colonIdx + 1);
+        const leadingSpaces = rawVal.length - rawVal.trimStart().length;
+        const valuePrefix = rawVal.trimStart();
+        return {
+            source,
+            kind: 'value',
+            query: valuePrefix,
+            valuePrefix,
+            keyName,
+            replaceFrom: insideStart + segStart + colonIdx + 1 + leadingSpaces
+        };
+    }
+
+    const leadingSpaces = rawSeg.length - rawSeg.trimStart().length;
+    const keyPrefix = rawSeg.trimStart();
+    return {
+        source,
+        kind: 'key',
+        query: keyPrefix,
+        replaceFrom: insideStart + segStart + leadingSpaces
+    };
+}
+
+function isInsideInlineCodeSpan(text: string, index: number): boolean {
+    let backticks = 0;
+    const limit = Math.min(index, text.length);
+    for (let i = 0; i < limit; i++) {
+        if (text[i] === '`') {
+            let slashCount = 0;
+            for (let s = i - 1; s >= 0 && text[s] === '\\'; s--) {
+                slashCount++;
+            }
+            if (slashCount % 2 === 0) {
+                backticks++;
+            }
+        }
+    }
+    return backticks % 2 === 1;
+}
+
+/**
+ * Prose-safe cursor metadata context detector for editor autocomplete.
+ * Activates only inside leading block metadata, inline pill metadata before `:`,
+ * or trailing block metadata that already contains a known `key:` or comma-separated metadata token.
+ */
+export function getCursorMetadataContext(
+    beforeCursor: string,
+    customLayoutNames: string[] = []
+): CursorMetadataContext | null {
+    if (!beforeCursor || !beforeCursor.includes('(')) return null;
+    if (isInsideInlineCodeSpan(beforeCursor, beforeCursor.length)) return null;
+
+    const blockMatch = BLOCK_HEADER_PREFIX_RE.exec(beforeCursor);
+    if (blockMatch) {
+        const headerPrefixLen = blockMatch[1].length;
+        const afterHeader = blockMatch[2];
+        const unclosedRelIdx = findLastUnclosedParen(afterHeader);
+        if (unclosedRelIdx === -1) return null;
+        if (isInsideInlineCodeSpan(beforeCursor, headerPrefixLen + unclosedRelIdx)) return null;
+
+        const rawInside = afterHeader.slice(unclosedRelIdx + 1);
+        const insideStart = headerPrefixLen + unclosedRelIdx + 1;
+
+        if (unclosedRelIdx === 0) {
+            return parseInsideMetadataFragment(rawInside, insideStart, 'block-leading');
+        }
+
+        if (hasKnownMetadataSignal(rawInside, customLayoutNames)) {
+            return parseInsideMetadataFragment(rawInside, insideStart, 'block-trailing');
+        }
+        return null;
+    }
+
+    const inlineRegex = /\[![^\s\]|():]+\s*\(/g;
+    let lastInlineMatch: RegExpExecArray | null = null;
+    let m: RegExpExecArray | null;
+    while ((m = inlineRegex.exec(beforeCursor)) !== null) {
+        if (m.index > 0 && beforeCursor[m.index - 1] === '\\') continue;
+        if (isInsideInlineCodeSpan(beforeCursor, m.index)) continue;
+        lastInlineMatch = m;
+    }
+
+    if (lastInlineMatch) {
+        const openParenIdx = lastInlineMatch.index + lastInlineMatch[0].length - 1;
+        const tailFromParen = beforeCursor.slice(openParenIdx);
+        // Must still be inside the unclosed metadata parens (not after ')' or ':')
+        const unclosedRel = findLastUnclosedParen(tailFromParen);
+        if (unclosedRel === 0) {
+            const rawInside = tailFromParen.slice(1);
+            return parseInsideMetadataFragment(rawInside, openParenIdx + 1, 'inline');
         }
     }
 

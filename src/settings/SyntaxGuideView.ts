@@ -10,17 +10,26 @@ export class SyntaxGuideView extends BaseSettingsSection {
 
         this.createGuideCodeCard(
             topGrid,
-            'Block Callouts & >[! Autocomplete',
+            'Block Callouts & >[! / ( Autocomplete',
             '> [!type] (param:value, flag) Title Text\n> [!type]+ Expanded collapsible  |  > [!type]- Collapsed\n> Content lines...',
-            'Type >[! in any note for instant autocomplete of built-in types, custom presets, and dashboard layouts.'
+            'Type >[! for callouts, presets, and layouts. Type ( after [!type] or [!pill to autocomplete metadata keys and values—normal title text like (Phase 1) never triggers.'
         );
 
         this.createGuideCodeCard(
             topGrid,
             'Inline Callout Pills & [! Autocomplete',
             'Status [!verified-badge: Done] or [!tip (neon:cyan): Ready]',
-            'Type [! mid-sentence to insert styled inline pills inside paragraphs, lists, and tables. Click any pill to edit.'
+            'Type [! mid-sentence to insert styled inline pills inside paragraphs, lists, tables, and blockquotes. Type ( before : for metadata autocomplete.'
         );
+
+        this.createCollapsibleGuideSection(stack, 'Quick Switcher & Editor Commands', true, (body) => {
+            this.createGuideTable(body, '', [
+                ['Quick insert / apply callout style...', 'Fuzzy switcher for standard callouts, custom styles, inline pills, and layouts—works inside existing callouts, on selections, or at the cursor'],
+                ['Toggle callout fold state', 'Cycles none → open (+) → closed (-) on single callouts and nested >> [!type] dashboard panels'],
+                ['Wrap selection in default callout', 'Wraps the active selection or current line in your configured default callout preset in one keystroke'],
+                ['Callout Studio (Create / Edit Single & Multi)...', 'Opens the visual Bento Studio for single callouts, inline pills, or multi-callout grids']
+            ]);
+        });
 
         this.createCollapsibleGuideSection(stack, 'Colors & Gradients', true, (body) => {
             this.createGuideTable(body, '', [
@@ -60,6 +69,7 @@ export class SyntaxGuideView extends BaseSettingsSection {
                 ['compact / dense', 'Tighter padding and line-height'],
                 ['center / title:center', 'Center all text or title only'],
                 ['col:2 to col:6', 'Reflow bullet/numbered lists into columns'],
+                ['span:2 to span:6', 'Span N columns inside a multi-callout grid (clamped to grid columns)'],
                 ['style:your-style-name', 'Apply a saved custom style preset']
             ]);
             const examplesGrid = this.createBentoGrid(body, 2);
@@ -71,9 +81,9 @@ export class SyntaxGuideView extends BaseSettingsSection {
             );
             this.createGuideCodeCard(
                 examplesGrid,
-                'Multi-Callout Dashboard',
-                '> [!multi-callout]\n> > [!info] (1:3, compact) Metric A\n> > **1,280**\n>\n> > [!success] (2:3, compact) Metric B\n> > **$42,500**',
-                'Side-by-side grid tiles separated by an empty ">" line.'
+                'Multi-Callout Dashboard & span:N',
+                '> [!multi-callout]\n> > [!info] (1:3, span:2, compact) Featured\n> > **1,280**\n>\n> > [!success] (3:3, compact) Status\n> > **$42,500**',
+                'Side-by-side grid tiles separated by an empty ">" line; use span:N to widen any tile.'
             );
         });
     }

@@ -382,7 +382,8 @@ export class DefaultsBentoView extends BaseSettingsSection {
                 void (async () => {
                     opts.items.forEach(item => { item.showInCommandPalette = true; });
                     await this.plugin.saveSettings();
-                    new Notice(`Enabled all ${opts.noticeKind} commands. Reload Obsidian to register new commands.`);
+                    this.plugin.refreshStyleCommands?.();
+                    new Notice(`Enabled all ${opts.noticeKind} commands in the command palette.`);
                     this.host.refresh();
                 })();
             });
@@ -392,7 +393,8 @@ export class DefaultsBentoView extends BaseSettingsSection {
                 void (async () => {
                     opts.items.forEach(item => { item.showInCommandPalette = false; });
                     await this.plugin.saveSettings();
-                    new Notice(`Disabled all ${opts.noticeKind} commands.`);
+                    this.plugin.refreshStyleCommands?.();
+                    new Notice(`Disabled all ${opts.noticeKind} commands from the command palette.`);
                     this.host.refresh();
                 })();
             });
@@ -420,7 +422,8 @@ export class DefaultsBentoView extends BaseSettingsSection {
                     void (async () => {
                         item.showInCommandPalette = val;
                         await this.plugin.saveSettings();
-                        new Notice(`"${item.name}" ${opts.noticeKind} command ${val ? 'enabled' : 'disabled'}. Reload Obsidian to update palette.`);
+                        this.plugin.refreshStyleCommands?.();
+                        new Notice(`"${item.name}" ${opts.noticeKind} command ${val ? 'enabled' : 'disabled'} in the command palette.`);
                     })();
                 });
         }

@@ -242,8 +242,8 @@ export class InlineCalloutEngine {
                                 inFencedCode = !inFencedCode;
                             } else if (!inFencedCode && !processedLines.has(line.number)) {
                                 processedLines.add(line.number);
-                                // Skip callout header lines (`> [!type]`)
-                                if (lineText.includes('[!') && !/^\s*(?:>\s*)+\[!/.test(lineText)) {
+                                // Skip callout header lines (`> [!type]`) while allowing inline pills inside blockquotes (`> [!pill: Label]`)
+                                if (lineText.includes('[!') && !/^\s*(?:>\s*)+\[![^\]:]+\](?:[+-]|\s|$)/.test(lineText)) {
                                     const matches = findInlineCalloutMatches(lineText);
                                     for (let i = 0; i < matches.length; i++) {
                                         foundInline = true;

@@ -5,13 +5,14 @@ import {
     buildStarterCustomLayouts,
     buildStarterInlinePresets
 } from '../constants';
+import { buildLayoutMarkdown, draftFromStyle, serializeSingleCalloutMarkdown } from '../core/CalloutModel';
 import { StyleTokenEngine } from '../core/StyleTokenEngine';
 import { buildInlineCalloutPill } from '../rendering/InlineCalloutEngine';
 import { CalloutStyle, CustomLayout } from '../types';
 import { renderNormalizedIcon, renderUiIcon } from '../ui/iconUtils';
 import { renderUnifiedCalloutNode } from '../ui/UIComponents';
 import { isValidHex, normalizeHex, resolveGradientCss } from '../utils';
-import { BaseSettingsSection, PluginWithSettings, PresetsSubTabId, SettingsHostCallbacks } from './SettingsContext';
+import { BaseSettingsSection, BentoActionButtonSpec, PluginWithSettings, PresetsSubTabId, SettingsHostCallbacks } from './SettingsContext';
 import { StandardCalloutsView } from './StandardAndDefaultsView';
 
 /**
@@ -23,10 +24,12 @@ export class PresetsTabView extends BaseSettingsSection {
     private searchQuery = '';
     private previewComponent: Component | null = null;
     private readonly standardView: StandardCalloutsView;
+    private readonly tokenEngine: StyleTokenEngine;
 
     constructor(app: App, plugin: PluginWithSettings, host: SettingsHostCallbacks) {
         super(app, plugin, host);
         this.standardView = new StandardCalloutsView(app, plugin, host);
+        this.tokenEngine = new StyleTokenEngine(plugin.settings);
     }
 
     setSubTab(subTab: PresetsSubTabId): void {
@@ -45,9 +48,22 @@ export class PresetsTabView extends BaseSettingsSection {
             this.previewComponent.unload();
             this.previewComponent = null;
         }
+        this.tokenEngine.cleanup();
+    }
+
+    private copyToClipboard(text: string, label: string): void {
+        void (async () => {
+            try {
+                await navigator.clipboard.writeText(text);
+                new Notice(`Copied ${label} to clipboard.`);
+            } catch {
+                new Notice('Could not copy to clipboard.');
+            }
+        })();
     }
 
     render(container: HTMLElement): void {
+        this.tokenEngine.updateSettings(this.plugin.settings);
         this.createPillNav<PresetsSubTabId>(
             container,
             'sc-sub-tabs',
@@ -227,7 +243,7 @@ export class PresetsTabView extends BaseSettingsSection {
         }
 
         const starterByName = new Map(opts.getStarters().map(s => [s.name.toLowerCase(), s]));
-        const tokenEngine = opts.isInline ? new StyleTokenEngine(this.plugin.settings) : null;
+        this.tokenEngine.updateSettings(this.plugin.settings);
         const continuousAnim = Boolean(this.plugin.settings.continuousIconAnimation);
 
         filtered.forEach((style) => {
@@ -241,11 +257,11 @@ export class PresetsTabView extends BaseSettingsSection {
                 .join(' ');
 
             const stage = card.createDiv({ cls: `sc-card-stage${opts.isInline ? ' is-inline' : ''}` });
-            if (opts.isInline && tokenEngine) {
+            if (opts.isInline) {
                 stage.appendChild(
                     buildInlineCalloutPill(
                         { from: 0, to: 0, type: style.name, metadata: '', label: displayTitle || 'Label' },
-                        tokenEngine,
+                        this.tokenEngine,
                         continuousAnim
                     )
                 );
@@ -276,54 +292,82 @@ export class PresetsTabView extends BaseSettingsSection {
             });
 
             const starterDefault = starterByName.get(style.name.toLowerCase());
-            const actions = [
+            const actions: BentoActionButtonSpec[] = [
                 {
                     icon: 'line-md-edit',
-                    title: opts.isInline ? 'Edit Inline Pill' : 'Edit Style',
+                    title: opts.isInline ? 'Edit inline pill' : 'Edit style',
                     animated: true,
                     onClick: () => this.host.openStyleEditor(style, actualIndex, opts.isInline)
                 },
                 {
                     icon: 'copy',
-                    title: opts.isInline ? 'Duplicate Inline Pill' : 'Duplicate Style',
+                    title: opts.isInline ? 'Duplicate inline pill' : 'Duplicate style',
                     onClick: () => {
                         void (async () => {
                             opts.ensureItems().push({ ...style, name: `${style.name}-copy` });
                             await this.plugin.saveSettings();
-                            new Notice(`Duplicated "${style.name}"`);
+                            this.plugin.refreshStyleCommands?.();
+                            new Notice(`Duplicated "${style.name}".`);
                             this.host.refresh();
                         })();
                     }
                 },
-                starterDefault && opts.isInline
-                    ? {
-                        icon: 'generative-reset-preferences',
-                        title: 'Reset to Default',
-                        animated: true,
-                        onClick: () => {
-                            void (async () => {
-                                opts.ensureItems()[actualIndex] = { ...starterDefault };
-                                await this.plugin.saveSettings();
-                                new Notice(`Reset "${style.name}" to default`);
-                                this.host.refresh();
-                            })();
-                        }
+                {
+                    icon: 'file-text',
+                    title: opts.isInline ? 'Copy inline pill Markdown' : 'Copy callout Markdown',
+                    onClick: () => {
+                        const md = serializeSingleCalloutMarkdown(
+                            draftFromStyle(style, {
+                                type: style.name,
+                                title: displayTitle || (opts.isInline ? 'Label' : style.name),
+                                content: 'Callout content goes here...'
+                            }),
+                            this.plugin.settings,
+                            { inline: opts.isInline }
+                        );
+                        this.copyToClipboard(md, `"${style.name}" Markdown`);
                     }
-                    : {
-                        icon: 'line-md-trash',
-                        title: opts.isInline ? 'Delete Inline Pill' : 'Delete Style',
-                        animated: true,
-                        danger: true,
-                        onClick: () => {
-                            void (async () => {
-                                opts.ensureItems().splice(actualIndex, 1);
-                                await this.plugin.saveSettings();
-                                new Notice(`Deleted "${style.name}"`);
-                                this.host.refresh();
-                            })();
-                        }
-                    }
+                },
+                {
+                    icon: 'braces',
+                    title: 'Copy JSON',
+                    onClick: () => this.copyToClipboard(JSON.stringify(style, null, 2), `"${style.name}" JSON`)
+                }
             ];
+
+            if (starterDefault) {
+                actions.push({
+                    icon: 'generative-reset-preferences',
+                    title: 'Reset to default',
+                    animated: true,
+                    onClick: () => {
+                        void (async () => {
+                            opts.ensureItems()[actualIndex] = { ...starterDefault };
+                            await this.plugin.saveSettings();
+                            this.plugin.refreshStyleCommands?.();
+                            new Notice(`Reset "${style.name}" to default.`);
+                            this.host.refresh();
+                        })();
+                    }
+                });
+            }
+
+            actions.push({
+                icon: 'line-md-trash',
+                title: opts.isInline ? 'Delete inline pill' : 'Delete style',
+                animated: true,
+                danger: true,
+                onClick: () => {
+                    void (async () => {
+                        opts.ensureItems().splice(actualIndex, 1);
+                        await this.plugin.saveSettings();
+                        this.plugin.refreshStyleCommands?.();
+                        new Notice(`Deleted "${style.name}".`);
+                        this.host.refresh();
+                    })();
+                }
+            });
+
             this.createCardActionBar(metaBar, actions);
         });
     }
@@ -398,45 +442,59 @@ export class PresetsTabView extends BaseSettingsSection {
             info.createEl('code', { cls: 'sc-card-syntax-sm', text: `> [!multi-callout] (${layout.name})` });
 
             const starterDefault = starterLayoutsByName.get(layout.name.toLowerCase());
-            this.createCardActionBar(metaBar, [
+            const layoutActions: BentoActionButtonSpec[] = [
                 {
                     icon: 'line-md-edit',
-                    title: 'Edit Layout',
+                    title: 'Edit layout',
                     animated: true,
                     onClick: () => this.host.openLayoutPresetModal(layout)
                 },
-                starterDefault
-                    ? {
-                        icon: 'generative-reset-preferences',
-                        title: 'Reset to Default',
-                        animated: true,
-                        onClick: () => {
-                            void (async () => {
-                                this.plugin.settings.customLayouts[idx] = {
-                                    ...starterDefault,
-                                    boxes: starterDefault.boxes ? starterDefault.boxes.map(b => ({ ...b })) : undefined
-                                };
-                                await this.plugin.saveSettings();
-                                new Notice(`Reset layout "${layout.name}" to default`);
-                                this.host.refresh();
-                            })();
-                        }
+                {
+                    icon: 'file-text',
+                    title: 'Copy layout Markdown',
+                    onClick: () => this.copyToClipboard(buildLayoutMarkdown(layout), `"${layout.name}" Markdown`)
+                },
+                {
+                    icon: 'braces',
+                    title: 'Copy JSON',
+                    onClick: () => this.copyToClipboard(JSON.stringify(layout, null, 2), `"${layout.name}" JSON`)
+                }
+            ];
+            if (starterDefault) {
+                layoutActions.push({
+                    icon: 'generative-reset-preferences',
+                    title: 'Reset to default',
+                    animated: true,
+                    onClick: () => {
+                        void (async () => {
+                            this.plugin.settings.customLayouts[idx] = {
+                                ...starterDefault,
+                                boxes: starterDefault.boxes ? starterDefault.boxes.map(b => ({ ...b })) : undefined
+                            };
+                            await this.plugin.saveSettings();
+                            this.plugin.refreshStyleCommands?.();
+                            new Notice(`Reset layout "${layout.name}" to default.`);
+                            this.host.refresh();
+                        })();
                     }
-                    : {
-                        icon: 'line-md-trash',
-                        title: 'Delete Layout',
-                        animated: true,
-                        danger: true,
-                        onClick: () => {
-                            void (async () => {
-                                this.plugin.settings.customLayouts.splice(idx, 1);
-                                await this.plugin.saveSettings();
-                                new Notice(`Deleted layout "${layout.name}"`);
-                                this.host.refresh();
-                            })();
-                        }
-                    }
-            ]);
+                });
+            }
+            layoutActions.push({
+                icon: 'line-md-trash',
+                title: 'Delete layout',
+                animated: true,
+                danger: true,
+                onClick: () => {
+                    void (async () => {
+                        this.plugin.settings.customLayouts.splice(idx, 1);
+                        await this.plugin.saveSettings();
+                        this.plugin.refreshStyleCommands?.();
+                        new Notice(`Deleted layout "${layout.name}".`);
+                        this.host.refresh();
+                    })();
+                }
+            });
+            this.createCardActionBar(metaBar, layoutActions);
         });
     }
 

@@ -40,7 +40,7 @@
 Create, customize, and preview callouts in real time before inserting or updating them in your note:
 
 - **Right-click** anywhere in a note (or inside an existing callout / inline pill) → **Callout Studio (Create / Edit)...**
-- **Type `>[!`** for block callouts & dashboard layouts, or **`[!` mid-line** for **Inline Callout Pills** autocomplete.
+- **Type `>[!`** for block callouts & dashboard layouts, or **`[!` mid-line** for **Inline Callout Pills** autocomplete.  (If you have callout studio plugin installed try to disable it because it suppress this function it will be fixed in upcoming version )
 - Or press `Ctrl+P` / `Cmd+P` (**Command Palette**) → **Callout Studio (Create / Edit Single & Multi)**
 
 <table>

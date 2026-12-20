@@ -4,6 +4,7 @@
  */
 
 import { CalloutConfig, CustomLayout, GridConfig, SpecialCalloutsSettings } from './types';
+import { DEFAULT_SETTINGS } from './constants';
 import { StyleTokenEngine } from './core/StyleTokenEngine';
 import { extractMetadata, parseGridLayout } from './parser';
 import { applyListColumns, applyResolvedCalloutStyle } from './rendering/calloutDomApplier';
@@ -78,7 +79,9 @@ export class CalloutProcessor {
     }
 
     private recomputeIndices(): void {
-        this.customLayoutNames = (this.settings.customLayouts || []).map(l => l.name);
+        const savedNames = (this.settings.customLayouts || []).map(l => l.name);
+        const defaultNames = (DEFAULT_SETTINGS.customLayouts || []).map(l => l.name);
+        this.customLayoutNames = Array.from(new Set([...savedNames, ...defaultNames]));
     }
 
     /**
@@ -114,9 +117,8 @@ export class CalloutProcessor {
             const calloutType = calloutEl.getAttribute('data-callout');
 
             if (calloutType === 'multi-callout') {
-                const titleEl = calloutEl.querySelector<HTMLElement>(':scope > .callout-title');
-                if (titleEl) titleEl.addClass('sc-hidden');
-                return;
+                const multiTitleEl = calloutEl.querySelector<HTMLElement>(':scope > .callout-title');
+                if (multiTitleEl) multiTitleEl.addClass('sc-hidden');
             }
 
             const titleEl = calloutEl.querySelector<HTMLElement>(':scope > .callout-title')
@@ -242,6 +244,8 @@ export class CalloutProcessor {
 
             if (config.customLayout) {
                 const layout = (this.settings.customLayouts || []).find(
+                    l => l.name.toLowerCase() === config.customLayout
+                ) || (DEFAULT_SETTINGS.customLayouts || []).find(
                     l => l.name.toLowerCase() === config.customLayout
                 );
                 if (layout) {
@@ -378,6 +382,7 @@ export class CalloutProcessor {
     }
 
     private setupCustomLayoutObserver(calloutEl: HTMLElement): void {
+        if (typeof MutationObserver === 'undefined') return;
         const contentEl = calloutEl.querySelector('.callout-content');
         if (!contentEl) return;
 

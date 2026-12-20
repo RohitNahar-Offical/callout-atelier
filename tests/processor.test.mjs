@@ -154,7 +154,8 @@ describe('CalloutProcessor contract & lifecycle', () => {
 
     test('updateSettings() refreshes customLayoutNames from settings', () => {
         assert.ok(
-            processorSource.includes('this.customLayoutNames = (this.settings.customLayouts || []).map(l => l.name)'),
+            processorSource.includes('this.customLayoutNames = Array.from(new Set([...savedNames, ...defaultNames]))') &&
+            processorSource.includes('(this.settings.customLayouts || []).map(l => l.name)'),
             'updateSettings() should keep customLayoutNames in sync with settings.customLayouts'
         );
     });
@@ -303,6 +304,59 @@ describe('calloutDomApplier behavioral stale-state reset & style application', (
 
             assert.equal(customLayoutCase.wrapper.classList.contains('sc-area-child'), true);
             assert.equal(customLayoutCase.childCallout.classList.contains('sc-area-inner'), true);
+
+            processor.cleanup();
+        } finally {
+            if (!hadNode) delete globalThis.Node;
+            else globalThis.Node = prevNode;
+            if (!hadWindow) delete globalThis.window;
+            else globalThis.window = prevWindow;
+        }
+    });
+
+    test('processCallout applies data-sc-custom-layout and grid areas on multi-callout with (studio-workspace)', () => {
+        const hadNode = Object.prototype.hasOwnProperty.call(globalThis, 'Node');
+        const prevNode = globalThis.Node;
+        const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
+        const prevWindow = globalThis.window;
+        try {
+            globalThis.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
+            globalThis.window = {
+                setTimeout: globalThis.setTimeout.bind(globalThis),
+                clearTimeout: globalThis.clearTimeout.bind(globalThis),
+                requestAnimationFrame: (cb) => { cb(); return 1; }
+            };
+
+            const processor = new CalloutProcessor({ ...DEFAULT_SETTINGS, customLayouts: [] });
+
+            const outer = createMockEl('DIV', ['callout']);
+            outer.setAttribute('data-callout', 'multi-callout');
+            const outerTitle = outer.createDiv({ cls: 'callout-title' });
+            const outerTitleInner = outerTitle.createDiv({ cls: 'callout-title-inner' });
+            outerTitleInner.textContent = '(studio-workspace)';
+            outerTitleInner.childNodes = [];
+            const outerContent = outer.createDiv({ cls: 'callout-content' });
+
+            for (let i = 1; i <= 3; i++) {
+                const child = outerContent.createDiv({ cls: 'callout' });
+                child.setAttribute('data-callout', 'note');
+                const ct = child.createDiv({ cls: 'callout-title' });
+                const cti = ct.createDiv({ cls: 'callout-title-inner' });
+                cti.textContent = `Box ${i}`;
+                cti.childNodes = [];
+                child.createDiv({ cls: 'callout-content' });
+            }
+
+            processor.processCallout(outer);
+
+            assert.equal(outerTitle.classList.contains('sc-hidden'), true);
+            assert.equal(outer.getAttribute('data-sc-custom-layout'), '');
+            assert.equal(outer.getCssProp('--sc-grid-cols'), 'repeat(3, 1fr)');
+            assert.ok(outer.getCssProp('--sc-grid-areas').includes('"area1 area1 area1"'));
+            assert.equal(outerContent.children[0].classList.contains('sc-area-child'), true);
+            assert.equal(outerContent.children[0].getCssProp('--sc-grid-area'), 'area1');
+            assert.equal(outerContent.children[1].getCssProp('--sc-grid-area'), 'area2');
+            assert.equal(outerContent.children[2].getCssProp('--sc-grid-area'), 'area3');
 
             processor.cleanup();
         } finally {

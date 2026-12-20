@@ -1,6 +1,7 @@
 import {
     BG_TINT_OPACITY,
     DEFAULT_CALLOUT_CONFIG,
+    DEFAULT_SETTINGS,
     DEFAULT_STANDARD_STYLES,
     isStandardStyleModified,
     resolveCalloutType
@@ -156,7 +157,9 @@ export class StyleTokenEngine {
         let inlineCfg: CalloutConfig | null = null;
 
         if (metaKey) {
-            const customLayoutNames = (this.settings.customLayouts || []).map(l => l.name);
+            const savedLayoutNames = (this.settings.customLayouts || []).map(l => l.name);
+            const defaultLayoutNames = (DEFAULT_SETTINGS.customLayouts || []).map(l => l.name);
+            const customLayoutNames = Array.from(new Set([...savedLayoutNames, ...defaultLayoutNames]));
             const parsed = parseMetadata(metaKey, standardColors, customColors, customLayoutNames);
             inlineCfg = parsed.config;
             layoutParam = parsed.layoutParam;

@@ -3019,7 +3019,9 @@ var StyleTokenEngine = class {
     let styleParam = null;
     let inlineCfg = null;
     if (metaKey) {
-      const customLayoutNames = (this.settings.customLayouts || []).map((l) => l.name);
+      const savedLayoutNames = (this.settings.customLayouts || []).map((l) => l.name);
+      const defaultLayoutNames = (DEFAULT_SETTINGS.customLayouts || []).map((l) => l.name);
+      const customLayoutNames = Array.from(/* @__PURE__ */ new Set([...savedLayoutNames, ...defaultLayoutNames]));
       const parsed = parseMetadata(metaKey, standardColors, customColors, customLayoutNames);
       inlineCfg = parsed.config;
       layoutParam = parsed.layoutParam;
@@ -3909,7 +3911,9 @@ var CalloutProcessor = class {
     }, 50);
   }
   recomputeIndices() {
-    this.customLayoutNames = (this.settings.customLayouts || []).map((l) => l.name);
+    const savedNames = (this.settings.customLayouts || []).map((l) => l.name);
+    const defaultNames = (DEFAULT_SETTINGS.customLayouts || []).map((l) => l.name);
+    this.customLayoutNames = Array.from(/* @__PURE__ */ new Set([...savedNames, ...defaultNames]));
   }
   /**
    * Updates the settings reference and clears element cache
@@ -3942,9 +3946,8 @@ var CalloutProcessor = class {
     try {
       const calloutType = calloutEl.getAttribute("data-callout");
       if (calloutType === "multi-callout") {
-        const titleEl2 = calloutEl.querySelector(":scope > .callout-title");
-        if (titleEl2) titleEl2.addClass("sc-hidden");
-        return;
+        const multiTitleEl = calloutEl.querySelector(":scope > .callout-title");
+        if (multiTitleEl) multiTitleEl.addClass("sc-hidden");
       }
       const titleEl = calloutEl.querySelector(":scope > .callout-title") || calloutEl.querySelector(".callout-title");
       if (!titleEl) return;
@@ -4041,6 +4044,8 @@ var CalloutProcessor = class {
       }
       if (config.customLayout) {
         const layout = (this.settings.customLayouts || []).find(
+          (l) => l.name.toLowerCase() === config.customLayout
+        ) || (DEFAULT_SETTINGS.customLayouts || []).find(
           (l) => l.name.toLowerCase() === config.customLayout
         );
         if (layout) {
@@ -4160,6 +4165,7 @@ var CalloutProcessor = class {
     this.applyAreasToChildren(content);
   }
   setupCustomLayoutObserver(calloutEl) {
+    if (typeof MutationObserver === "undefined") return;
     const contentEl = calloutEl.querySelector(".callout-content");
     if (!contentEl) return;
     this.disconnectObserver(calloutEl);

@@ -1,4 +1,12 @@
-# Callout Atelier 1.1.0 — Release Notes
+# Callout Atelier 1.1.1 — Release Notes
+
+## ✨ Version 1.1.1 (Architecture Overhaul, Quick Switcher & Contrast Guard)
+- **Quick Callout Switcher & Editor Commands**: Added `QuickCalloutModal` (`FuzzySuggestModal`) for instant switching/insertion across standard types, custom styles, inline pills, and layouts, plus `toggle-callout-fold`, `wrap-selection-callout`, and live command lifecycle cleanup.
+- **Prose-Safe Metadata Autocomplete**: Added `(` metadata key/value autocomplete in `CalloutEditorSuggest`, guarded against prose parentheses and inline code spans.
+- **Studio WCAG Contrast Guard & Copy Markdown**: Added live WCAG contrast badge (`AA` / `Low` / `N/A`) with 1-click **Auto contrast**, **Copy Markdown** buttons in Studio modals and preset cards, and 6-field `StandardStyleEditorModal` + validated Merge/Replace JSON import.
+- **Single-Pass Style Engine & CSS Purge**: Simplified `styles.css` (-37.9% lines) and refactored Studio/Settings modals into modular, unit-testable components while preserving v1.1.0 Markdown syntax and `data.json` compatibility.
+
+---
 
 ## ✨ Version 1.1.0 (Inline Callout Pills & Studio Upgrades)
 

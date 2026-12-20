@@ -1,7 +1,7 @@
 {
 	"id": "callout-atelier",
 	"name": "Callout Atelier",
-	"version": "1.1.0",
+	"version": "1.1.1",
 	"minAppVersion": "1.4.0",
 	"description": "Craft multi-column callout dashboards, inline callout pills, gradients, neon glows, and multi-column lists with one click — all in one visual Studio.",
 	"author": "ROHIT-NAHAR",

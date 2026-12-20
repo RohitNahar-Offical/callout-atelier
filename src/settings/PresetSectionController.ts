@@ -5,7 +5,6 @@ import {
     buildStarterCustomLayouts,
     buildStarterInlinePresets
 } from '../constants';
-import { buildLayoutMarkdown, draftFromStyle, serializeSingleCalloutMarkdown } from '../core/CalloutModel';
 import { StyleTokenEngine } from '../core/StyleTokenEngine';
 import { buildInlineCalloutPill } from '../rendering/InlineCalloutEngine';
 import { CalloutStyle, CustomLayout } from '../types';
@@ -93,7 +92,7 @@ export class PresetsTabView extends BaseSettingsSection {
         studioTipText.appendText(' anywhere in a note or press ');
         studioTipText.createEl('code', { text: 'Ctrl/Cmd + P' });
         studioTipText.appendText(' → ');
-        studioTipText.createEl('code', { text: 'Callout Studio' });
+        studioTipText.createEl('code', { text: 'Callout Atelier' });
         studioTipText.appendText(' to create/edit visually, or type ');
         studioTipText.createEl('code', { text: '>[!' });
         studioTipText.appendText(' for callouts or ');
@@ -313,22 +312,6 @@ export class PresetsTabView extends BaseSettingsSection {
                     }
                 },
                 {
-                    icon: 'file-text',
-                    title: opts.isInline ? 'Copy inline pill Markdown' : 'Copy callout Markdown',
-                    onClick: () => {
-                        const md = serializeSingleCalloutMarkdown(
-                            draftFromStyle(style, {
-                                type: style.name,
-                                title: displayTitle || (opts.isInline ? 'Label' : style.name),
-                                content: 'Callout content goes here...'
-                            }),
-                            this.plugin.settings,
-                            { inline: opts.isInline }
-                        );
-                        this.copyToClipboard(md, `"${style.name}" Markdown`);
-                    }
-                },
-                {
                     icon: 'braces',
                     title: 'Copy JSON',
                     onClick: () => this.copyToClipboard(JSON.stringify(style, null, 2), `"${style.name}" JSON`)
@@ -448,11 +431,6 @@ export class PresetsTabView extends BaseSettingsSection {
                     title: 'Edit layout',
                     animated: true,
                     onClick: () => this.host.openLayoutPresetModal(layout)
-                },
-                {
-                    icon: 'file-text',
-                    title: 'Copy layout Markdown',
-                    onClick: () => this.copyToClipboard(buildLayoutMarkdown(layout), `"${layout.name}" Markdown`)
                 },
                 {
                     icon: 'braces',

@@ -11,6 +11,7 @@ import {
     GRADIENT_MIX_PRESETS,
     GradientMode,
     PaletteEntry,
+    adjustColorForContrast,
     composeGradientCss,
     contrastRatio,
     estimateEffectiveBg,
@@ -677,24 +678,30 @@ export class ColorControls {
         let latestEffectiveBg: string | null = null;
 
         fixBtn.onclick = () => {
-            if (!latestEffectiveBg) return;
-            const readable = pickReadableTextColor(latestEffectiveBg);
-            const candidateLink = readable === '#0f172a' ? '#1d4ed8' : '#93c5fd';
-            const linkContrast = contrastRatio(candidateLink, latestEffectiveBg);
-            const nextLink = linkContrast !== null && linkContrast >= 4.5 ? candidateLink : readable;
+            const effectiveBg = latestEffectiveBg;
+            if (!effectiveBg) return;
+            const stdColors = settings.standardColors || {};
+            const customColors = settings.customColors || [];
+            const fallbackReadable = pickReadableTextColor(effectiveBg);
+            const fallbackLink = fallbackReadable === '#0f172a' ? '#1d4ed8' : '#93c5fd';
 
-            const currentLinkResolved = draft.linkColor
-                ? resolveColor(draft.linkColor, settings.standardColors || {}, settings.customColors || [])
-                : '';
-            const currentLinkRatio = currentLinkResolved
-                ? contrastRatio(currentLinkResolved, latestEffectiveBg)
-                : null;
-            const keepExistingLink = currentLinkRatio !== null && currentLinkRatio >= 4.5;
+            const fixField = (raw: string | undefined, fallback: string): string => {
+                const trimmed = (raw || '').trim();
+                if (!trimmed) return fallback;
+                const resolved = resolveColor(trimmed, stdColors, customColors);
+                const ratio = contrastRatio(resolved, effectiveBg);
+                if (ratio !== null && ratio >= 4.5) return trimmed;
+                return adjustColorForContrast(resolved, effectiveBg, 4.6);
+            };
+
+            const nextText = fixField(draft.textColor, fallbackReadable);
+            const nextTitle = fixField(draft.titleColor, fallbackReadable);
+            const nextLink = fixField(draft.linkColor, fallbackLink);
 
             onAutoFix({
-                textColor: readable,
-                titleColor: readable,
-                linkColor: keepExistingLink ? draft.linkColor : nextLink
+                textColor: nextText,
+                titleColor: nextTitle,
+                linkColor: nextLink
             });
         };
 
@@ -723,15 +730,24 @@ export class ColorControls {
             }
 
             const ratios: number[] = [];
-            const fgRawList = [draft.textColor, draft.titleColor].map(v => (v || '').trim()).filter(Boolean);
-            for (const fgRaw of fgRawList) {
+            const breakdown: string[] = [];
+            const fgFields: Array<[string, string]> = [
+                ['Text', (draft.textColor || '').trim()],
+                ['Title', (draft.titleColor || '').trim()],
+                ['Link', (draft.linkColor || '').trim()]
+            ];
+            for (const [label, fgRaw] of fgFields) {
+                if (!fgRaw) continue;
                 const resolvedFg = resolveColor(fgRaw, stdColors, customColors);
                 const r = contrastRatio(resolvedFg, latestEffectiveBg);
-                if (r !== null) ratios.push(r);
+                if (r !== null) {
+                    ratios.push(r);
+                    breakdown.push(`${label}: ${r.toFixed(1)}:1 (${r >= 4.5 ? 'AA' : 'Low'})`);
+                }
             }
 
             if (ratios.length === 0) {
-                if (fgRawList.length > 0) {
+                if (fgFields.some(([, fgRaw]) => Boolean(fgRaw))) {
                     badge.addClass('is-na');
                     badge.setText('N/A');
                     badge.setAttribute('title', 'Foreground uses an unresolvable CSS keyword or variable.');
@@ -747,19 +763,21 @@ export class ColorControls {
                     return;
                 }
                 ratios.push(fallbackRatio);
+                breakdown.push(`Default text: ${fallbackRatio.toFixed(1)}:1 (${fallbackRatio >= 4.5 ? 'AA' : 'Low'})`);
             }
 
             const minRatio = Math.min(...ratios);
             const formatted = minRatio.toFixed(1);
+            const detail = breakdown.join(' · ');
             if (minRatio >= 4.5) {
                 badge.addClass('is-pass');
                 badge.setText(`AA ${formatted}:1`);
-                badge.setAttribute('title', `Passes WCAG AA normal text contrast (${formatted}:1)`);
+                badge.setAttribute('title', `Passes WCAG AA 4.5:1 — ${detail}`);
                 fixBtn.addClass('sc-hidden');
             } else {
                 badge.addClass('is-warn');
                 badge.setText(`Low ${formatted}:1`);
-                badge.setAttribute('title', `Below WCAG AA 4.5:1 contrast (${formatted}:1). Click Auto contrast to fix.`);
+                badge.setAttribute('title', `Below WCAG AA 4.5:1 — ${detail}. Click Auto contrast to nudge hues for readability.`);
                 fixBtn.removeClass('sc-hidden');
             }
         };

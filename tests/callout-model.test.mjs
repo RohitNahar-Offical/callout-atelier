@@ -29,6 +29,7 @@ const {
     relativeLuminance,
     contrastRatio,
     pickReadableTextColor,
+    adjustColorForContrast,
     estimateEffectiveBg,
     parseGradientCss,
     composeGradientCss,
@@ -284,6 +285,27 @@ describe('colorMath pure WCAG contrast & gradient helpers', () => {
         const onLight = pickReadableTextColor('#fef3c7');
         assert.equal(onLight, '#0f172a');
         assert.ok((contrastRatio(onLight, '#fef3c7') ?? 0) >= 4.5);
+    });
+
+    it('adjustColorForContrast preserves hue and leaves passing colors unchanged', () => {
+        // Already passing -> unchanged
+        const passing = adjustColorForContrast('#38bdf8', '#0f172a');
+        assert.equal(passing.toLowerCase(), '#38bdf8');
+
+        // Low-contrast purple on dark navy -> lightened purple (not flat white/black), >= 4.5:1
+        const adjustedDark = adjustColorForContrast('#4c1d95', '#1e1b4b');
+        assert.ok((contrastRatio(adjustedDark, '#1e1b4b') ?? 0) >= 4.5);
+        assert.notEqual(adjustedDark.toLowerCase(), '#f8fafc');
+        assert.notEqual(adjustedDark.toLowerCase(), '#0f172a');
+        const darkRgb = parseHexColor(adjustedDark);
+        assert.ok(darkRgb && darkRgb.b > darkRgb.g, 'Adjusted purple should preserve cool purple hue');
+
+        // Low-contrast amber on white -> darkened amber (not flat black), >= 4.5:1
+        const adjustedLight = adjustColorForContrast('#fbbf24', '#ffffff');
+        assert.ok((contrastRatio(adjustedLight, '#ffffff') ?? 0) >= 4.5);
+        assert.notEqual(adjustedLight.toLowerCase(), '#0f172a');
+        const lightRgb = parseHexColor(adjustedLight);
+        assert.ok(lightRgb && lightRgb.r > lightRgb.b, 'Adjusted amber should preserve warm hue');
     });
 
     it('estimateEffectiveBg blends BG_TINT_OPACITY over dark/light surfaces, parses rgba() gradients, and returns null for unresolvable CSS keywords', () => {

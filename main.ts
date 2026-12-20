@@ -162,7 +162,7 @@ export default class SpecialCallouts extends Plugin {
             this.app.workspace.on('editor-menu', (menu: Menu, editor: Editor) => {
                 menu.addItem((item) => {
                     item
-                        .setTitle('Callout Studio (Create / Edit)...')
+                        .setTitle('Callout Atelier (Create / Edit)...')
                         .setIcon('layout-grid')
                         .onClick(() => this.openStudioForEditor(editor));
                 });
@@ -206,7 +206,7 @@ export default class SpecialCallouts extends Plugin {
                 const itemEl = menuGroup.createDiv({ cls: 'menu-item sc-callout-studio-menu-item' });
                 const iconEl = itemEl.createDiv({ cls: 'menu-item-icon' });
                 renderUiIcon(iconEl, 'line-md-edit');
-                itemEl.createDiv({ cls: 'menu-item-title', text: 'Edit in Callout Studio' });
+                itemEl.createDiv({ cls: 'menu-item-title', text: 'Edit in Callout Atelier' });
 
                 itemEl.addEventListener('mouseenter', () => {
                     menuEl.querySelectorAll('.menu-item.selected').forEach(el => el.removeClass('selected'));
@@ -275,7 +275,7 @@ export default class SpecialCallouts extends Plugin {
         // Unified Callout Studio (Create / Edit Single & Multi)
         this.addCommand({
             id: 'open-special-callout-studio',
-            name: 'Callout Studio (Create / Edit Single & Multi)...',
+            name: 'Create / Edit Callout (Single & Multi)...',
             editorCallback: (editor) => this.openStudioForEditor(editor)
         });
 

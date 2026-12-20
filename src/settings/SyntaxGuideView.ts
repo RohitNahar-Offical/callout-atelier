@@ -27,7 +27,7 @@ export class SyntaxGuideView extends BaseSettingsSection {
                 ['Quick insert / apply callout style...', 'Fuzzy switcher for standard callouts, custom styles, inline pills, and layouts—works inside existing callouts, on selections, or at the cursor'],
                 ['Toggle callout fold state', 'Cycles none → open (+) → closed (-) on single callouts and nested >> [!type] dashboard panels'],
                 ['Wrap selection in default callout', 'Wraps the active selection or current line in your configured default callout preset in one keystroke'],
-                ['Callout Studio (Create / Edit Single & Multi)...', 'Opens the visual Bento Studio for single callouts, inline pills, or multi-callout grids']
+                ['Create / Edit Callout (Single & Multi)...', 'Opens the visual Bento Studio for single callouts, inline pills, or multi-callout grids']
             ]);
         });
 

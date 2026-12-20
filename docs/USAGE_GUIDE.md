@@ -57,7 +57,7 @@ Release status: [!verified-badge: Done] — see [!tip (neon:cyan): Migration Not
 ```
 
 - **Mid-line `[!` autocomplete**: Type `[!` mid-sentence to insert an inline pill preset, custom style, or standard callout type.
-- **Click-to-edit**: Click any rendered pill in Live Preview to reveal its raw Markdown, or right-click → **Callout Studio (Create / Edit)...** to edit it in **Inline Pill** mode.
+- **Click-to-edit**: Click any rendered pill in Live Preview to reveal its raw Markdown, or right-click → **Callout Atelier (Create / Edit)...** to edit it in **Inline Pill** mode.
 - **Code-safe**: Tokens inside inline code (`` `[!note: x]` ``), fenced code blocks, and Markdown links are automatically skipped.
 - **8 Starter Inline Pill Presets**: `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, `blueprint-ref` — manage them in **Settings → Presets & Palettes → Inline Pills**, or toggle inline pills globally in **Settings → Defaults & Commands**.
 

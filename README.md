@@ -39,9 +39,9 @@
 
 Create, customize, and preview callouts in real time before inserting or updating them in your note:
 
-- **Right-click** anywhere in a note (or inside an existing callout / inline pill) → **Callout Studio (Create / Edit)...**
+- **Right-click** anywhere in a note (or inside an existing callout / inline pill) → **Callout Atelier (Create / Edit)...**
 - **Type `>[!`** for block callouts & dashboard layouts, or **`[!` mid-line** for **Inline Callout Pills** autocomplete.
-- Or press `Ctrl+P` / `Cmd+P` (**Command Palette**) → **Callout Studio (Create / Edit Single & Multi)**
+- Or press `Ctrl+P` / `Cmd+P` (**Command Palette**) → **Callout Atelier (Create / Edit Single & Multi)**
 
 <table>
   <thead>
@@ -98,7 +98,7 @@ Release status: [!verified-badge: Ready] — see [!tip (neon:cyan): Migration No
 ```
 
 - **Mid-Line `[!` Autocomplete**: Type `[!` anywhere inside a line to pick from your Inline Pill presets, custom styles, or standard callout types; inserts `[!name: Label]` with `Label` selected for immediate typing.
-- **Click-to-Edit in Live Preview**: Click any rendered pill in Live Preview to reveal its raw Markdown, or right-click it → **Callout Studio (Create / Edit)...** to open it directly in **Inline Pill** mode.
+- **Click-to-Edit in Live Preview**: Click any rendered pill in Live Preview to reveal its raw Markdown, or right-click it → **Callout Atelier (Create / Edit)...** to open it directly in **Inline Pill** mode.
 
 - **8 Starter Inline Pill Presets**: `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, and `blueprint-ref` — manage, duplicate, or reset them in **Settings → Presets & Palettes → Inline Pills**, and toggle rendering globally under **Settings → Defaults & Commands → Inline Callout Pills**.
 

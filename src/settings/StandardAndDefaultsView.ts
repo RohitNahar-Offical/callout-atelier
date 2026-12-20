@@ -154,7 +154,7 @@ export class DefaultsBentoView extends BaseSettingsSection {
 
         new Setting(defaultsCard)
             .setName('Default Studio Preset')
-            .setDesc('Preset pre-loaded when opening Callout Studio on a new callout')
+            .setDesc('Preset pre-loaded when opening Callout Atelier on a new callout')
             .addDropdown(drop => {
                 const customStyles = this.plugin.settings.customStyles || [];
                 if (customStyles.length > 0) {
@@ -306,7 +306,7 @@ export class DefaultsBentoView extends BaseSettingsSection {
         }
 
         cmdCard.createDiv({
-            text: 'Tip: Right-click anywhere in a note or press Ctrl/Cmd+P → "Callout Studio" to create or edit callouts. Bind hotkeys under Settings → Hotkeys → Callout Atelier.',
+            text: 'Tip: Right-click anywhere in a note or press Ctrl/Cmd+P → "Callout Atelier" to create or edit callouts. Bind hotkeys under Settings → Hotkeys → Callout Atelier.',
             cls: 'sc-settings-inline-note'
         });
     }

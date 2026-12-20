@@ -3404,7 +3404,6 @@ function renderUiIcon(iconEl, iconName) {
     activeSvg.parentElement.replaceChild(fresh, activeSvg);
     activeSvg = fresh;
   };
-  triggerEl.addEventListener("mouseenter", replay, { passive: true });
   triggerEl.addEventListener("click", replay, { passive: true });
   return { svg: activeSvg, isAnimated: true };
 }
@@ -4857,6 +4856,86 @@ function pickReadableTextColor(bg) {
   if (darkRatio === null && lightRatio === null) return "#f8fafc";
   return (darkRatio != null ? darkRatio : 0) >= (lightRatio != null ? lightRatio : 0) ? "#0f172a" : "#f8fafc";
 }
+function rgbToHsl(rgb) {
+  const r = rgb.r / 255;
+  const g = rgb.g / 255;
+  const b = rgb.b / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return { h: h / 6, s, l };
+}
+function hslToRgb(h, s, l) {
+  if (s === 0) {
+    const v = Math.round(l * 255);
+    return { r: v, g: v, b: v };
+  }
+  const hue2rgb = (p2, q2, t) => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p2 + (q2 - p2) * 6 * tt;
+    if (tt < 1 / 2) return q2;
+    if (tt < 2 / 3) return p2 + (q2 - p2) * (2 / 3 - tt) * 6;
+    return p2;
+  };
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  return {
+    r: Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
+    g: Math.round(hue2rgb(p, q, h) * 255),
+    b: Math.round(hue2rgb(p, q, h - 1 / 3) * 255)
+  };
+}
+function searchLightnessForContrast(h, s, startL, goLighter, bgRgb, targetRatio) {
+  var _a, _b;
+  let low = goLighter ? startL : 0;
+  let high = goLighter ? 1 : startL;
+  let bestHex = rgbToHex(hslToRgb(h, s, goLighter ? 1 : 0));
+  let bestRatio = (_a = contrastRatio(bestHex, bgRgb)) != null ? _a : 0;
+  for (let i = 0; i < 16; i++) {
+    const mid = (low + high) / 2;
+    const candidateRgb = hslToRgb(h, s, mid);
+    const candidateRatio = (_b = contrastRatio(candidateRgb, bgRgb)) != null ? _b : 0;
+    if (candidateRatio >= targetRatio) {
+      bestHex = rgbToHex(candidateRgb);
+      bestRatio = candidateRatio;
+      if (goLighter) high = mid;
+      else low = mid;
+    } else {
+      if (goLighter) low = mid;
+      else high = mid;
+    }
+  }
+  return { hex: bestHex, ratio: bestRatio };
+}
+function adjustColorForContrast(fg, bg, targetRatio = 4.6) {
+  var _a, _b;
+  const bgRgb = typeof bg === "string" ? parseHexColor(bg) : bg;
+  if (!bgRgb) return pickReadableTextColor(bg);
+  const fgRgb = parseHexColor(fg);
+  if (!fgRgb) return pickReadableTextColor(bgRgb);
+  const currentRatio = contrastRatio(fgRgb, bgRgb);
+  if (currentRatio !== null && currentRatio >= targetRatio) {
+    return rgbToHex(fgRgb);
+  }
+  const { h, s, l } = rgbToHsl(fgRgb);
+  const lighterEdge = (_a = contrastRatio(hslToRgb(h, s, 1), bgRgb)) != null ? _a : 0;
+  const darkerEdge = (_b = contrastRatio(hslToRgb(h, s, 0), bgRgb)) != null ? _b : 0;
+  const primaryLighter = lighterEdge >= darkerEdge;
+  const first = searchLightnessForContrast(h, s, l, primaryLighter, bgRgb, targetRatio);
+  if (first.ratio >= targetRatio) return first.hex;
+  const second = searchLightnessForContrast(h, s, l, !primaryLighter, bgRgb, targetRatio);
+  if (second.ratio >= targetRatio) return second.hex;
+  return pickReadableTextColor(bgRgb);
+}
 function blendOverSurface(fg, surface) {
   const inv = 1 - fg.a;
   return {
@@ -5519,18 +5598,27 @@ var ColorControls = class {
     fixBtn.createSpan({ text: "Auto contrast" });
     let latestEffectiveBg = null;
     fixBtn.onclick = () => {
-      if (!latestEffectiveBg) return;
-      const readable = pickReadableTextColor(latestEffectiveBg);
-      const candidateLink = readable === "#0f172a" ? "#1d4ed8" : "#93c5fd";
-      const linkContrast = contrastRatio(candidateLink, latestEffectiveBg);
-      const nextLink = linkContrast !== null && linkContrast >= 4.5 ? candidateLink : readable;
-      const currentLinkResolved = draft.linkColor ? resolveColor(draft.linkColor, settings.standardColors || {}, settings.customColors || []) : "";
-      const currentLinkRatio = currentLinkResolved ? contrastRatio(currentLinkResolved, latestEffectiveBg) : null;
-      const keepExistingLink = currentLinkRatio !== null && currentLinkRatio >= 4.5;
+      const effectiveBg = latestEffectiveBg;
+      if (!effectiveBg) return;
+      const stdColors = settings.standardColors || {};
+      const customColors = settings.customColors || [];
+      const fallbackReadable = pickReadableTextColor(effectiveBg);
+      const fallbackLink = fallbackReadable === "#0f172a" ? "#1d4ed8" : "#93c5fd";
+      const fixField = (raw, fallback) => {
+        const trimmed = (raw || "").trim();
+        if (!trimmed) return fallback;
+        const resolved = resolveColor(trimmed, stdColors, customColors);
+        const ratio = contrastRatio(resolved, effectiveBg);
+        if (ratio !== null && ratio >= 4.5) return trimmed;
+        return adjustColorForContrast(resolved, effectiveBg, 4.6);
+      };
+      const nextText = fixField(draft.textColor, fallbackReadable);
+      const nextTitle = fixField(draft.titleColor, fallbackReadable);
+      const nextLink = fixField(draft.linkColor, fallbackLink);
       onAutoFix({
-        textColor: readable,
-        titleColor: readable,
-        linkColor: keepExistingLink ? draft.linkColor : nextLink
+        textColor: nextText,
+        titleColor: nextTitle,
+        linkColor: nextLink
       });
     };
     const update = () => {
@@ -5554,14 +5642,23 @@ var ColorControls = class {
         return;
       }
       const ratios = [];
-      const fgRawList = [draft.textColor, draft.titleColor].map((v) => (v || "").trim()).filter(Boolean);
-      for (const fgRaw of fgRawList) {
+      const breakdown = [];
+      const fgFields = [
+        ["Text", (draft.textColor || "").trim()],
+        ["Title", (draft.titleColor || "").trim()],
+        ["Link", (draft.linkColor || "").trim()]
+      ];
+      for (const [label, fgRaw] of fgFields) {
+        if (!fgRaw) continue;
         const resolvedFg = resolveColor(fgRaw, stdColors, customColors);
         const r = contrastRatio(resolvedFg, latestEffectiveBg);
-        if (r !== null) ratios.push(r);
+        if (r !== null) {
+          ratios.push(r);
+          breakdown.push(`${label}: ${r.toFixed(1)}:1 (${r >= 4.5 ? "AA" : "Low"})`);
+        }
       }
       if (ratios.length === 0) {
-        if (fgRawList.length > 0) {
+        if (fgFields.some(([, fgRaw]) => Boolean(fgRaw))) {
           badge.addClass("is-na");
           badge.setText("N/A");
           badge.setAttribute("title", "Foreground uses an unresolvable CSS keyword or variable.");
@@ -5577,18 +5674,20 @@ var ColorControls = class {
           return;
         }
         ratios.push(fallbackRatio);
+        breakdown.push(`Default text: ${fallbackRatio.toFixed(1)}:1 (${fallbackRatio >= 4.5 ? "AA" : "Low"})`);
       }
       const minRatio = Math.min(...ratios);
       const formatted = minRatio.toFixed(1);
+      const detail = breakdown.join(" \xB7 ");
       if (minRatio >= 4.5) {
         badge.addClass("is-pass");
         badge.setText(`AA ${formatted}:1`);
-        badge.setAttribute("title", `Passes WCAG AA normal text contrast (${formatted}:1)`);
+        badge.setAttribute("title", `Passes WCAG AA 4.5:1 \u2014 ${detail}`);
         fixBtn.addClass("sc-hidden");
       } else {
         badge.addClass("is-warn");
         badge.setText(`Low ${formatted}:1`);
-        badge.setAttribute("title", `Below WCAG AA 4.5:1 contrast (${formatted}:1). Click Auto contrast to fix.`);
+        badge.setAttribute("title", `Below WCAG AA 4.5:1 \u2014 ${detail}. Click Auto contrast to nudge hues for readability.`);
         fixBtn.removeClass("sc-hidden");
       }
     };
@@ -8745,7 +8844,7 @@ var DefaultsBentoView = class extends BaseSettingsSection {
       });
     };
     updateLivePreview(currentDefaultPreset);
-    new import_obsidian11.Setting(defaultsCard).setName("Default Studio Preset").setDesc("Preset pre-loaded when opening Callout Studio on a new callout").addDropdown((drop) => {
+    new import_obsidian11.Setting(defaultsCard).setName("Default Studio Preset").setDesc("Preset pre-loaded when opening Callout Atelier on a new callout").addDropdown((drop) => {
       const customStyles = this.plugin.settings.customStyles || [];
       if (customStyles.length > 0) {
         const customOptGroup = drop.selectEl.createEl("optgroup", { attr: { label: "Saved Styles & Presets" } });
@@ -8864,7 +8963,7 @@ var DefaultsBentoView = class extends BaseSettingsSection {
       renderActiveGroup();
     }
     cmdCard.createDiv({
-      text: 'Tip: Right-click anywhere in a note or press Ctrl/Cmd+P \u2192 "Callout Studio" to create or edit callouts. Bind hotkeys under Settings \u2192 Hotkeys \u2192 Callout Atelier.',
+      text: 'Tip: Right-click anywhere in a note or press Ctrl/Cmd+P \u2192 "Callout Atelier" to create or edit callouts. Bind hotkeys under Settings \u2192 Hotkeys \u2192 Callout Atelier.',
       cls: "sc-settings-inline-note"
     });
   }
@@ -9042,7 +9141,7 @@ var PresetsTabView = class extends BaseSettingsSection {
     studioTipText.appendText(" anywhere in a note or press ");
     studioTipText.createEl("code", { text: "Ctrl/Cmd + P" });
     studioTipText.appendText(" \u2192 ");
-    studioTipText.createEl("code", { text: "Callout Studio" });
+    studioTipText.createEl("code", { text: "Callout Atelier" });
     studioTipText.appendText(" to create/edit visually, or type ");
     studioTipText.createEl("code", { text: ">[!" });
     studioTipText.appendText(" for callouts or ");
@@ -9219,22 +9318,6 @@ var PresetsTabView = class extends BaseSettingsSection {
           }
         },
         {
-          icon: "file-text",
-          title: opts.isInline ? "Copy inline pill Markdown" : "Copy callout Markdown",
-          onClick: () => {
-            const md = serializeSingleCalloutMarkdown(
-              draftFromStyle(style, {
-                type: style.name,
-                title: displayTitle || (opts.isInline ? "Label" : style.name),
-                content: "Callout content goes here..."
-              }),
-              this.plugin.settings,
-              { inline: opts.isInline }
-            );
-            this.copyToClipboard(md, `"${style.name}" Markdown`);
-          }
-        },
-        {
           icon: "braces",
           title: "Copy JSON",
           onClick: () => this.copyToClipboard(JSON.stringify(style, null, 2), `"${style.name}" JSON`)
@@ -9339,11 +9422,6 @@ var PresetsTabView = class extends BaseSettingsSection {
           title: "Edit layout",
           animated: true,
           onClick: () => this.host.openLayoutPresetModal(layout)
-        },
-        {
-          icon: "file-text",
-          title: "Copy layout Markdown",
-          onClick: () => this.copyToClipboard(buildLayoutMarkdown(layout), `"${layout.name}" Markdown`)
         },
         {
           icon: "braces",
@@ -9517,7 +9595,7 @@ var SyntaxGuideView = class extends BaseSettingsSection {
         ["Quick insert / apply callout style...", "Fuzzy switcher for standard callouts, custom styles, inline pills, and layouts\u2014works inside existing callouts, on selections, or at the cursor"],
         ["Toggle callout fold state", "Cycles none \u2192 open (+) \u2192 closed (-) on single callouts and nested >> [!type] dashboard panels"],
         ["Wrap selection in default callout", "Wraps the active selection or current line in your configured default callout preset in one keystroke"],
-        ["Callout Studio (Create / Edit Single & Multi)...", "Opens the visual Bento Studio for single callouts, inline pills, or multi-callout grids"]
+        ["Create / Edit Callout (Single & Multi)...", "Opens the visual Bento Studio for single callouts, inline pills, or multi-callout grids"]
       ]);
     });
     this.createCollapsibleGuideSection(stack, "Colors & Gradients", true, (body) => {
@@ -10824,7 +10902,7 @@ var SpecialCallouts = class extends import_obsidian19.Plugin {
     this.registerEvent(
       this.app.workspace.on("editor-menu", (menu, editor) => {
         menu.addItem((item) => {
-          item.setTitle("Callout Studio (Create / Edit)...").setIcon("layout-grid").onClick(() => this.openStudioForEditor(editor));
+          item.setTitle("Callout Atelier (Create / Edit)...").setIcon("layout-grid").onClick(() => this.openStudioForEditor(editor));
         });
       })
     );
@@ -10856,7 +10934,7 @@ var SpecialCallouts = class extends import_obsidian19.Plugin {
         const itemEl = menuGroup.createDiv({ cls: "menu-item sc-callout-studio-menu-item" });
         const iconEl = itemEl.createDiv({ cls: "menu-item-icon" });
         renderUiIcon(iconEl, "line-md-edit");
-        itemEl.createDiv({ cls: "menu-item-title", text: "Edit in Callout Studio" });
+        itemEl.createDiv({ cls: "menu-item-title", text: "Edit in Callout Atelier" });
         itemEl.addEventListener("mouseenter", () => {
           menuEl.querySelectorAll(".menu-item.selected").forEach((el) => el.removeClass("selected"));
           itemEl.addClass("selected");
@@ -10916,7 +10994,7 @@ var SpecialCallouts = class extends import_obsidian19.Plugin {
   registerCommands() {
     this.addCommand({
       id: "open-special-callout-studio",
-      name: "Callout Studio (Create / Edit Single & Multi)...",
+      name: "Create / Edit Callout (Single & Multi)...",
       editorCallback: (editor) => this.openStudioForEditor(editor)
     });
     this.addCommand({

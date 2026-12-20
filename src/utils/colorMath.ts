@@ -250,6 +250,109 @@ export function pickReadableTextColor(bg: RgbColor | string): '#0f172a' | '#f8fa
     return (darkRatio ?? 0) >= (lightRatio ?? 0) ? '#0f172a' : '#f8fafc';
 }
 
+function rgbToHsl(rgb: RgbColor): { h: number; s: number; l: number } {
+    const r = rgb.r / 255;
+    const g = rgb.g / 255;
+    const b = rgb.b / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    if (max === min) return { h: 0, s: 0, l };
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h: number;
+    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    return { h: h / 6, s, l };
+}
+
+function hslToRgb(h: number, s: number, l: number): RgbColor {
+    if (s === 0) {
+        const v = Math.round(l * 255);
+        return { r: v, g: v, b: v };
+    }
+    const hue2rgb = (p: number, q: number, t: number): number => {
+        let tt = t;
+        if (tt < 0) tt += 1;
+        if (tt > 1) tt -= 1;
+        if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+        if (tt < 1 / 2) return q;
+        if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+        return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    return {
+        r: Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
+        g: Math.round(hue2rgb(p, q, h) * 255),
+        b: Math.round(hue2rgb(p, q, h - 1 / 3) * 255)
+    };
+}
+
+function searchLightnessForContrast(
+    h: number,
+    s: number,
+    startL: number,
+    goLighter: boolean,
+    bgRgb: RgbColor,
+    targetRatio: number
+): { hex: string; ratio: number } {
+    let low = goLighter ? startL : 0;
+    let high = goLighter ? 1 : startL;
+    let bestHex = rgbToHex(hslToRgb(h, s, goLighter ? 1 : 0));
+    let bestRatio = contrastRatio(bestHex, bgRgb) ?? 0;
+
+    for (let i = 0; i < 16; i++) {
+        const mid = (low + high) / 2;
+        const candidateRgb = hslToRgb(h, s, mid);
+        const candidateRatio = contrastRatio(candidateRgb, bgRgb) ?? 0;
+        if (candidateRatio >= targetRatio) {
+            bestHex = rgbToHex(candidateRgb);
+            bestRatio = candidateRatio;
+            if (goLighter) high = mid;
+            else low = mid;
+        } else {
+            if (goLighter) low = mid;
+            else high = mid;
+        }
+    }
+    return { hex: bestHex, ratio: bestRatio };
+}
+
+/**
+ * Adjusts a foreground color's lightness to meet `targetRatio` against `bg` while preserving its hue and saturation.
+ * Leaves colors that already pass untouched. Falls back to `pickReadableTextColor(bg)` only when unresolvable.
+ */
+export function adjustColorForContrast(
+    fg: string,
+    bg: RgbColor | string,
+    targetRatio = 4.6
+): string {
+    const bgRgb = typeof bg === 'string' ? parseHexColor(bg) : bg;
+    if (!bgRgb) return pickReadableTextColor(bg);
+    const fgRgb = parseHexColor(fg);
+    if (!fgRgb) return pickReadableTextColor(bgRgb);
+
+    const currentRatio = contrastRatio(fgRgb, bgRgb);
+    if (currentRatio !== null && currentRatio >= targetRatio) {
+        return rgbToHex(fgRgb);
+    }
+
+    const { h, s, l } = rgbToHsl(fgRgb);
+    const lighterEdge = contrastRatio(hslToRgb(h, s, 1), bgRgb) ?? 0;
+    const darkerEdge = contrastRatio(hslToRgb(h, s, 0), bgRgb) ?? 0;
+    const primaryLighter = lighterEdge >= darkerEdge;
+
+    const first = searchLightnessForContrast(h, s, l, primaryLighter, bgRgb, targetRatio);
+    if (first.ratio >= targetRatio) return first.hex;
+
+    const second = searchLightnessForContrast(h, s, l, !primaryLighter, bgRgb, targetRatio);
+    if (second.ratio >= targetRatio) return second.hex;
+
+    return pickReadableTextColor(bgRgb);
+}
+
 function blendOverSurface(fg: RgbaColor, surface: RgbColor): RgbColor {
     const inv = 1 - fg.a;
     return {

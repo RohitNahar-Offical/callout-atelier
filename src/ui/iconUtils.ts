@@ -136,7 +136,7 @@ function cloneWithScopedSmilIds(template: SVGElement): SVGElement {
 
 /**
  * Renders a UI chrome icon (Settings / Studio) with one-shot animation on load
- * and interactive replay on hover or click over the icon or its parent button/tab/header.
+ * and interactive replay on click over the icon or its parent button/tab/header.
  */
 export function renderUiIcon(iconEl: HTMLElement, iconName: string): RenderNormalizedIconResult {
     let template = uiIconTemplateCache.get(iconName);
@@ -198,7 +198,6 @@ export function renderUiIcon(iconEl: HTMLElement, iconName: string): RenderNorma
         activeSvg = fresh;
     };
 
-    triggerEl.addEventListener('mouseenter', replay, { passive: true });
     triggerEl.addEventListener('click', replay, { passive: true });
 
     return { svg: activeSvg, isAnimated: true };

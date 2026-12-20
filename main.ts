@@ -59,7 +59,7 @@ export default class SpecialCallouts extends Plugin {
         this.registerEditorSuggest(new CalloutEditorSuggest(this.app, () => this.settings));
         this.registerEditorExtension(this.inlineEngine.createEditorExtension());
 
-        // Register markdown post processor for callouts & inline pills
+        // Register markdown post processor for callouts & inline pills (higher priority so inline pills beat third-party tokenizers)
         this.registerMarkdownPostProcessor((element) => {
             if (element.classList?.contains('callout')) {
                 this.processor.processCallout(element);
@@ -69,7 +69,7 @@ export default class SpecialCallouts extends Plugin {
                 this.processor.processCallout(nested[i]);
             }
             this.inlineEngine.processReadingView(element);
-        });
+        }, -100);
 
         // Live Preview (Editing Mode) observer for dynamic CodeMirror 6 widget additions with debounced RAF batching
         const pendingNodes: Set<HTMLElement> = new Set();

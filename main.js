@@ -6869,7 +6869,7 @@ var InlineCalloutEngine = class {
       settings: this.settings,
       version: this.settingsVersion
     });
-    return import_view.ViewPlugin.fromClass(
+    const plugin = import_view.ViewPlugin.fromClass(
       class {
         constructor(view) {
           this.lastSettingsVersion = getSnapshot().version;
@@ -6967,6 +6967,7 @@ var InlineCalloutEngine = class {
         decorations: (v) => v.decorations
       }
     );
+    return import_state.Prec.highest(plugin);
   }
 };
 
@@ -10942,7 +10943,7 @@ var SpecialCallouts = class extends import_obsidian19.Plugin {
         this.processor.processCallout(nested[i]);
       }
       this.inlineEngine.processReadingView(element);
-    });
+    }, -100);
     const pendingNodes = /* @__PURE__ */ new Set();
     let rafId = null;
     const processPendingNodes = () => {

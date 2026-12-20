@@ -1,5 +1,5 @@
 // eslint-disable-next-line import/no-extraneous-dependencies -- Provided by Obsidian runtime (externalized in esbuild)
-import { RangeSetBuilder } from '@codemirror/state';
+import { Prec, RangeSetBuilder } from '@codemirror/state';
 // eslint-disable-next-line import/no-extraneous-dependencies -- Provided by Obsidian runtime (externalized in esbuild)
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from '@codemirror/view';
 import { findInlineCalloutMatches, InlineCalloutMatch } from '../core/InlineCalloutParser';
@@ -172,7 +172,7 @@ export class InlineCalloutEngine {
             version: this.settingsVersion
         });
 
-        return ViewPlugin.fromClass(
+        const plugin = ViewPlugin.fromClass(
             class {
                 decorations: DecorationSet;
                 private lastSettingsVersion = getSnapshot().version;
@@ -289,5 +289,6 @@ export class InlineCalloutEngine {
                 decorations: (v) => v.decorations
             }
         );
+        return Prec.highest(plugin);
     }
 }

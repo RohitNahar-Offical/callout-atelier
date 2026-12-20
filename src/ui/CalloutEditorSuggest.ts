@@ -13,6 +13,7 @@ import { buildLayoutMarkdown } from '../core/CalloutModel';
 import { CursorMetadataContext, getCursorMetadataContext } from '../parser';
 import { CustomLayout, SpecialCalloutsSettings } from '../types';
 import { renderNormalizedIcon } from './iconUtils';
+import { getExternalCalloutTypes } from '../services/externalCallouts';
 
 export { buildLayoutMarkdown };
 
@@ -235,6 +236,19 @@ export class CalloutEditorSuggest extends EditorSuggest<CalloutSuggestionItem> {
                 icon: style.icon || 'pencil',
                 color: style.border || style.bg || '#448aff',
                 badge: 'Standard'
+            });
+        }
+
+        const seenIds = new Set(items.map(i => i.id.toLowerCase()));
+        for (const ext of getExternalCalloutTypes(this.app)) {
+            if (seenIds.has(ext.id)) continue;
+            seenIds.add(ext.id);
+            items.push({
+                kind: 'standard',
+                id: ext.id,
+                icon: ext.icon,
+                color: ext.color,
+                badge: ext.source
             });
         }
 

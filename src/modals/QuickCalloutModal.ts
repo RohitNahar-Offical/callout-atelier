@@ -4,6 +4,7 @@ import {
     applyQuickCalloutSelection,
     buildQuickCalloutItems
 } from '../services/editorActions';
+import { getExternalCalloutTypes } from '../services/externalCallouts';
 import type { SpecialCalloutsSettings } from '../types';
 import { renderNormalizedIcon } from '../ui/iconUtils';
 
@@ -19,6 +20,24 @@ export class QuickCalloutModal extends FuzzySuggestModal<QuickCalloutItem> {
         super(app);
         this.editor = editor;
         this.items = buildQuickCalloutItems(settings);
+        const seenIds = new Set(
+            this.items
+                .filter(i => i.kind !== 'layout')
+                .map(i => i.id.toLowerCase())
+        );
+        for (const ext of getExternalCalloutTypes(app)) {
+            if (seenIds.has(ext.id)) continue;
+            seenIds.add(ext.id);
+            this.items.push({
+                kind: 'standard',
+                id: ext.id,
+                label: ext.label,
+                subtext: `> [!${ext.id}]`,
+                icon: ext.icon,
+                color: ext.color,
+                badge: ext.source
+            });
+        }
         this.setPlaceholder('Type to search callouts, presets, inline pills, or layouts...');
     }
 

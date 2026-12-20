@@ -644,6 +644,10 @@ export class ColorControls {
                 rowHandles.get('textColor')?.setValue(nextColors.textColor);
                 rowHandles.get('titleColor')?.setValue(nextColors.titleColor);
                 rowHandles.get('linkColor')?.setValue(nextColors.linkColor);
+                if (nextColors.iconColor !== undefined) {
+                    draft.iconColor = nextColors.iconColor;
+                    rowHandles.get('iconColor')?.setValue(nextColors.iconColor);
+                }
                 onChange();
                 refreshContrast();
             })
@@ -685,7 +689,7 @@ export class ColorControls {
         cardHead: HTMLElement,
         draft: CalloutDraft,
         settings: SpecialCalloutsSettings,
-        onAutoFix: (next: { textColor: string; titleColor: string; linkColor: string }) => void
+        onAutoFix: (next: { textColor: string; titleColor: string; linkColor: string; iconColor?: string }) => void
     ): () => void {
         const bar = cardHead.createDiv({ cls: 'sc-contrast-bar' });
         const badge = bar.createSpan({ cls: 'sc-contrast-badge is-na', text: 'N/A' });
@@ -720,11 +724,15 @@ export class ColorControls {
             const nextText = fixField(draft.textColor, fallbackReadable);
             const nextTitle = fixField(draft.titleColor, fallbackReadable);
             const nextLink = fixField(draft.linkColor, fallbackLink);
+            const nextIcon = (draft.iconColor || '').trim()
+                ? fixField(draft.iconColor, fallbackReadable)
+                : undefined;
 
             onAutoFix({
                 textColor: nextText,
                 titleColor: nextTitle,
-                linkColor: nextLink
+                linkColor: nextLink,
+                iconColor: nextIcon
             });
         };
 
@@ -757,6 +765,7 @@ export class ColorControls {
             const fgFields: Array<[string, string]> = [
                 ['Text', (draft.textColor || '').trim()],
                 ['Title', (draft.titleColor || '').trim()],
+                ['Icon', (draft.iconColor || '').trim()],
                 ['Link', (draft.linkColor || '').trim()]
             ];
             for (const [label, fgRaw] of fgFields) {

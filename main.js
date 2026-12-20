@@ -5570,13 +5570,17 @@ var ColorControls = class {
     const rowHandles = /* @__PURE__ */ new Map();
     const headEl = colorsCard.querySelector(".sc-bento-card-head");
     const refreshContrast = headEl ? this.mountContrastGuard(headEl, draft, settings, (nextColors) => {
-      var _a, _b, _c;
+      var _a, _b, _c, _d;
       draft.textColor = nextColors.textColor;
       draft.titleColor = nextColors.titleColor;
       draft.linkColor = nextColors.linkColor;
       (_a = rowHandles.get("textColor")) == null ? void 0 : _a.setValue(nextColors.textColor);
       (_b = rowHandles.get("titleColor")) == null ? void 0 : _b.setValue(nextColors.titleColor);
       (_c = rowHandles.get("linkColor")) == null ? void 0 : _c.setValue(nextColors.linkColor);
+      if (nextColors.iconColor !== void 0) {
+        draft.iconColor = nextColors.iconColor;
+        (_d = rowHandles.get("iconColor")) == null ? void 0 : _d.setValue(nextColors.iconColor);
+      }
       onChange();
       refreshContrast();
     }) : () => {
@@ -5640,10 +5644,12 @@ var ColorControls = class {
       const nextText = fixField(draft.textColor, fallbackReadable);
       const nextTitle = fixField(draft.titleColor, fallbackReadable);
       const nextLink = fixField(draft.linkColor, fallbackLink);
+      const nextIcon = (draft.iconColor || "").trim() ? fixField(draft.iconColor, fallbackReadable) : void 0;
       onAutoFix({
         textColor: nextText,
         titleColor: nextTitle,
-        linkColor: nextLink
+        linkColor: nextLink,
+        iconColor: nextIcon
       });
     };
     const update = () => {
@@ -5671,6 +5677,7 @@ var ColorControls = class {
       const fgFields = [
         ["Text", (draft.textColor || "").trim()],
         ["Title", (draft.titleColor || "").trim()],
+        ["Icon", (draft.iconColor || "").trim()],
         ["Link", (draft.linkColor || "").trim()]
       ];
       for (const [label, fgRaw] of fgFields) {
@@ -10224,12 +10231,65 @@ function applyQuickCalloutSelection(editor, item) {
   applyEditPlan(editor, plan);
 }
 
+// src/services/externalCallouts.ts
+function normalizeExternalIcon(raw) {
+  if (!raw) return "message-square";
+  if (typeof raw === "string") return raw.replace(/^lucide-/, "") || "message-square";
+  if (raw.type === "lucide" && typeof raw.value === "string" && raw.value.trim()) {
+    return raw.value.trim().replace(/^lucide-/, "");
+  }
+  return "message-square";
+}
+function getExternalCalloutTypes(app) {
+  var _a, _b, _c, _d, _e;
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  try {
+    const pluginMap = (_a = app.plugins) == null ? void 0 : _a.plugins;
+    const studio = pluginMap == null ? void 0 : pluginMap["callout-studio"];
+    const entries = (_c = (_b = studio == null ? void 0 : studio.registry) == null ? void 0 : _b.getAll) == null ? void 0 : _c.call(_b);
+    if (!Array.isArray(entries)) return out;
+    const isDark = typeof activeDocument !== "undefined" && ((_e = (_d = activeDocument.body) == null ? void 0 : _d.classList) == null ? void 0 : _e.contains("theme-dark"));
+    for (const entry of entries) {
+      const id = ((entry == null ? void 0 : entry.id) || "").trim().toLowerCase();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const color = (isDark ? entry.colorDark : entry.colorLight) || entry.colorDark || entry.colorLight || "#818cf8";
+      out.push({
+        id,
+        label: (entry.displayName || id).trim(),
+        source: "Callout Studio",
+        icon: normalizeExternalIcon(entry.icon),
+        color
+      });
+    }
+  } catch (e) {
+  }
+  return out;
+}
+
 // src/modals/QuickCalloutModal.ts
 var QuickCalloutModal = class extends import_obsidian14.FuzzySuggestModal {
   constructor(app, settings, editor) {
     super(app);
     this.editor = editor;
     this.items = buildQuickCalloutItems(settings);
+    const seenIds = new Set(
+      this.items.filter((i) => i.kind !== "layout").map((i) => i.id.toLowerCase())
+    );
+    for (const ext of getExternalCalloutTypes(app)) {
+      if (seenIds.has(ext.id)) continue;
+      seenIds.add(ext.id);
+      this.items.push({
+        kind: "standard",
+        id: ext.id,
+        label: ext.label,
+        subtext: `> [!${ext.id}]`,
+        icon: ext.icon,
+        color: ext.color,
+        badge: ext.source
+      });
+    }
     this.setPlaceholder("Type to search callouts, presets, inline pills, or layouts...");
   }
   getItems() {
@@ -10449,6 +10509,18 @@ var CalloutEditorSuggest = class extends import_obsidian15.EditorSuggest {
         icon: style.icon || "pencil",
         color: style.border || style.bg || "#448aff",
         badge: "Standard"
+      });
+    }
+    const seenIds = new Set(items.map((i) => i.id.toLowerCase()));
+    for (const ext of getExternalCalloutTypes(this.app)) {
+      if (seenIds.has(ext.id)) continue;
+      seenIds.add(ext.id);
+      items.push({
+        kind: "standard",
+        id: ext.id,
+        icon: ext.icon,
+        color: ext.color,
+        badge: ext.source
       });
     }
     return rankByQuery(items, context.query);

@@ -5,12 +5,23 @@
 /* Multi-callout container - invisible layout wrapper */
 body .callout.callout[data-callout="multi-callout"],
 .markdown-preview-view .callout[data-callout="multi-callout"],
-.markdown-reading-view .callout[data-callout="multi-callout"] {
+.markdown-reading-view .callout[data-callout="multi-callout"],
+.cm-embed-block .callout[data-callout="multi-callout"] {
     background: transparent;
     border: none;
     box-shadow: none;
     padding: 0;
     margin: 0;
+    overflow: visible;
+    height: auto;
+    box-sizing: border-box;
+}
+
+.markdown-source-view.mod-cm6 .cm-embed-block.cm-callout:has(> .callout[data-callout="multi-callout"]),
+.markdown-source-view.mod-cm6 .cm-callout:has(> .callout[data-callout="multi-callout"]) {
+    overflow: visible;
+    height: auto;
+    contain: none;
 }
 
 .markdown-preview-view .callout[data-callout="multi-callout"],
@@ -35,6 +46,7 @@ body .callout.callout[data-callout="multi-callout"]>.callout-content,
     padding: 0;
     margin: 0;
     border: none;
+    overflow: visible;
 }
 
 .callout[data-callout="multi-callout"]>.callout-content>* {
@@ -529,7 +541,8 @@ p.sc-wrapper-p,
 .sc-wrapper-p>.callout {
     flex: 1 1 auto;
     width: 100%;
-    height: 100%;
+    box-sizing: border-box;
+    min-height: 0;
 }
 
 /* Custom visual layout (grid-template-areas) */
@@ -540,14 +553,19 @@ body .callout.callout[data-sc-custom-layout]>.callout-content,
     grid-template-areas: var(--sc-grid-areas);
     gap: 10px;
     align-items: stretch;
+    overflow: visible;
+    height: auto;
 }
 
 .sc-area-child {
     grid-area: var(--sc-grid-area, auto);
     margin: 0;
-    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
+    align-self: stretch;
 }
 
 .sc-area-inner {
@@ -556,7 +574,8 @@ body .callout.callout[data-sc-custom-layout]>.callout-content,
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
-    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
 }
 
 /* Mobile Responsive Grid & Multi-Column List Collapse */

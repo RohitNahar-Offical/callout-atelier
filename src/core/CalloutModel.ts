@@ -3,7 +3,7 @@
  * Single Source of Truth shared by StyleTokenEngine, Studio Modals, Quick Switcher, and unit tests.
  */
 
-import { DEFAULT_STANDARD_STYLES, resolveCalloutType } from '../constants';
+import { DEFAULT_SETTINGS, DEFAULT_STANDARD_STYLES, resolveCalloutType } from '../constants';
 import { extractMetadata, parseGridLayout, parseMetadata, serializeMetadata } from '../parser';
 import {
     CalloutConfig,
@@ -448,7 +448,10 @@ export function applyMetadataToDraft(
     settings?: SpecialCalloutsSettings
 ): CalloutDraft {
     if (!metaStr.trim()) return draft;
-    const layoutNames = (settings?.customLayouts || []).map(l => l.name);
+    const layoutNames = Array.from(new Set([
+        ...(settings?.customLayouts || []).map(l => l.name),
+        ...(DEFAULT_SETTINGS.customLayouts || []).map(l => l.name)
+    ]));
     const parsed = parseMetadata(
         metaStr,
         settings?.standardColors || {},
@@ -507,7 +510,10 @@ export function parseSingleCalloutMarkdown(
     const fold = normalizeCalloutFold(headMatch[3]);
     let rawTitle = headMatch[4] ? headMatch[4].trim() : '';
 
-    const layoutNames = (settings?.customLayouts || []).map(l => l.name);
+    const layoutNames = Array.from(new Set([
+        ...(settings?.customLayouts || []).map(l => l.name),
+        ...(DEFAULT_SETTINGS.customLayouts || []).map(l => l.name)
+    ]));
     let metaStr = pipeMeta;
     const extracted = extractMetadata(rawTitle, layoutNames);
     if (extracted) {
@@ -588,7 +594,10 @@ export function parseMultiCalloutMarkdown(
     settings?: SpecialCalloutsSettings
 ): ParsedMultiCalloutResult | null {
     const lines = markdown.split('\n');
-    const layoutNames = (settings?.customLayouts || []).map(l => l.name);
+    const layoutNames = Array.from(new Set([
+        ...(settings?.customLayouts || []).map(l => l.name),
+        ...(DEFAULT_SETTINGS.customLayouts || []).map(l => l.name)
+    ]));
 
     interface ParsedSubItem {
         type: string;
@@ -662,8 +671,10 @@ export function parseMultiCalloutMarkdown(
     let maxRowsFound = 1;
     let parentBoundsList: ReturnType<typeof parseGridAreasBounds> = [];
 
-    if (parentCustomLayoutName && settings?.customLayouts) {
-        const parentLayout = settings.customLayouts.find(
+    if (parentCustomLayoutName) {
+        const parentLayout = (settings?.customLayouts || []).find(
+            l => l.name.toLowerCase() === parentCustomLayoutName?.toLowerCase()
+        ) || (DEFAULT_SETTINGS.customLayouts || []).find(
             l => l.name.toLowerCase() === parentCustomLayoutName?.toLowerCase()
         );
         if (parentLayout) {

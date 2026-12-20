@@ -358,6 +358,45 @@ describe('calloutDomApplier behavioral stale-state reset & style application', (
             assert.equal(outerContent.children[1].getCssProp('--sc-grid-area'), 'area2');
             assert.equal(outerContent.children[2].getCssProp('--sc-grid-area'), 'area3');
 
+            // Case-insensitive custom layout name matching + clearing stale sc-area-child when removed
+            const mixedProcessor = new CalloutProcessor({
+                ...DEFAULT_SETTINGS,
+                customLayouts: [{
+                    name: 'MyCustomGrid',
+                    cols: 2,
+                    rows: 1,
+                    gridAreas: '"area1 area2"',
+                    boxes: []
+                }]
+            });
+            const mixedOuter = createMockEl('DIV', ['callout']);
+            mixedOuter.setAttribute('data-callout', 'multi-callout');
+            const mixedTitle = mixedOuter.createDiv({ cls: 'callout-title' });
+            const mixedTitleInner = mixedTitle.createDiv({ cls: 'callout-title-inner' });
+            mixedTitleInner.textContent = '(mycustomgrid)';
+            mixedTitleInner.childNodes = [];
+            const mixedContent = mixedOuter.createDiv({ cls: 'callout-content' });
+            const c1 = mixedContent.createDiv({ cls: 'callout' });
+            c1.setAttribute('data-callout', 'note');
+            const c1t = c1.createDiv({ cls: 'callout-title' }).createDiv({ cls: 'callout-title-inner' });
+            c1t.textContent = 'A';
+            c1t.childNodes = [];
+            c1.createDiv({ cls: 'callout-content' });
+
+            mixedProcessor.processCallout(mixedOuter);
+            assert.equal(mixedOuter.getAttribute('data-sc-custom-layout'), '');
+            assert.equal(mixedContent.children[0].classList.contains('sc-area-child'), true);
+            assert.equal(mixedContent.children[0].getCssProp('--sc-grid-area'), 'area1');
+
+            // Remove layout name and reprocess -> stale sc-area-child and --sc-grid-area cleared
+            mixedOuter.removeAttribute('data-sc-meta');
+            mixedTitleInner.textContent = '';
+            mixedProcessor.processCallout(mixedOuter);
+            assert.equal(mixedOuter.getAttribute('data-sc-custom-layout'), null);
+            assert.equal(mixedContent.children[0].classList.contains('sc-area-child'), false);
+            assert.equal(mixedContent.children[0].getCssProp('--sc-grid-area'), '');
+
+            mixedProcessor.cleanup();
             processor.cleanup();
         } finally {
             if (!hadNode) delete globalThis.Node;

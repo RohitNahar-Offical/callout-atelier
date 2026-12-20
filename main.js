@@ -1220,7 +1220,7 @@ function parseMetadata(content, standardColors, customColors, customLayoutNames 
     if (!styleParam) styleParam = null;
   }
   const resolve = (val) => resolveColor(val, standardColors, customColors);
-  const customLayoutSet = customLayoutNames.length > 0 ? new Set(customLayoutNames) : null;
+  const customLayoutSet = customLayoutNames.length > 0 ? new Set(customLayoutNames.map((l) => l.toLowerCase())) : null;
   for (let i = 0; i < params.length; i++) {
     const pair = params[i];
     const loweredPair = pair.trim().toLowerCase();
@@ -2539,7 +2539,10 @@ function mergeCalloutStyleIntoConfig(target, style, standardColors, customColors
 }
 function applyMetadataToDraft(draft, metaStr, settings) {
   if (!metaStr.trim()) return draft;
-  const layoutNames = ((settings == null ? void 0 : settings.customLayouts) || []).map((l) => l.name);
+  const layoutNames = Array.from(/* @__PURE__ */ new Set([
+    ...((settings == null ? void 0 : settings.customLayouts) || []).map((l) => l.name),
+    ...(DEFAULT_SETTINGS.customLayouts || []).map((l) => l.name)
+  ]));
   const parsed = parseMetadata(
     metaStr,
     (settings == null ? void 0 : settings.standardColors) || {},
@@ -2586,7 +2589,10 @@ function parseSingleCalloutMarkdown(markdown, settings) {
   const pipeMeta = headMatch[2] ? headMatch[2].trim() : "";
   const fold = normalizeCalloutFold(headMatch[3]);
   let rawTitle = headMatch[4] ? headMatch[4].trim() : "";
-  const layoutNames = ((settings == null ? void 0 : settings.customLayouts) || []).map((l) => l.name);
+  const layoutNames = Array.from(/* @__PURE__ */ new Set([
+    ...((settings == null ? void 0 : settings.customLayouts) || []).map((l) => l.name),
+    ...(DEFAULT_SETTINGS.customLayouts || []).map((l) => l.name)
+  ]));
   let metaStr = pipeMeta;
   const extracted = extractMetadata(rawTitle, layoutNames);
   if (extracted) {
@@ -2632,7 +2638,10 @@ ${body}`;
 function parseMultiCalloutMarkdown(markdown, settings) {
   var _a;
   const lines = markdown.split("\n");
-  const layoutNames = ((settings == null ? void 0 : settings.customLayouts) || []).map((l) => l.name);
+  const layoutNames = Array.from(/* @__PURE__ */ new Set([
+    ...((settings == null ? void 0 : settings.customLayouts) || []).map((l) => l.name),
+    ...(DEFAULT_SETTINGS.customLayouts || []).map((l) => l.name)
+  ]));
   const items = [];
   let currentItem = null;
   let parentCustomLayoutName = null;
@@ -2692,8 +2701,10 @@ function parseMultiCalloutMarkdown(markdown, settings) {
   let maxColsFound = 1;
   let maxRowsFound = 1;
   let parentBoundsList = [];
-  if (parentCustomLayoutName && (settings == null ? void 0 : settings.customLayouts)) {
-    const parentLayout = settings.customLayouts.find(
+  if (parentCustomLayoutName) {
+    const parentLayout = ((settings == null ? void 0 : settings.customLayouts) || []).find(
+      (l) => l.name.toLowerCase() === (parentCustomLayoutName == null ? void 0 : parentCustomLayoutName.toLowerCase())
+    ) || (DEFAULT_SETTINGS.customLayouts || []).find(
       (l) => l.name.toLowerCase() === (parentCustomLayoutName == null ? void 0 : parentCustomLayoutName.toLowerCase())
     );
     if (parentLayout) {
@@ -4052,6 +4063,8 @@ var CalloutProcessor = class {
           this.applyCustomLayoutAreas(calloutEl, layout);
           calloutEl.setAttribute("data-sc-styled", "true");
         }
+      } else if (calloutType === "multi-callout") {
+        this.clearCustomLayoutAreas(calloutEl);
       }
     } catch (error) {
       console.error("Special Callouts: Error processing callout", error);
@@ -4185,6 +4198,22 @@ var CalloutProcessor = class {
     observer.observe(contentEl, { childList: true });
     this.observers.set(calloutEl, observer);
     this.activeObservers.add(observer);
+  }
+  clearCustomLayoutAreas(calloutEl) {
+    const content = calloutEl.querySelector(".callout-content");
+    if (!content) return;
+    const children = content.children;
+    for (let i = 0; i < children.length; i++) {
+      const el = children[i];
+      if (el.classList.contains("sc-area-child")) {
+        el.removeClass("sc-area-child");
+        el.setCssProps({ "--sc-grid-area": "" });
+        const innerCallout = el.classList.contains("callout") ? el : el.querySelector(".callout");
+        if (innerCallout && !el.classList.contains("sc-grid-item-wrapper")) {
+          innerCallout.removeClass("sc-area-inner");
+        }
+      }
+    }
   }
   applyAreasToChildren(contentEl) {
     var _a;

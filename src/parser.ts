@@ -179,7 +179,7 @@ export function parseMetadata(
 
     // Color resolver helper
     const resolve = (val: string) => resolveColor(val, standardColors, customColors);
-    const customLayoutSet = customLayoutNames.length > 0 ? new Set(customLayoutNames) : null;
+    const customLayoutSet = customLayoutNames.length > 0 ? new Set(customLayoutNames.map(l => l.toLowerCase())) : null;
 
     for (let i = 0; i < params.length; i++) {
         const pair = params[i];

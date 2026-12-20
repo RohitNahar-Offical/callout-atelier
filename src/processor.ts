@@ -252,6 +252,8 @@ export class CalloutProcessor {
                     this.applyCustomLayoutAreas(calloutEl, layout);
                     calloutEl.setAttribute('data-sc-styled', 'true');
                 }
+            } else if (calloutType === 'multi-callout') {
+                this.clearCustomLayoutAreas(calloutEl);
             }
         } catch (error) {
             console.error('Special Callouts: Error processing callout', error);
@@ -405,6 +407,23 @@ export class CalloutProcessor {
         observer.observe(contentEl, { childList: true });
         this.observers.set(calloutEl, observer);
         this.activeObservers.add(observer);
+    }
+
+    private clearCustomLayoutAreas(calloutEl: HTMLElement): void {
+        const content = calloutEl.querySelector<HTMLElement>('.callout-content');
+        if (!content) return;
+        const children = content.children;
+        for (let i = 0; i < children.length; i++) {
+            const el = children[i] as HTMLElement;
+            if (el.classList.contains('sc-area-child')) {
+                el.removeClass('sc-area-child');
+                el.setCssProps({ '--sc-grid-area': '' });
+                const innerCallout = el.classList.contains('callout') ? el : el.querySelector<HTMLElement>('.callout');
+                if (innerCallout && !el.classList.contains('sc-grid-item-wrapper')) {
+                    innerCallout.removeClass('sc-area-inner');
+                }
+            }
+        }
     }
 
     private applyAreasToChildren(contentEl: HTMLElement): void {

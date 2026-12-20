@@ -122,74 +122,74 @@ body .callout.callout[data-link-color] .callout-content a.external-link:hover {
    ===================================================== */
 
 /* Background color */
-.callout[data-sc-bg] {
-    background-color: var(--sc-bg-color);
+body .callout.callout[data-sc-bg] {
+    background-color: var(--sc-bg-color) !important;
 }
 
 /* Text color */
-.callout[data-sc-text]>.callout-content {
-    color: var(--sc-text-color);
+body .callout.callout[data-sc-text]>.callout-content {
+    color: var(--sc-text-color) !important;
 }
 
 /* Title + icon color.
    The icon needs more than the container's colour: Obsidian's .svg-icon rule sets a colour
    on the SVG itself, so the SVG never inherits from .callout-icon. Setting --icon-color and
    targeting .svg-icon directly is what actually recolours it. */
-.callout[data-sc-title-color]>.callout-title {
-    color: var(--sc-title-color);
+body .callout.callout[data-sc-title-color]>.callout-title {
+    color: var(--sc-title-color) !important;
 }
 
-.callout[data-sc-title-color]>.callout-title .callout-icon,
-.callout[data-sc-title-color]>.callout-title .callout-icon .svg-icon {
-    color: var(--sc-title-color);
+body .callout.callout[data-sc-title-color]>.callout-title .callout-icon,
+body .callout.callout[data-sc-title-color]>.callout-title .callout-icon .svg-icon {
+    color: var(--sc-title-color) !important;
     --icon-color: var(--sc-title-color);
 }
 
 /* Separate icon colour. Declared after the title rule so icon-color: wins when both are set. */
-.callout[data-sc-icon-color]>.callout-title .callout-icon,
-.callout[data-sc-icon-color]>.callout-title .callout-icon .svg-icon {
-    color: var(--sc-icon-color);
+body .callout.callout[data-sc-icon-color]>.callout-title .callout-icon,
+body .callout.callout[data-sc-icon-color]>.callout-title .callout-icon .svg-icon {
+    color: var(--sc-icon-color) !important;
     --icon-color: var(--sc-icon-color);
 }
 
 /* Border: none */
 body .callout.callout[data-sc-no-border] {
-    border: none;
+    border: none !important;
 }
 
 /* Border: custom (all sides) */
 body .callout.callout[data-sc-border] {
-    border: var(--sc-border);
+    border: var(--sc-border) !important;
 }
 
 /* Border width override */
 body .callout.callout[data-sc-bw] {
-    border-width: var(--sc-border-width);
+    border-width: var(--sc-border-width) !important;
 }
 
 /* Border style override */
 body .callout.callout[data-sc-bs] {
-    border-style: var(--sc-border-style);
+    border-style: var(--sc-border-style) !important;
 }
 
 /* Border radius + clip */
 body .callout.callout[data-sc-radius] {
-    border-radius: var(--sc-radius);
+    border-radius: var(--sc-radius) !important;
     overflow: hidden;
 }
 
 /* Font family override */
-.callout[data-sc-font] {
-    font-family: var(--sc-font-family);
+body .callout.callout[data-sc-font] {
+    font-family: var(--sc-font-family) !important;
 }
 
 /* Font size override */
-.callout[data-sc-fontsize] {
-    font-size: var(--sc-font-size);
+body .callout.callout[data-sc-fontsize] {
+    font-size: var(--sc-font-size) !important;
 }
 
-.callout[data-sc-fontsize]>.callout-title {
-    font-size: 1em;
+body .callout.callout[data-sc-fontsize]>.callout-title {
+    font-size: 1em !important;
 }
 
 /* Spanned Grid Items */
@@ -289,8 +289,9 @@ body .callout .callout-title .callout-icon.sc-has-animated-icon svg animateMotio
 }
 
 /* Gradient background */
-.callout[data-sc-gradient] {
-    background: var(--sc-gradient);
+body .callout.callout[data-sc-gradient] {
+    background: var(--sc-gradient) !important;
+    background-image: var(--sc-gradient) !important;
     color: var(--text-normal);
 }
 
@@ -300,12 +301,12 @@ body .callout.callout[data-sc-neon],
 .markdown-preview-view .callout.callout[data-sc-neon],
 .cm-embed-block .callout.callout[data-sc-neon],
 .sc-live-callout[data-sc-neon] {
-    box-shadow: var(--sc-neon-shadow);
+    box-shadow: var(--sc-neon-shadow) !important;
 }
 
 body .callout.callout[data-sc-neon]:not([data-sc-border]):not([data-sc-no-border]),
 .sc-live-callout[data-sc-neon]:not([data-sc-border]):not([data-sc-no-border]) {
-    border: var(--sc-neon-border);
+    border: var(--sc-neon-border) !important;
 }
 
 .markdown-source-view.mod-cm6 .cm-embed-block.cm-callout[data-sc-neon-host],

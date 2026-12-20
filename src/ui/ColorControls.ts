@@ -91,10 +91,12 @@ function lookupPaletteColor(raw: string, palette?: PaletteEntry[]): string {
 export class ColorControls {
     private activeBoardHost: HTMLElement | null = null;
     private activeSwatchBtn: HTMLElement | null = null;
+    private activeBoardSync: ((val: string) => void) | null = null;
 
     resetActiveBoardRefs(): void {
         this.activeBoardHost = null;
         this.activeSwatchBtn = null;
+        this.activeBoardSync = null;
     }
 
     closeCurrentBoard(): void {
@@ -107,6 +109,7 @@ export class ColorControls {
             this.activeSwatchBtn.removeClass('is-open');
             this.activeSwatchBtn = null;
         }
+        this.activeBoardSync = null;
     }
 
     private scrollBoardIntoView(boardEl: HTMLElement): void {
@@ -127,7 +130,7 @@ export class ColorControls {
             onClose?: () => void;
             onPick: (val: string) => void;
         }
-    ): void {
+    ): (val: string) => void {
         if (opts.heading) {
             const bar = boardHost.createDiv({ cls: 'sc-vcp-head' });
             bar.createSpan({ text: opts.heading, cls: 'sc-vcp-head-title' });
@@ -214,6 +217,17 @@ export class ColorControls {
                 };
             });
         }
+
+        return (nextVal: string) => {
+            const resolved = lookupPaletteColor(nextVal, opts.palette);
+            const nextHex = /^#[0-9a-fA-F]{6}$/.test(resolved) ? resolved : opts.defaultColor;
+            const nextHsv = hexToHsv(nextHex);
+            hsv.h = nextHsv.h;
+            hsv.s = nextHsv.s;
+            hsv.v = nextHsv.v;
+            hueSlider.value = String(hsv.h);
+            syncBoardVisuals();
+        };
     }
 
     createCompactColorRow(parent: HTMLElement, opts: CompactColorRowOptions): CompactColorRowHandle {
@@ -261,7 +275,7 @@ export class ColorControls {
             this.activeBoardHost = boardHost;
             this.activeSwatchBtn = swatchBtn;
 
-            this.renderVisualColorBoard(boardHost, {
+            this.activeBoardSync = this.renderVisualColorBoard(boardHost, {
                 value: textInput.value,
                 defaultColor: opts.defaultColor,
                 palette: opts.palette,
@@ -279,12 +293,18 @@ export class ColorControls {
         textInput.addEventListener('input', () => {
             const v = textInput.value.trim();
             setSwatch(v);
+            if (this.activeSwatchBtn === swatchBtn) {
+                this.activeBoardSync?.(v);
+            }
             opts.onChange(v);
         });
 
         clearBtn.onclick = () => {
             textInput.value = '';
             setSwatch('');
+            if (this.activeSwatchBtn === swatchBtn) {
+                this.activeBoardSync?.('');
+            }
             opts.onChange('');
         };
 
@@ -293,6 +313,9 @@ export class ColorControls {
             setValue: (val: string) => {
                 textInput.value = val;
                 setSwatch(val);
+                if (this.activeSwatchBtn === swatchBtn) {
+                    this.activeBoardSync?.(val);
+                }
             }
         };
     }

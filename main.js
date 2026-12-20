@@ -5106,10 +5106,12 @@ var ColorControls = class {
   constructor() {
     this.activeBoardHost = null;
     this.activeSwatchBtn = null;
+    this.activeBoardSync = null;
   }
   resetActiveBoardRefs() {
     this.activeBoardHost = null;
     this.activeSwatchBtn = null;
+    this.activeBoardSync = null;
   }
   closeCurrentBoard() {
     if (this.activeBoardHost) {
@@ -5121,6 +5123,7 @@ var ColorControls = class {
       this.activeSwatchBtn.removeClass("is-open");
       this.activeSwatchBtn = null;
     }
+    this.activeBoardSync = null;
   }
   scrollBoardIntoView(boardEl) {
     var _a;
@@ -5209,6 +5212,16 @@ var ColorControls = class {
         };
       });
     }
+    return (nextVal) => {
+      const resolved = lookupPaletteColor(nextVal, opts.palette);
+      const nextHex = /^#[0-9a-fA-F]{6}$/.test(resolved) ? resolved : opts.defaultColor;
+      const nextHsv = hexToHsv(nextHex);
+      hsv.h = nextHsv.h;
+      hsv.s = nextHsv.s;
+      hsv.v = nextHsv.v;
+      hueSlider.value = String(hsv.h);
+      syncBoardVisuals();
+    };
   }
   createCompactColorRow(parent, opts) {
     var _a;
@@ -5248,7 +5261,7 @@ var ColorControls = class {
       swatchBtn.addClass("is-open");
       this.activeBoardHost = boardHost;
       this.activeSwatchBtn = swatchBtn;
-      this.renderVisualColorBoard(boardHost, {
+      this.activeBoardSync = this.renderVisualColorBoard(boardHost, {
         value: textInput.value,
         defaultColor: opts.defaultColor,
         palette: opts.palette,
@@ -5263,20 +5276,32 @@ var ColorControls = class {
       this.scrollBoardIntoView(boardHost);
     };
     textInput.addEventListener("input", () => {
+      var _a2;
       const v = textInput.value.trim();
       setSwatch(v);
+      if (this.activeSwatchBtn === swatchBtn) {
+        (_a2 = this.activeBoardSync) == null ? void 0 : _a2.call(this, v);
+      }
       opts.onChange(v);
     });
     clearBtn.onclick = () => {
+      var _a2;
       textInput.value = "";
       setSwatch("");
+      if (this.activeSwatchBtn === swatchBtn) {
+        (_a2 = this.activeBoardSync) == null ? void 0 : _a2.call(this, "");
+      }
       opts.onChange("");
     };
     return {
       textInput,
       setValue: (val) => {
+        var _a2;
         textInput.value = val;
         setSwatch(val);
+        if (this.activeSwatchBtn === swatchBtn) {
+          (_a2 = this.activeBoardSync) == null ? void 0 : _a2.call(this, val);
+        }
       }
     };
   }

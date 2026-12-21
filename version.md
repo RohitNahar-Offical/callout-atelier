@@ -1,4 +1,10 @@
-# Callout Atelier 1.1.1 — What's New
+# Callout Atelier 1.1.2 — What's New
+
+## Version 1.1.2
+
+- **Verified Release Builds**: Added CSS lint dependencies and clean CI test fallbacks so automated builds and cryptographic asset attestations run smoothly.
+
+---
 
 ## Version 1.1.1
 

@@ -279,7 +279,7 @@ export class MultiColumnBuilderModal extends BaseScModal {
         contentEl.addClass('special-callouts-ui', 'sc-bento-shell');
         this.closeSuggesters();
 
-        const titleText = this.isEditingExisting ? 'Edit dashboard' : 'Callout Studio';
+        const titleText = this.isEditingExisting ? 'Edit dashboard' : 'Callout Atelier';
         const badgeText = this.isEditingExisting
             ? 'Editing existing'
             : (this.presetLayoutName ? `Preset: ${this.presetLayoutName}` : undefined);

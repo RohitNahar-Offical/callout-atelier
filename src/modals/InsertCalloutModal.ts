@@ -128,7 +128,7 @@ export class InsertCalloutModal extends BaseScModal {
             icon: this.draft.iconName || 'line-md-compass-loop',
             title: this.isEditingExisting
                 ? (this.isInlineMode ? 'Edit inline pill' : 'Edit callout')
-                : (this.isInlineMode ? 'Inline callout pill' : 'Callout Studio'),
+                : (this.isInlineMode ? 'Inline callout pill' : 'Callout Atelier'),
             subtitle: this.isInlineMode
                 ? `Inline: [!${this.draft.type}: ${this.draft.title || 'Label'}]`
                 : `Type: [!${this.draft.type}]`,

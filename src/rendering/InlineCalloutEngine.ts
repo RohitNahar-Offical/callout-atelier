@@ -110,11 +110,60 @@ export class InlineCalloutEngine {
     }
 
     /**
+     * Unwraps `#hex` `<a class="tag">` elements that Obsidian's Reading View parser creates
+     * inside inline pill metadata (e.g. `gradient:linear-gradient(135deg, #421925, #00231f)`),
+     * merging adjacent text nodes so `findInlineCalloutMatches` sees the complete pill token.
+     */
+    private coalesceHexTagLinks(rootEl: HTMLElement): void {
+        const tagLinks = rootEl.querySelectorAll<HTMLAnchorElement>('a.tag');
+        if (tagLinks.length === 0) return;
+
+        const parentsToNormalize = new Set<Node>();
+        const doc = rootEl.ownerDocument;
+
+        for (let i = 0; i < tagLinks.length; i++) {
+            const tagEl = tagLinks[i];
+            if (tagEl.closest('code, pre, textarea, .sc-inline-callout')) continue;
+            const tagText = (tagEl.textContent || '').trim();
+            if (!/^#[0-9a-fA-F]{3,8}$/.test(tagText)) continue;
+
+            const parent = tagEl.parentNode;
+            if (!parent) continue;
+
+            // Only unwrap if this #hex tag sits inside an open `[!...]` inline callout sequence
+            let prevText = '';
+            let prev: Node | null = tagEl.previousSibling;
+            while (prev) {
+                prevText = (prev.textContent || '') + prevText;
+                prev = prev.previousSibling;
+            }
+            const lastOpen = prevText.lastIndexOf('[!');
+            const lastClose = prevText.lastIndexOf(']');
+            if (lastOpen === -1 || lastClose > lastOpen) continue;
+
+            let nextText = '';
+            let next: Node | null = tagEl.nextSibling;
+            while (next) {
+                nextText += next.textContent || '';
+                next = next.nextSibling;
+            }
+            if (!nextText.includes(']')) continue;
+
+            parent.replaceChild(doc.createTextNode(tagText), tagEl);
+            parentsToNormalize.add(parent);
+        }
+
+        parentsToNormalize.forEach((p) => p.normalize());
+    }
+
+    /**
      * Reading View post-processor: walks text nodes once, skipping code/link elements.
      */
     processReadingView(rootEl: HTMLElement): void {
         if (this.settings.enableInlineCallouts === false) return;
         if (!rootEl.textContent || !rootEl.textContent.includes('[!')) return;
+
+        this.coalesceHexTagLinks(rootEl);
 
         const doc = rootEl.ownerDocument;
         const walker = doc.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {

@@ -15,6 +15,7 @@ export class AnimatedIconController {
     private readonly svgTemplates = new WeakMap<SVGElement, SVGElement>();
     private readonly svgVisibilityState = new WeakMap<SVGElement, 'initial-detached' | 'initial-connected' | 'visible' | 'offscreen'>();
     private readonly iconResetObservers = new WeakMap<HTMLElement, MutationObserver>();
+    private readonly iconObserverRefs = new Map<MutationObserver, WeakRef<HTMLElement>>();
     private hasTrackedAnimatedIcons = false;
 
     constructor(
@@ -68,10 +69,14 @@ export class AnimatedIconController {
         this.allPendingTimeouts.add(timerId);
 
         if (typeof MutationObserver !== 'undefined') {
+            if (this.iconObserverRefs.size > 32) {
+                this.pruneDisconnectedIconObservers();
+            }
             const existingObserver = this.iconResetObservers.get(iconEl);
             if (existingObserver) {
                 existingObserver.disconnect();
                 this.activeObservers.delete(existingObserver);
+                this.iconObserverRefs.delete(existingObserver);
                 this.iconResetObservers.delete(iconEl);
             }
 
@@ -85,6 +90,7 @@ export class AnimatedIconController {
                 if (!targetEl || !targetEl.isConnected) {
                     observer.disconnect();
                     this.activeObservers.delete(observer);
+                    this.iconObserverRefs.delete(observer);
                     return;
                 }
                 const currentSvg = targetEl.querySelector('svg');
@@ -102,6 +108,7 @@ export class AnimatedIconController {
                 if (burstCount > 5) {
                     observer.disconnect();
                     this.activeObservers.delete(observer);
+                    this.iconObserverRefs.delete(observer);
                     this.iconResetObservers.delete(targetEl);
                     return;
                 }
@@ -112,8 +119,20 @@ export class AnimatedIconController {
             });
 
             this.iconResetObservers.set(iconEl, observer);
+            this.iconObserverRefs.set(observer, iconRef);
             this.activeObservers.add(observer);
             observer.observe(iconEl, { childList: true });
+        }
+    }
+
+    private pruneDisconnectedIconObservers(): void {
+        for (const [observer, ref] of this.iconObserverRefs) {
+            const el = ref.deref();
+            if (!el || !el.isConnected) {
+                observer.disconnect();
+                this.activeObservers.delete(observer);
+                this.iconObserverRefs.delete(observer);
+            }
         }
     }
 
@@ -122,6 +141,7 @@ export class AnimatedIconController {
         if (existingObserver) {
             existingObserver.disconnect();
             this.activeObservers.delete(existingObserver);
+            this.iconObserverRefs.delete(existingObserver);
             this.iconResetObservers.delete(iconEl);
         }
     }
@@ -131,6 +151,11 @@ export class AnimatedIconController {
             this.animatedSvgObserver.disconnect();
             this.animatedSvgObserver = null;
         }
+        for (const observer of this.iconObserverRefs.keys()) {
+            observer.disconnect();
+            this.activeObservers.delete(observer);
+        }
+        this.iconObserverRefs.clear();
         this.hasTrackedAnimatedIcons = false;
     }
 

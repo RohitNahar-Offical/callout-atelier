@@ -134,7 +134,7 @@ export class SpecialCalloutsSettingTab extends PluginSettingTab {
         const tabs: ReadonlyArray<{ id: SettingsTabId; label: string; icon: string }> = [
             { id: 'presets', label: 'Presets & Palettes', icon: 'line-md-paint-drop-half-filled' },
             { id: 'general', label: 'Defaults & Commands', icon: 'line-md-cog-loop' },
-            { id: 'guide', label: 'Syntax Guide', icon: 'line-md-text-box-multiple' }
+            { id: 'guide', label: 'Plugin Guide', icon: 'book-open' }
         ];
         for (const item of tabs) {
             const btn = nav.createEl('button', {

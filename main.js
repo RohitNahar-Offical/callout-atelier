@@ -653,6 +653,95 @@ var STARTER_INLINE_PRESETS = [
     borderWidth: "1.5px",
     borderStyle: "dashed",
     borderRadius: "6px"
+  },
+  {
+    name: "key-term",
+    bg: "#172554",
+    border: "#60a5fa",
+    titleColor: "#dbeafe",
+    text: "#eff6ff",
+    link: "#93c5fd",
+    icon: "book-open",
+    iconColor: "#60a5fa",
+    fontSize: 2,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderRadius: "999px"
+  },
+  {
+    name: "action-item",
+    bg: "#422006",
+    border: "#f59e0b",
+    titleColor: "#fef3c7",
+    text: "#fffbeb",
+    link: "#fcd34d",
+    icon: "list-todo",
+    iconColor: "#fbbf24",
+    fontSize: 2,
+    borderWidth: "1.5px",
+    borderStyle: "dashed",
+    borderRadius: "999px",
+    compact: true
+  },
+  {
+    name: "question-open",
+    bg: "#2e1065",
+    border: "#a78bfa",
+    titleColor: "#ede9fe",
+    text: "#f5f3ff",
+    link: "#c4b5fd",
+    icon: "help-circle",
+    iconColor: "#a78bfa",
+    fontSize: 2,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderRadius: "999px"
+  },
+  {
+    name: "source-cite",
+    bg: "#134e4a",
+    border: "#2dd4bf",
+    titleColor: "#ccfbf1",
+    text: "#f0fdfa",
+    link: "#5eead4",
+    icon: "quote",
+    iconColor: "#2dd4bf",
+    font: "serif",
+    fontSize: 2,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderRadius: "6px"
+  },
+  {
+    name: "idea-spark",
+    bg: "#3f2e05",
+    border: "#facc15",
+    titleColor: "#fef9c3",
+    text: "#fefce8",
+    link: "#fde047",
+    icon: "lightbulb",
+    iconColor: "#facc15",
+    gradient: "linear-gradient(120deg, rgba(250, 204, 21, 0.22) 0%, rgba(251, 146, 60, 0.16) 100%)",
+    fontSize: 2,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderRadius: "999px"
+  },
+  {
+    name: "deadline-due",
+    bg: "#450a0a",
+    border: "#f87171",
+    titleColor: "#fee2e2",
+    text: "#fef2f2",
+    link: "#fca5a5",
+    icon: "calendar-clock",
+    iconColor: "#f87171",
+    font: "mono",
+    fontSize: 2,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderRadius: "6px",
+    compact: true
   }
 ];
 function buildStarterInlinePresets() {
@@ -4776,6 +4865,7 @@ var AnimatedIconController = class {
     this.svgTemplates = /* @__PURE__ */ new WeakMap();
     this.svgVisibilityState = /* @__PURE__ */ new WeakMap();
     this.iconResetObservers = /* @__PURE__ */ new WeakMap();
+    this.iconObserverRefs = /* @__PURE__ */ new Map();
     this.hasTrackedAnimatedIcons = false;
     this.settings = settings;
     this.activeObservers = activeObservers;
@@ -4816,10 +4906,14 @@ var AnimatedIconController = class {
     }, 0);
     this.allPendingTimeouts.add(timerId);
     if (typeof MutationObserver !== "undefined") {
+      if (this.iconObserverRefs.size > 32) {
+        this.pruneDisconnectedIconObservers();
+      }
       const existingObserver = this.iconResetObservers.get(iconEl);
       if (existingObserver) {
         existingObserver.disconnect();
         this.activeObservers.delete(existingObserver);
+        this.iconObserverRefs.delete(existingObserver);
         this.iconResetObservers.delete(iconEl);
       }
       const appliedKey = `${iconName}:${this.settings.continuousIconAnimation ? "loop" : "once"}`;
@@ -4831,6 +4925,7 @@ var AnimatedIconController = class {
         if (!targetEl || !targetEl.isConnected) {
           observer.disconnect();
           this.activeObservers.delete(observer);
+          this.iconObserverRefs.delete(observer);
           return;
         }
         const currentSvg = targetEl.querySelector("svg");
@@ -4846,6 +4941,7 @@ var AnimatedIconController = class {
         if (burstCount > 5) {
           observer.disconnect();
           this.activeObservers.delete(observer);
+          this.iconObserverRefs.delete(observer);
           this.iconResetObservers.delete(targetEl);
           return;
         }
@@ -4854,8 +4950,19 @@ var AnimatedIconController = class {
         }
       });
       this.iconResetObservers.set(iconEl, observer);
+      this.iconObserverRefs.set(observer, iconRef);
       this.activeObservers.add(observer);
       observer.observe(iconEl, { childList: true });
+    }
+  }
+  pruneDisconnectedIconObservers() {
+    for (const [observer, ref] of this.iconObserverRefs) {
+      const el = ref.deref();
+      if (!el || !el.isConnected) {
+        observer.disconnect();
+        this.activeObservers.delete(observer);
+        this.iconObserverRefs.delete(observer);
+      }
     }
   }
   releaseIconObserver(iconEl) {
@@ -4863,6 +4970,7 @@ var AnimatedIconController = class {
     if (existingObserver) {
       existingObserver.disconnect();
       this.activeObservers.delete(existingObserver);
+      this.iconObserverRefs.delete(existingObserver);
       this.iconResetObservers.delete(iconEl);
     }
   }
@@ -4871,6 +4979,11 @@ var AnimatedIconController = class {
       this.animatedSvgObserver.disconnect();
       this.animatedSvgObserver = null;
     }
+    for (const observer of this.iconObserverRefs.keys()) {
+      observer.disconnect();
+      this.activeObservers.delete(observer);
+    }
+    this.iconObserverRefs.clear();
     this.hasTrackedAnimatedIcons = false;
   }
   applyResolvedIcon(iconEl, iconName) {
@@ -6239,6 +6352,12 @@ var ColorControls = class {
       }
       opts.onChange("");
     };
+    return {
+      setValue: (val) => {
+        textInput.value = val;
+        syncTileSwatch(val);
+      }
+    };
   }
   /**
    * Renders the full 4×2 Colors & Glow bento grid plus a live WCAG Contrast Guard pill in `cardHead`.
@@ -6249,6 +6368,7 @@ var ColorControls = class {
     const colorsGrid = colorsCard.createDiv({ cls: "sc-color-grid-4" });
     const sharedBoardHost = colorsCard.createDiv({ cls: "sc-color-board-host sc-color-board-drawer" });
     const rowHandles = /* @__PURE__ */ new Map();
+    let gradientHandle = null;
     const applyGeneratedPalette = (next) => {
       var _a, _b, _c, _d, _e, _f, _g;
       draft.bgColor = next.bg;
@@ -6266,6 +6386,7 @@ var ColorControls = class {
       (_e = rowHandles.get("textColor")) == null ? void 0 : _e.setValue(draft.textColor);
       (_f = rowHandles.get("linkColor")) == null ? void 0 : _f.setValue(draft.linkColor);
       (_g = rowHandles.get("neon")) == null ? void 0 : _g.setValue(draft.neon);
+      gradientHandle == null ? void 0 : gradientHandle.setValue(draft.gradient);
       onChange();
       refreshContrast();
     };
@@ -6285,12 +6406,13 @@ var ColorControls = class {
       }
       if (nextColors.gradient !== void 0) {
         draft.gradient = nextColors.gradient;
+        gradientHandle == null ? void 0 : gradientHandle.setValue(nextColors.gradient);
       }
       onChange();
       refreshContrast();
     }) : () => {
     };
-    this.createGradientTile(colorsGrid, {
+    gradientHandle = this.createGradientTile(colorsGrid, {
       value: draft.gradient || "",
       palette: paletteEntries,
       boardHost: sharedBoardHost,
@@ -7573,12 +7695,51 @@ var InlineCalloutEngine = class {
     return this.tokenEngine;
   }
   /**
+   * Unwraps `#hex` `<a class="tag">` elements that Obsidian's Reading View parser creates
+   * inside inline pill metadata (e.g. `gradient:linear-gradient(135deg, #421925, #00231f)`),
+   * merging adjacent text nodes so `findInlineCalloutMatches` sees the complete pill token.
+   */
+  coalesceHexTagLinks(rootEl) {
+    const tagLinks = rootEl.querySelectorAll("a.tag");
+    if (tagLinks.length === 0) return;
+    const parentsToNormalize = /* @__PURE__ */ new Set();
+    const doc = rootEl.ownerDocument;
+    for (let i = 0; i < tagLinks.length; i++) {
+      const tagEl = tagLinks[i];
+      if (tagEl.closest("code, pre, textarea, .sc-inline-callout")) continue;
+      const tagText = (tagEl.textContent || "").trim();
+      if (!/^#[0-9a-fA-F]{3,8}$/.test(tagText)) continue;
+      const parent = tagEl.parentNode;
+      if (!parent) continue;
+      let prevText = "";
+      let prev = tagEl.previousSibling;
+      while (prev) {
+        prevText = (prev.textContent || "") + prevText;
+        prev = prev.previousSibling;
+      }
+      const lastOpen = prevText.lastIndexOf("[!");
+      const lastClose = prevText.lastIndexOf("]");
+      if (lastOpen === -1 || lastClose > lastOpen) continue;
+      let nextText = "";
+      let next = tagEl.nextSibling;
+      while (next) {
+        nextText += next.textContent || "";
+        next = next.nextSibling;
+      }
+      if (!nextText.includes("]")) continue;
+      parent.replaceChild(doc.createTextNode(tagText), tagEl);
+      parentsToNormalize.add(parent);
+    }
+    parentsToNormalize.forEach((p) => p.normalize());
+  }
+  /**
    * Reading View post-processor: walks text nodes once, skipping code/link elements.
    */
   processReadingView(rootEl) {
     var _a;
     if (this.settings.enableInlineCallouts === false) return;
     if (!rootEl.textContent || !rootEl.textContent.includes("[!")) return;
+    this.coalesceHexTagLinks(rootEl);
     const doc = rootEl.ownerDocument;
     const walker = doc.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
@@ -7882,7 +8043,7 @@ var InsertCalloutModal = class extends BaseScModal {
     this.closeSuggesters();
     const header = this.renderStudioHeader(contentEl, {
       icon: this.draft.iconName || "line-md-compass-loop",
-      title: this.isEditingExisting ? this.isInlineMode ? "Edit inline pill" : "Edit callout" : this.isInlineMode ? "Inline callout pill" : "Callout Studio",
+      title: this.isEditingExisting ? this.isInlineMode ? "Edit inline pill" : "Edit callout" : this.isInlineMode ? "Inline callout pill" : "Callout Atelier",
       subtitle: this.isInlineMode ? `Inline: [!${this.draft.type}: ${this.draft.title || "Label"}]` : `Type: [!${this.draft.type}]`,
       badge: this.isEditingExisting ? "Editing" : void 0,
       activeMode: this.isInlineMode ? "inline" : "single",
@@ -8238,7 +8399,7 @@ var MultiColumnBuilderModal = class extends BaseScModal {
     contentEl.empty();
     contentEl.addClass("special-callouts-ui", "sc-bento-shell");
     this.closeSuggesters();
-    const titleText = this.isEditingExisting ? "Edit dashboard" : "Callout Studio";
+    const titleText = this.isEditingExisting ? "Edit dashboard" : "Callout Atelier";
     const badgeText = this.isEditingExisting ? "Editing existing" : this.presetLayoutName ? `Preset: ${this.presetLayoutName}` : void 0;
     const editorRef = this.editor;
     const header = this.renderStudioHeader(contentEl, {
@@ -10368,78 +10529,146 @@ var PresetsTabView = class extends BaseSettingsSection {
 var SyntaxGuideView = class extends BaseSettingsSection {
   render(container) {
     const stack = container.createDiv({ cls: "sc-settings-stack" });
-    const topGrid = this.createBentoGrid(stack, 2);
-    this.createGuideCodeCard(
-      topGrid,
-      "Block Callouts & >[! / ( Autocomplete",
-      "> [!type] (param:value, flag) Title Text\n> [!type]+ Expanded collapsible  |  > [!type]- Collapsed\n> Content lines...",
-      "Type >[! for callouts, presets, and layouts. Type ( after [!type] or [!pill to autocomplete metadata keys and values\u2014normal title text like (Phase 1) never triggers."
-    );
-    this.createGuideCodeCard(
-      topGrid,
-      "Inline Callout Pills & [! Autocomplete",
-      "Status [!verified-badge: Done] or [!tip (neon:cyan): Ready]",
-      "Type [! mid-sentence to insert styled inline pills inside paragraphs, lists, tables, and blockquotes. Type ( before : for metadata autocomplete."
-    );
-    this.createCollapsibleGuideSection(stack, "Quick Switcher & Editor Commands", true, (body) => {
-      this.createGuideTable(body, "", [
-        ["Quick insert / apply callout style...", "Fuzzy switcher for standard callouts, custom styles, inline pills, and layouts\u2014works inside existing callouts, on selections, or at the cursor"],
-        ["Toggle callout fold state", "Cycles none \u2192 open (+) \u2192 closed (-) on single callouts and nested >> [!type] dashboard panels"],
-        ["Wrap selection in default callout", "Wraps the active selection or current line in your configured default callout preset in one keystroke"],
-        ["Create / Edit Callout (Single & Multi)...", "Opens the visual Bento Studio for single callouts, inline pills, or multi-callout grids"]
-      ]);
-    });
-    this.createCollapsibleGuideSection(stack, "Colors & Gradients", true, (body) => {
-      this.createGuideTable(body, "", [
-        ["bg:red or bg:#ff0000", "Background color tint (15% opacity)"],
-        ["border:red or border:none", "Border color, or remove border"],
-        ["title:cyan or title:#00e5ff", "Title text and default icon color"],
-        ["text:white or text:#ffffff", "Content body text color"],
-        ["icon-color:gold", "Override icon color independently"],
-        ["link:orange or link:#ff9800", "Internal and external link color"],
-        ["gradient:#667eea-#764ba2", "Multi-stop or CSS gradient fill"],
-        ["neon:#00f2ff", "Outer neon glow (independent of border color/width)"]
-      ]);
-    });
-    this.createCollapsibleGuideSection(stack, "Typography & Readability", false, (body) => {
-      this.createGuideTable(body, "", [
-        ["font:mono / serif / sans / hand / marker", "Change font family"],
-        ["font-size:1 to 5", "Relative font size (3 = default)"],
-        ["text:dark-border / light-border", "Readability outline stroke"],
-        ["text:(white, dark-border)", "Grouped text color + stroke"],
-        ["title:(cyan, dark-border)", "Grouped title color + stroke"]
-      ]);
-    });
-    this.createCollapsibleGuideSection(stack, "Borders & Icons", false, (body) => {
-      this.createGuideTable(body, "", [
-        ["bw:2 or border-width:4px", "Custom border thickness"],
-        ["bs:dashed / dotted / double / solid", "Border line style"],
-        ["radius:12px or radius:8", "Corner radius (0 to 30px)"],
-        ["no-icon", "Hide callout icon"],
-        ["icon:sparkles", "Custom Lucide, animated, or Obsidian-registered icon (Iconize, Colorful Folders, etc.)"]
-      ]);
-    });
-    this.createCollapsibleGuideSection(stack, "Layouts, Lists & Multi-Callout Grids", false, (body) => {
-      this.createGuideTable(body, "", [
-        ["compact / dense", "Tighter padding and line-height"],
-        ["center / title:center", "Center all text or title only"],
-        ["col:2 to col:6", "Reflow bullet/numbered lists into columns"],
-        ["span:2 to span:6", "Span N columns inside a multi-callout grid (clamped to grid columns)"],
-        ["style:your-style-name", "Apply a saved custom style preset"]
-      ]);
-      const examplesGrid = this.createBentoGrid(body, 2);
+    this.createCollapsibleGuideSection(stack, "Plugin Efficient Usage", true, (body) => {
+      const compareGrid = this.createBentoGrid(body, 2);
       this.createGuideCodeCard(
-        examplesGrid,
-        "Multi-Column List (col:3)",
-        "> [!todo] (col:3, compact) Sprint Backlog\n> - Task 1\n> - Task 2\n> - Task 3\n> - Task 4",
-        "Reflows lists into vertical columns inside one callout."
+        compareGrid,
+        "Avoid: Repeating Full Styling",
+        "> [!note] (bg:#1e1b4b, border:#818cf8, icon:sparkles) Idea\n> Notes...",
+        "Hard to read and slow to update later."
       );
       this.createGuideCodeCard(
-        examplesGrid,
-        "Multi-Callout Dashboard & span:N",
-        "> [!multi-callout]\n> > [!info] (1:3, span:2, compact) Featured\n> > **1,280**\n>\n> > [!success] (3:3, compact) Status\n> > **$42,500**",
-        'Side-by-side grid tiles separated by an empty ">" line; use span:N to widen any tile.'
+        compareGrid,
+        "Best: Save Once as a Preset",
+        "> [!obsidian-glass] Idea\n> Notes...",
+        "Short, clean Markdown. Edit the preset once and every note updates."
       );
+      const tipsGrid = this.createBentoGrid(body, 2);
+      this.createGuideCodeCard(
+        tipsGrid,
+        "Tweak Only One Option",
+        "> [!obsidian-glass] (compact) Quick Tip\n> [!obsidian-glass] (font:mono) Code Note",
+        "Start with a preset and add only what changes inside ( )."
+      );
+      this.createGuideCodeCard(
+        tipsGrid,
+        "Short Pills & Named Dashboards",
+        "Check [!key-term: OKLCH] by [!deadline-due: Fri]\n> [!multi-callout] (editorial-bento)",
+        "Reuse inline pills and saved layout names instead of raw coordinates."
+      );
+      this.createGuideTable(body, "Quick Habits", [
+        ["Save Presets", "Design once in Callout Atelier, reuse with >[!name]."],
+        ["Name Colors", "Add brand colors in Color Palette and write bg:brand."],
+        ["Use Autocomplete", "Type >[! for blocks, [! for pills, ( for options."],
+        ["Stay Readable", "Let Light/Dark auto-adapt, or click Auto contrast."]
+      ]);
+    });
+    this.createCollapsibleGuideSection(stack, "Theme Generator & Harmony Guide", false, (themeBody) => {
+      this.createGuideTable(themeBody, "Controls", [
+        ["THEME (Color Dot)", "Your starting seed color. Every generated color is built around this hue."],
+        ["Harmony Dropdown", "Controls which partner colors are picked around your seed color (Analogous, Mono, etc.)."],
+        ["Mood Dropdown", "Controls the overall vibe \u2014 calm, bright, soft, glowing, or ultra-crisp."],
+        ["Generate", "Builds a complete, readable palette (background, border, title, icon, text, link) for your active Light/Dark mode."],
+        ["Shuffle (\u21C4)", "Rotates your seed color by the golden angle (137.5\xB0) for a fresh, balanced color idea in one click."]
+      ]);
+      const tablesGrid = this.createBentoGrid(themeBody, 2);
+      this.createGuideTable(tablesGrid, "Harmony Modes (Color Pairing)", [
+        ["Analogous", "Neighboring colors \u2014 calm, smooth, great for everyday notes."],
+        ["Mono", "Shades of one color \u2014 clean, minimal, distraction-free."],
+        ["Complementary", "Opposite colors \u2014 bold contrast for alerts or hero boxes."],
+        ["Split", "Seed + two near-opposites \u2014 lively yet easier on the eyes."],
+        ["Triadic", "3 evenly spaced colors \u2014 ideal for colorful 3-box dashboards."],
+        ["Tetradic", "4 balanced colors \u2014 best for rich 4-box grids and preset sets."]
+      ]);
+      this.createGuideTable(tablesGrid, "Moods (Overall Feel)", [
+        ["Editorial", "Muted, classy, easy to read \u2014 great for long-form writing."],
+        ["Vivid", "Brighter accents + subtle gradient \u2014 modern SaaS look."],
+        ["Pastel", "Soft airy surfaces & gentle borders \u2014 light and friendly."],
+        ["Neon", "Dark jewel base + glowing edge (soft elevation in light mode)."],
+        ["AAA Crisp", "Extra-high contrast (\u2265 7:1) for maximum readability."]
+      ]);
+      this.createGuideTable(themeBody, "Recommended Combinations", [
+        ["Mono + Editorial", "Best for calm reading notes, journals, and study summaries."],
+        ["Analogous + Vivid", "Best for modern project hubs and feature cards."],
+        ["Complementary + Neon", "Best for standout warnings, status alerts, and dark themes."],
+        ["Triadic + Pastel", "Best for friendly multi-column dashboards and study boards."],
+        ["Any + AAA Crisp", "Best when you need the sharpest possible contrast everywhere."]
+      ]);
+    });
+    this.createCollapsibleGuideSection(stack, "Syntax Guide", false, (syntaxBody) => {
+      const topGrid = this.createBentoGrid(syntaxBody, 2);
+      this.createGuideCodeCard(
+        topGrid,
+        "Block Callouts & >[! / ( Autocomplete",
+        "> [!type] (param:value, flag) Title Text\n> [!type]+ Expanded collapsible  |  > [!type]- Collapsed\n> Content lines...",
+        "Type >[! for callouts, presets, and layouts. Type ( after [!type] or [!pill to autocomplete metadata keys and values\u2014normal title text like (Phase 1) never triggers."
+      );
+      this.createGuideCodeCard(
+        topGrid,
+        "Inline Callout Pills & [! Autocomplete",
+        "Status [!verified-badge: Done] or [!tip (neon:cyan): Ready]",
+        "Type [! mid-sentence to insert styled inline pills inside paragraphs, lists, tables, and blockquotes. Type ( before : for metadata autocomplete."
+      );
+      this.createCollapsibleGuideSection(syntaxBody, "Quick Switcher & Editor Commands", true, (body) => {
+        this.createGuideTable(body, "", [
+          ["Quick insert / apply callout style...", "Fuzzy switcher for standard callouts, custom styles, inline pills, and layouts\u2014works inside existing callouts, on selections, or at the cursor"],
+          ["Toggle callout fold state", "Cycles none \u2192 open (+) \u2192 closed (-) on single callouts and nested >> [!type] dashboard panels"],
+          ["Wrap selection in default callout", "Wraps the active selection or current line in your configured default callout preset in one keystroke"],
+          ["Create / Edit Callout (Single & Multi)...", "Opens the visual Bento Studio for single callouts, inline pills, or multi-callout grids"]
+        ]);
+      });
+      this.createCollapsibleGuideSection(syntaxBody, "Colors & Gradients", true, (body) => {
+        this.createGuideTable(body, "", [
+          ["bg:red or bg:#ff0000", "Background color tint (15% opacity)"],
+          ["border:red or border:none", "Border color, or remove border"],
+          ["title:cyan or title:#00e5ff", "Title text and default icon color"],
+          ["text:white or text:#ffffff", "Content body text color"],
+          ["icon-color:gold", "Override icon color independently"],
+          ["link:orange or link:#ff9800", "Internal and external link color"],
+          ["gradient:#667eea-#764ba2", "Multi-stop or CSS gradient fill"],
+          ["neon:#00f2ff", "Outer neon glow (independent of border color/width)"]
+        ]);
+      });
+      this.createCollapsibleGuideSection(syntaxBody, "Typography & Readability", false, (body) => {
+        this.createGuideTable(body, "", [
+          ["font:mono / serif / sans / hand / marker", "Change font family"],
+          ["font-size:1 to 5", "Relative font size (3 = default)"],
+          ["text:dark-border / light-border", "Readability outline stroke"],
+          ["text:(white, dark-border)", "Grouped text color + stroke"],
+          ["title:(cyan, dark-border)", "Grouped title color + stroke"]
+        ]);
+      });
+      this.createCollapsibleGuideSection(syntaxBody, "Borders & Icons", false, (body) => {
+        this.createGuideTable(body, "", [
+          ["bw:2 or border-width:4px", "Custom border thickness"],
+          ["bs:dashed / dotted / double / solid", "Border line style"],
+          ["radius:12px or radius:8", "Corner radius (0 to 30px)"],
+          ["no-icon", "Hide callout icon"],
+          ["icon:sparkles", "Custom Lucide, animated, or Obsidian-registered icon (Iconize, Colorful Folders, etc.)"]
+        ]);
+      });
+      this.createCollapsibleGuideSection(syntaxBody, "Layouts, Lists & Multi-Callout Grids", false, (body) => {
+        this.createGuideTable(body, "", [
+          ["compact / dense", "Tighter padding and line-height"],
+          ["center / title:center", "Center all text or title only"],
+          ["col:2 to col:6", "Reflow bullet/numbered lists into columns"],
+          ["span:2 to span:6", "Span N columns inside a multi-callout grid (clamped to grid columns)"],
+          ["style:your-style-name", "Apply a saved custom style preset"]
+        ]);
+        const examplesGrid = this.createBentoGrid(body, 2);
+        this.createGuideCodeCard(
+          examplesGrid,
+          "Multi-Column List (col:3)",
+          "> [!todo] (col:3, compact) Sprint Backlog\n> - Task 1\n> - Task 2\n> - Task 3\n> - Task 4",
+          "Reflows lists into vertical columns inside one callout."
+        );
+        this.createGuideCodeCard(
+          examplesGrid,
+          "Multi-Callout Dashboard & span:N",
+          "> [!multi-callout]\n> > [!info] (1:3, span:2, compact) Featured\n> > **1,280**\n>\n> > [!success] (3:3, compact) Status\n> > **$42,500**",
+          'Side-by-side grid tiles separated by an empty ">" line; use span:N to widen any tile.'
+        );
+      });
     });
   }
   createCollapsibleGuideSection(container, title, open, renderBody) {
@@ -10562,7 +10791,7 @@ var SpecialCalloutsSettingTab = class extends import_obsidian13.PluginSettingTab
     const tabs = [
       { id: "presets", label: "Presets & Palettes", icon: "line-md-paint-drop-half-filled" },
       { id: "general", label: "Defaults & Commands", icon: "line-md-cog-loop" },
-      { id: "guide", label: "Syntax Guide", icon: "line-md-text-box-multiple" }
+      { id: "guide", label: "Plugin Guide", icon: "book-open" }
     ];
     for (const item of tabs) {
       const btn = nav.createEl("button", {

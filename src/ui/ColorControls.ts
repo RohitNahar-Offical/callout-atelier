@@ -333,7 +333,7 @@ export class ColorControls {
             boardHost: HTMLElement;
             onChange: (val: string) => void;
         }
-    ): void {
+    ): { setValue: (val: string) => void } {
         const tile = parent.createDiv({ cls: 'sc-color-block is-tile sc-grad-tile' });
         const inner = tile.createDiv({ cls: 'sc-color-tile-inner' });
         inner.createDiv({ text: 'Gradient Fill', cls: 'sc-color-label' });
@@ -624,6 +624,13 @@ export class ColorControls {
             }
             opts.onChange('');
         };
+
+        return {
+            setValue: (val: string) => {
+                textInput.value = val;
+                syncTileSwatch(val);
+            }
+        };
     }
 
     /**
@@ -641,6 +648,7 @@ export class ColorControls {
         const sharedBoardHost = colorsCard.createDiv({ cls: 'sc-color-board-host sc-color-board-drawer' });
         const rowHandles = new Map<ColorFieldKey, CompactColorRowHandle>();
 
+        let gradientHandle: { setValue: (val: string) => void } | null = null;
         const applyGeneratedPalette = (next: ReturnType<typeof generatePalette>) => {
             draft.bgColor = next.bg;
             draft.borderColor = next.border;
@@ -657,6 +665,7 @@ export class ColorControls {
             rowHandles.get('textColor')?.setValue(draft.textColor);
             rowHandles.get('linkColor')?.setValue(draft.linkColor);
             rowHandles.get('neon')?.setValue(draft.neon);
+            gradientHandle?.setValue(draft.gradient);
             onChange();
             refreshContrast();
         };
@@ -678,13 +687,14 @@ export class ColorControls {
                 }
                 if (nextColors.gradient !== undefined) {
                     draft.gradient = nextColors.gradient;
+                    gradientHandle?.setValue(nextColors.gradient);
                 }
                 onChange();
                 refreshContrast();
             })
             : () => {};
 
-        this.createGradientTile(colorsGrid, {
+        gradientHandle = this.createGradientTile(colorsGrid, {
             value: draft.gradient || '',
             palette: paletteEntries,
             boardHost: sharedBoardHost,

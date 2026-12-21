@@ -26,10 +26,15 @@ export const ANIMATED_UI_ICONS: Readonly<Record<string, string>> = {
     "generative-copy-text": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\" stroke-dasharray=\"48\" stroke-dashoffset=\"48\"><animate fill=\"freeze\" attributeName=\"stroke-dashoffset\" dur=\"0.35s\" values=\"48;0\"/></rect><path d=\"M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2\" stroke-dasharray=\"32\" stroke-dashoffset=\"32\"><animate fill=\"freeze\" attributeName=\"stroke-dashoffset\" begin=\"0.1s\" dur=\"0.3s\" values=\"32;0\"/></path><path d=\"M11.5 12h5\" stroke-dasharray=\"6\" stroke-dashoffset=\"6\"><animate fill=\"freeze\" attributeName=\"stroke-dashoffset\" begin=\"0.28s\" dur=\"0.18s\" values=\"6;0\"/></path><path d=\"M11.5 16h3.5\" stroke-dasharray=\"5\" stroke-dashoffset=\"5\"><animate fill=\"freeze\" attributeName=\"stroke-dashoffset\" begin=\"0.38s\" dur=\"0.18s\" values=\"5;0\"/></path></g></svg>"
 };
 
+let animatedUiIconsRegistered = false;
+
 /**
  * Registers bundled animated UI icons into Obsidian if not already provided by an icon pack.
+ * Idempotent & O(1) after the first call so it can be invoked lazily on demand.
  */
 export function registerAnimatedUiIcons(): void {
+    if (animatedUiIconsRegistered) return;
+    animatedUiIconsRegistered = true;
     const existing = new Set(typeof getIconIds === 'function' ? getIconIds() : []);
     for (const [id, svg] of Object.entries(ANIMATED_UI_ICONS)) {
         if (!existing.has(id)) {

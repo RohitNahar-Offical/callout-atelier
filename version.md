@@ -17,6 +17,7 @@
 - **Works With Callout Studio**: Both plugins can now stay enabled together without overriding each other.
 - **Faster Shortcuts**: Added the Quick Callout Switcher, fold toggle, wrap-selection command, and `(` styling suggestions.
 - **New Plugin Guide**: Renamed **Syntax Guide** to **Plugin Guide** with easy tips, a Theme Generator guide, and a collapsible reference.
+- **Faster Startup & 41% Smaller File**: Plugin file size reduced by **41.2%** (`503 KB` → `296 KB`) and startup work deferred so Obsidian opens faster.
 
 
 ---

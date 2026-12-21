@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="https://img.shields.io/github/v/release/RohitNahar-Offical/callout-atelier?style=flat&color=f39c12" alt="Version"/>
-  <img src="https://img.shields.io/github/downloads/RohitNahar-Offical/callout-atelier/total?style=flat&color=blueviolet" alt="Downloads"/>
+  <img src="https://img.shields.io/github/v/release/RohitNahar-Offical/callout-atelier?style=flat&color=f39c12&label=Release" alt="Version"/>
+  <img src="https://img.shields.io/github/downloads/RohitNahar-Offical/callout-atelier/total?style=flat&color=blueviolet&label=Downloads" alt="Downloads"/>
   <a href="https://github.com/sponsors/RohitNahar-Offical"><img src="https://img.shields.io/badge/Sponsor-RohitNahar--Offical-ea4aaa?style=flat&logo=github-sponsors" alt="Sponsor RohitNahar-Offical"/></a>
 </p>
 

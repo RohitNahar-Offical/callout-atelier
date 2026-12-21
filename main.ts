@@ -152,10 +152,10 @@ export default class SpecialCallouts extends Plugin {
         });
 
         const targetContainer = this.app.workspace.containerEl || activeDocument.body;
-        livePreviewObserver.observe(targetContainer, { childList: true, subtree: true });
+        let observerStarted = false;
         this.register(() => {
             if (rafId !== null) window.cancelAnimationFrame(rafId);
-            livePreviewObserver.disconnect();
+            if (observerStarted) livePreviewObserver.disconnect();
         });
 
         // Register right-click context menu in editor
@@ -206,6 +206,7 @@ export default class SpecialCallouts extends Plugin {
                 menuGroup.createDiv({ cls: 'menu-separator' });
                 const itemEl = menuGroup.createDiv({ cls: 'menu-item sc-callout-studio-menu-item' });
                 const iconEl = itemEl.createDiv({ cls: 'menu-item-icon' });
+                registerAnimatedUiIcons();
                 renderUiIcon(iconEl, 'line-md-edit');
                 itemEl.createDiv({ cls: 'menu-item-title', text: 'Edit in Callout Atelier' });
 
@@ -223,13 +224,19 @@ export default class SpecialCallouts extends Plugin {
             });
         });
 
-        // Process already-mounted callouts & defer icon registration / changelog check until layout is ready
+        // Process already-mounted callouts & start observer only after layout is ready (zero cold-start DOM churn)
         this.app.workspace.onLayoutReady(() => {
             const initRaf = window.requestAnimationFrame(() => {
-                registerAnimatedUiIcons();
                 this.processor.reprocessContainer(this.app.workspace.containerEl);
+                livePreviewObserver.observe(targetContainer, { childList: true, subtree: true });
+                observerStarted = true;
             });
             this.register(() => window.cancelAnimationFrame(initRaf));
+
+            const idleIconTimer = window.setTimeout(() => {
+                registerAnimatedUiIcons();
+            }, 1500);
+            this.register(() => window.clearTimeout(idleIconTimer));
 
             const changelogTimer = window.setTimeout(() => {
                 void this.changelogService.checkVersionChangelog();
@@ -289,6 +296,7 @@ export default class SpecialCallouts extends Plugin {
     }
 
     private openStudioForEditor(editor: Editor, targetLine?: number): void {
+        registerAnimatedUiIcons();
         if (isCursorInMultiCallout(editor, targetLine)) {
             new MultiColumnBuilderModal(this.app, this.settings, editor, { targetLine, plugin: this }).open();
         } else {

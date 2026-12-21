@@ -756,7 +756,9 @@ export abstract class BaseScModal extends Modal {
         for (const action of leftActions) {
             const btn = leftGroup.createEl('button', { type: 'button', cls: 'sc-bento-ghost-btn' });
             if (action.icon) {
-                setIcon(btn.createSpan({ cls: 'sc-btn-ic' }), action.icon);
+                renderUiIcon(btn.createSpan({ cls: 'sc-btn-ic' }), action.icon, {
+                    playOnMount: action.icon === 'generative-copy-text' ? false : undefined
+                });
             }
             btn.createSpan({ text: action.label });
             btn.onclick = action.onClick;

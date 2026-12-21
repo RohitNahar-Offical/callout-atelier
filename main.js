@@ -3520,7 +3520,7 @@ function cloneWithScopedSmilIds(template) {
   }
   return clone;
 }
-function renderUiIcon(iconEl, iconName) {
+function renderUiIcon(iconEl, iconName, opts) {
   let template = uiIconTemplateCache.get(iconName);
   if (!template) {
     const result = renderNormalizedIcon(iconEl, iconName, { continuous: false, speed: 1 });
@@ -3553,7 +3553,9 @@ function renderUiIcon(iconEl, iconName) {
   iconEl.addClass("sc-has-animated-icon");
   let activeSvg = cloneWithScopedSmilIds(template);
   iconEl.appendChild(activeSvg);
-  if (!uiPlayOnMountEnabled) {
+  const defaultPlay = iconName === "generative-copy-text" ? false : uiPlayOnMountEnabled;
+  const shouldPlayOnMount = (opts == null ? void 0 : opts.playOnMount) !== void 0 ? opts.playOnMount : defaultPlay;
+  if (!shouldPlayOnMount) {
     const svgRoot = activeSvg;
     if (typeof svgRoot.setCurrentTime === "function") {
       svgRoot.setCurrentTime(10);
@@ -5962,6 +5964,79 @@ function renderUnifiedCalloutNode(options) {
   return { calloutEl, titleInnerEl, bodyEl };
 }
 
+// src/core/PresetContentMigrator.ts
+function normalizeText(value) {
+  return (value != null ? value : "").trim();
+}
+var ContentOriginTracker = class {
+  constructor() {
+    this.baselines = /* @__PURE__ */ new Map();
+  }
+  capture(slotId, snapshot) {
+    this.baselines.set(slotId, {
+      title: normalizeText(snapshot.title),
+      content: normalizeText(snapshot.content)
+    });
+  }
+  captureAll(areas) {
+    this.baselines.clear();
+    for (const area of areas) {
+      this.capture(area.id, { title: area.title, content: area.content });
+    }
+  }
+  isTitleUserEdited(slotId, currentTitle) {
+    const val = normalizeText(currentTitle);
+    if (!val) return false;
+    const base = this.baselines.get(slotId);
+    return !base || val !== base.title;
+  }
+  isContentUserEdited(slotId, currentContent) {
+    const val = normalizeText(currentContent);
+    if (!val) return false;
+    const base = this.baselines.get(slotId);
+    return !base || val !== base.content;
+  }
+  hasAnyUserEdit(slotId, current) {
+    return this.isTitleUserEdited(slotId, current.title) || this.isContentUserEdited(slotId, current.content);
+  }
+  reset() {
+    this.baselines.clear();
+  }
+};
+var PresetContentMigrator = class {
+  /**
+   * Migrates user-edited title/content from `previousAreas` into `targetAreas`
+   * on a per-area, per-field basis using `tracker` baselines.
+   * Mutates `targetAreas` in place and refreshes `tracker` with the new target baselines.
+   */
+  static migrateDashboardAreas(previousAreas, targetAreas, tracker) {
+    const edits = previousAreas.map((prev) => ({
+      customTitle: tracker.isTitleUserEdited(prev.id, prev.title) ? prev.title : null,
+      customContent: tracker.isContentUserEdited(prev.id, prev.content) ? prev.content : null
+    }));
+    tracker.captureAll(targetAreas);
+    for (let i = 0; i < targetAreas.length; i++) {
+      const edit = edits[i];
+      if (!edit) continue;
+      if (edit.customTitle !== null) {
+        targetAreas[i].title = edit.customTitle;
+        targetAreas[i].label = edit.customTitle;
+      }
+      if (edit.customContent !== null) {
+        targetAreas[i].content = edit.customContent;
+      }
+    }
+  }
+  /**
+   * Determines whether switching from Single mode to Dashboard should carry
+   * `initialDraft` onto `area1` (true only if the user edited text, selected
+   * text in the editor, or is editing an existing callout).
+   */
+  static shouldCarryDraftToDashboard(ctx) {
+    return ctx.isEditingExisting || ctx.hasSelectedText || ctx.draftHasUserText;
+  }
+};
+
 // src/modals/BaseScModal.ts
 var import_obsidian5 = require("obsidian");
 
@@ -6598,11 +6673,14 @@ var ColorControls = class {
     genBtn.onclick = () => runGenerate(seedInput.value);
     const surpriseBtn = host.createEl("button", {
       type: "button",
-      cls: "sc-harmony-btn",
+      cls: "sc-harmony-btn is-icon-only",
       title: "Rotate seed hue by golden angle (137.5\xB0)"
     });
     const surIc = surpriseBtn.createSpan({ cls: "sc-btn-ic" });
-    (0, import_obsidian3.setIcon)(surIc, "shuffle");
+    const renderedSur = renderUiIcon(surIc, "generative-random");
+    if (!renderedSur.svg) {
+      (0, import_obsidian3.setIcon)(surIc, "shuffle");
+    }
     surpriseBtn.onclick = () => {
       const current = hexToOklch(seedInput.value) || { l: 0.62, c: 0.16, h: 255 };
       const nextHex = oklchToHex({ l: 0.62, c: Math.max(0.14, current.c), h: normalizeHue(current.h + 137.508) });
@@ -7556,7 +7634,9 @@ var BaseScModal = class extends import_obsidian5.Modal {
     for (const action of leftActions) {
       const btn = leftGroup.createEl("button", { type: "button", cls: "sc-bento-ghost-btn" });
       if (action.icon) {
-        (0, import_obsidian5.setIcon)(btn.createSpan({ cls: "sc-btn-ic" }), action.icon);
+        renderUiIcon(btn.createSpan({ cls: "sc-btn-ic" }), action.icon, {
+          playOnMount: action.icon === "generative-copy-text" ? false : void 0
+        });
       }
       btn.createSpan({ text: action.label });
       btn.onclick = action.onClick;
@@ -8067,6 +8147,7 @@ var InsertCalloutModal = class extends BaseScModal {
     this.existingRange = null;
     this.isEditingExisting = false;
     this.isInlineMode = false;
+    this.contentTracker = new ContentOriginTracker();
     this.settings = settings;
     this.editor = editor;
     this.targetLine = targetLine;
@@ -8096,6 +8177,12 @@ var InsertCalloutModal = class extends BaseScModal {
       applyMetadataToDraft(this.draft, inlineDetected.match.metadata, settings);
     } else {
       this.draft = createInitialDraftFromDefaultPreset(settings, this.selectedText);
+      if (!this.selectedText) {
+        this.contentTracker.capture("single", {
+          title: this.draft.title,
+          content: this.draft.content
+        });
+      }
     }
   }
   findCalloutAtCursor() {
@@ -8148,8 +8235,16 @@ var InsertCalloutModal = class extends BaseScModal {
         if (mode === "multi") {
           this.closeSuggesters();
           this.close();
+          const carryDraft = PresetContentMigrator.shouldCarryDraftToDashboard({
+            isEditingExisting: this.isEditingExisting,
+            hasSelectedText: Boolean(this.selectedText),
+            draftHasUserText: !this.isEditingExisting && !this.selectedText ? this.contentTracker.hasAnyUserEdit("single", {
+              title: this.draft.title,
+              content: this.draft.content
+            }) : true
+          });
           new MultiColumnBuilderModal(this.app, this.settings, this.editor, {
-            initialDraft: { ...this.draft },
+            initialDraft: carryDraft ? { ...this.draft } : void 0,
             existingRange: this.existingRange,
             plugin: this.plugin
           }).open();
@@ -8171,7 +8266,15 @@ var InsertCalloutModal = class extends BaseScModal {
       contentPlaceholder: "Type callout content, [[links]], #tags, or lists...",
       onChange: () => this.updateLivePreview(),
       onTypeChange: (val, d) => {
-        applyPresetToDraft(d, val, this.settings, { updateTitle: true });
+        const keepCustomTitle = this.isEditingExisting || this.contentTracker.isTitleUserEdited("single", d.title);
+        const keepCustomContent = this.isEditingExisting || Boolean(this.selectedText) || this.contentTracker.isContentUserEdited("single", d.content);
+        applyPresetToDraft(d, val, this.settings, { updateTitle: !keepCustomTitle });
+        if (!this.isEditingExisting && !this.selectedText && (!keepCustomTitle || !keepCustomContent)) {
+          this.contentTracker.capture("single", {
+            title: keepCustomTitle ? "" : d.title,
+            content: keepCustomContent ? "" : d.content
+          });
+        }
         this.renderModal();
       }
     });
@@ -8179,7 +8282,7 @@ var InsertCalloutModal = class extends BaseScModal {
       leftButtons: [
         {
           label: "Copy Markdown",
-          icon: "copy",
+          icon: "generative-copy-text",
           onClick: () => {
             const md = serializeSingleCalloutMarkdown(this.draft, this.settings, { inline: this.isInlineMode });
             void this.copyMarkdownToClipboard(
@@ -8329,7 +8432,7 @@ var MultiColumnBuilderModal = class extends BaseScModal {
     this.sourceLayoutName = null;
     this.isViewingLayoutPicker = false;
     this.activeLayoutKey = "";
-    this.hasUserEditedContent = false;
+    this.contentTracker = new ContentOriginTracker();
     this.isDragging = false;
     this.dragStart = null;
     this.dragEnd = null;
@@ -8347,11 +8450,12 @@ var MultiColumnBuilderModal = class extends BaseScModal {
       this.presetLayoutName = options.layoutToEdit.name;
       this.sourceLayoutName = options.layoutToEdit.name;
       this.activeLayoutKey = `custom-layout:${options.layoutToEdit.name}`;
-      this.hasUserEditedContent = true;
+      this.contentTracker.reset();
       return;
     }
     if (options == null ? void 0 : options.initialDraft) {
       this.gridState = this.createDefaultDashboardState();
+      this.contentTracker.captureAll(this.gridState.areas);
       const firstArea = this.getSelectedArea() || this.gridState.areas[0];
       if (firstArea) {
         applyDraftToArea(firstArea, options.initialDraft);
@@ -8362,7 +8466,6 @@ var MultiColumnBuilderModal = class extends BaseScModal {
         this.existingRange = options.existingRange;
         this.isEditingExisting = true;
       }
-      this.hasUserEditedContent = true;
       return;
     }
     if (this.editor) {
@@ -8382,11 +8485,14 @@ var MultiColumnBuilderModal = class extends BaseScModal {
         }
         this.existingRange = { from: detected.from, to: detected.to };
         this.isEditingExisting = true;
-        this.hasUserEditedContent = true;
+        this.contentTracker.reset();
         return;
       }
     }
     this.gridState = this.createDefaultDashboardState();
+    if (!this.selectedText) {
+      this.contentTracker.captureAll(this.gridState.areas);
+    }
   }
   getSelectedArea() {
     return this.gridState.areas.find((a) => a.id === this.gridState.selectedAreaId);
@@ -8405,7 +8511,7 @@ var MultiColumnBuilderModal = class extends BaseScModal {
     return initGridMatrix(2, 3, this.selectedText);
   }
   applyPresetLayout(presetKey) {
-    const previousAreas = this.hasUserEditedContent ? this.gridState.areas : [];
+    const previousAreas = this.gridState.areas.slice();
     const layoutName = presetKey.startsWith("custom-layout:") ? presetKey.slice("custom-layout:".length) : presetKey;
     const layout = this.getAvailableLayouts().find((l) => l.name.toLowerCase() === layoutName.toLowerCase()) || STARTER_CUSTOM_LAYOUTS.find((l) => l.name.toLowerCase() === layoutName.toLowerCase());
     if (layout) {
@@ -8417,19 +8523,11 @@ var MultiColumnBuilderModal = class extends BaseScModal {
       this.activeLayoutKey = "";
       this.sourceLayoutName = null;
     }
-    if (previousAreas.length > 0) {
-      this.gridState.areas.forEach((target, idx) => {
-        const prev = previousAreas[idx];
-        if (!prev) return;
-        if (prev.title) {
-          target.title = prev.title;
-          target.label = prev.title;
-        }
-        if (prev.content !== void 0) {
-          target.content = prev.content;
-        }
-      });
-    }
+    PresetContentMigrator.migrateDashboardAreas(
+      previousAreas,
+      this.gridState.areas,
+      this.contentTracker
+    );
   }
   async saveCurrentAsPreset(customName, showInCommandPalette) {
     var _a, _b;
@@ -8561,12 +8659,10 @@ var MultiColumnBuilderModal = class extends BaseScModal {
         contentPlaceholder: "Type box content, [[links]], #tags, or lists...",
         onTitleInput: (nextTitle) => {
           activeArea.title = nextTitle;
-          this.hasUserEditedContent = true;
           const activePill = barRow.querySelector(".sc-box-pill.is-active");
           if (activePill) activePill.textContent = nextTitle || "Box";
         },
         onChange: () => {
-          this.hasUserEditedContent = true;
           applyDraftToArea(activeArea, draft);
           this.updateLivePreview();
         },
@@ -8580,7 +8676,7 @@ var MultiColumnBuilderModal = class extends BaseScModal {
     }
     const copyAction = {
       label: "Copy Markdown",
-      icon: "copy",
+      icon: "generative-copy-text",
       onClick: () => {
         void this.copyMarkdownToClipboard(
           this.buildSerializedMarkdown(),
@@ -9342,7 +9438,7 @@ var StyleEditorModal = class extends BaseScModal {
     this.renderStudioFooter(contentEl, {
       leftBtn: {
         label: "Copy Markdown",
-        icon: "copy",
+        icon: "generative-copy-text",
         onClick: () => {
           void (async () => {
             const md = serializeSingleCalloutMarkdown(
@@ -10353,7 +10449,8 @@ var PresetsTabView = class extends BaseSettingsSection {
           onClick: () => this.host.openStyleEditor(style, actualIndex, opts.isInline)
         },
         {
-          icon: "copy",
+          icon: "generative-copy-text",
+          animated: true,
           title: opts.isInline ? "Duplicate inline pill" : "Duplicate style",
           onClick: () => {
             void (async () => {
@@ -11889,7 +11986,9 @@ var ANIMATED_UI_ICONS = {
   "line-md-grid-3-twotone": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor" fill-opacity="0" stroke="currentColor" stroke-dasharray="12" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM10.5 5c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM17.5 5c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.2s" values="12;0"/><animate fill="freeze" attributeName="fill-opacity" begin="0.6s" dur="0.15s" to=".3"/></path><path stroke-dashoffset="12" d="M3.5 12c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM10.5 12c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM17.5 12c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5Z"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.2s" dur="0.2s" to="0"/><animate fill="freeze" attributeName="fill-opacity" begin="0.85s" dur="0.15s" to=".3"/></path><path stroke-dashoffset="12" d="M3.5 19c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM10.5 19c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5ZM17.5 19c0 -0.83 0.67 -1.5 1.5 -1.5c0.83 0 1.5 0.67 1.5 1.5c0 0.83 -0.67 1.5 -1.5 1.5c-0.83 0 -1.5 -0.67 -1.5 -1.5Z"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.4s" dur="0.2s" to="0"/><animate fill="freeze" attributeName="fill-opacity" begin="1.1s" dur="0.15s" to=".3"/></path></g></svg>',
   "line-md-document-add-twotone": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity="0" d="M5 3h7.5v5.5h6.5v12.5h-14v-18Z"><animate fill="freeze" attributeName="fill-opacity" begin="1.3s" dur="0.15s" to=".3"/></path><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-dasharray="64" stroke-width="2" d="M13 3l6 6v12h-14v-18h8"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="64;0"/></path><path stroke-dasharray="14" stroke-dashoffset="14" d="M12.5 3v5.5h6.5"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.7s" dur="0.2s" to="0"/></path><g stroke-dasharray="8" stroke-dashoffset="8" stroke-width="2"><path d="M9 14h6"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.9s" dur="0.2s" to="0"/></path><path d="M12 11v6"><animate fill="freeze" attributeName="stroke-dashoffset" begin="1.1s" dur="0.2s" to="0"/></path></g></g></svg>',
   "generative-dashboard": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 28 28" preserveAspectRatio="xMidYMid meet" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3L11.75 3C13.13 3 14.25 4.12 14.25 5.5L14.25 11.75C14.25 13.13 13.13 14.25 11.75 14.25L5.5 14.25C4.12 14.25 3 13.13 3 11.75L3 5.5C3 4.12 4.12 3 5.5 3Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.25 3L26.5 3C27.88 3 29 4.12 29 5.5L29 11.75C29 13.13 27.88 14.25 26.5 14.25L20.25 14.25C18.87 14.25 17.75 13.13 17.75 11.75L17.75 5.5C17.75 4.12 18.87 3 20.25 3Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 17.75L11.75 17.75C13.13 17.75 14.25 18.87 14.25 20.25L14.25 26.5C14.25 27.88 13.13 29 11.75 29L5.5 29C4.12 29 3 27.88 3 26.5L3 20.25C3 18.87 4.12 17.75 5.5 17.75Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.25 17.75L26.5 17.75C27.88 17.75 29 18.87 29 20.25L29 26.5C29 27.88 27.88 29 26.5 29L20.25 29C18.87 29 17.75 27.88 17.75 26.5L17.75 20.25C17.75 18.87 18.87 17.75 20.25 17.75Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 10.75L8.625 8L10.75 10.75" fill="none" stroke="currentColor" stroke-width="2"/><g opacity="1"><animate attributeName="opacity" values="1;.496;.199;.053;.005;0;0" keyTimes="0;.04762;.09524;.14286;.19048;.2381;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="opacity" values="0;0;.225;.45;.45;.461;.563;.725;.887;.989;1;1" keyTimes="0;.04167;.0625;.08333;.1875;.20833;.22917;.25;.27083;.29167;.3125;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/><path d="M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625" fill="none" stroke="currentColor" stroke-width="2"><animate attributeName="d" values="M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625;M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625;M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625;M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625" keyTimes="0;.33333;.38095;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="d" values="M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625;M21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625C21.25 8.625 21.25 8.625 21.25 8.625;M21.25 8.625C21.25 8.625 21.296 8.625 21.341 8.625C21.387 8.625 21.433 8.625 21.433 8.625;M21.25 8.625C21.25 8.625 21.525 8.625 21.801 8.625C22.076 8.625 22.352 8.625 22.352 8.625;M21.25 8.625C21.25 8.625 21.848 8.625 22.445 8.625C23.043 8.625 23.64 8.625 23.64 8.625;M21.25 8.625C21.25 8.625 22.146 8.625 23.043 8.625C23.939 8.625 24.836 8.625 24.836 8.625;M21.25 8.625C21.25 8.625 22.307 8.625 23.364 8.625C24.421 8.625 25.478 8.625 25.478 8.625;M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625;M21.25 8.625C21.25 8.625 22.313 8.625 23.375 8.625C24.438 8.625 25.5 8.625 25.5 8.625" keyTimes="0;.04167;.0625;.08333;.10417;.125;.14583;.16667;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/></path></g><g opacity="1"><animate attributeName="opacity" values="1;.496;.199;.053;.005;0;0" keyTimes="0;.04762;.09524;.14286;.19048;.2381;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="opacity" values="0;0;.117;.45;.45;.453;.536;.691;.857;.976;1;1" keyTimes="0;.3125;.33333;.35417;.45833;.47917;.5;.52083;.54167;.5625;.58333;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/><path d="M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25" fill="none" stroke="currentColor" stroke-width="2"><animate attributeName="d" values="M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25;M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25;M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5;M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5" keyTimes="0;.33333;.38095;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="d" values="M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5;M6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5C6.5 25.5 6.5 25.5 6.5 25.5;M6.5 25.5C6.5 25.5 6.521 25.479 6.542 25.458C6.563 25.437 6.584 25.416 6.584 25.416;M6.5 25.5C6.5 25.5 6.718 25.282 6.937 25.063C7.155 24.845 7.374 24.626 7.374 24.626;M6.5 25.5C6.5 25.5 7.031 24.969 7.563 24.438C8.094 23.906 8.625 23.375 8.625 23.375;M6.5 25.5C6.5 25.5 7.344 24.656 8.188 23.812C9.032 22.968 9.876 22.124 9.876 22.124;M6.5 25.5C6.5 25.5 7.542 24.458 8.583 23.417C9.625 22.375 10.666 21.334 10.666 21.334;M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25;M6.5 25.5C6.5 25.5 7.563 24.438 8.625 23.375C9.688 22.313 10.75 21.25 10.75 21.25" keyTimes="0;.3125;.33333;.35417;.375;.39583;.41667;.4375;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/></path></g><g opacity="1"><animate attributeName="opacity" values="1;.496;.199;.053;.005;0;0" keyTimes="0;.04762;.09524;.14286;.19048;.2381;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="opacity" values="0;0;.033;.45;.45;.512;.657;.826;.959;1;1" keyTimes="0;.58333;.60417;.625;.75;.77083;.79167;.8125;.83333;.85417;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/><path d="M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5" fill="none" stroke="currentColor" stroke-width="2"><animate attributeName="d" values="M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5;M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5" keyTimes="0;.33333;.38095;1" dur=".35s" begin="storyboard_a.begin" fill="freeze"/><animate attributeName="d" values="M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 21.25 21.25 21.25C21.25 21.25 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.261 21.25 21.272C21.25 21.282 21.25 21.293 21.25 21.293C21.25 21.293 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 21.582 21.25 21.914C21.25 22.246 21.25 22.578 21.25 22.578C21.25 22.578 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 22.18 21.25 23.11C21.25 24.04 21.25 24.97 21.25 24.97C21.25 24.97 21.25 25.5 21.25 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 23.296 25.5 23.296 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.135 25.5 25.135 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5;M21.25 21.25C21.25 21.25 21.25 22.313 21.25 23.375C21.25 24.438 21.25 25.5 21.25 25.5C21.25 25.5 25.5 25.5 25.5 25.5" keyTimes="0;.58333;.60417;.625;.64583;.66667;.6875;.70833;1" dur=".8s" begin="storyboard_b.begin" fill="freeze"/></path></g><rect width="0" height="0"><set id="storyboard_a" attributeName="x" to="0" begin="0s;storyboard_b.end" dur=".35s"/><set id="storyboard_b" attributeName="x" to="0" begin="storyboard_a.end" dur="1.8s"/></rect></svg>',
-  "generative-pill": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" preserveAspectRatio="xMidYMid meet" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;.4,0;5.2,0;5.4,0;5.4,0;0,0;0,0" keyTimes="0;.0291656;.0291666;.13333;.16667;.174999;.175;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,.4;0,5.2;0,5.4;0,5.4;0,0;0,0" keyTimes="0;.0291656;.0291666;.13333;.16667;.174999;.175;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.02917;.04167;.125;.16667;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r="1.1" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;-.4,0;-5.2,0;-5.4,0;-5.4,0;0,0;0,0" keyTimes="0;.0416656;.0416666;.14583;.17917;.187499;.1875;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,-.4;0,-5.2;0,-5.4;0,-5.4;0,0;0,0" keyTimes="0;.0416656;.0416666;.14583;.17917;.187499;.1875;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.04167;.05417;.1375;.17917;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r="1.1" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;.2,0;3.3,0;3.5,0;3.5,0;0,0;0,0" keyTimes="0;.062499;.0625;.15833;.18333;.1916656;.1916666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .4781 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,.6;0,4.6;0,4.8;0,4.8;0,0;0,0" keyTimes="0;.062499;.0625;.15833;.18333;.1916656;.1916666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .494 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.0625;.075;.14167;.18333;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r=".95" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;-.2,0;-3.3,0;-3.5,0;-3.5,0;0,0;0,0" keyTimes="0;.074999;.075;.17083;.19583;.2041656;.2041666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .4781 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,-.6;0,-4.6;0,-4.8;0,-4.8;0,0;0,0" keyTimes="0;.074999;.075;.17083;.19583;.2041656;.2041666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .494 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.075;.0875;.15417;.19583;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r=".95" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;-1.5,0;-1.5,0;0,0;-.25,0;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,1.5;0,1.5;0,0;0,.25;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><path d="M13.172 13.172L7.67 18.673C7.67 18.673 7.67 18.673 7.67 18.673C7.67 18.673 7.67 18.673 7.67 18.673C6.108 20.235 6.108 22.768 7.67 24.33C9.232 25.892 11.765 25.892 13.327 24.33L18.828 18.828L13.172 13.172Z" fill="none" stroke="currentColor" stroke-width="2"/></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;1.5,0;1.5,0;0,0;.25,0;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,-1.5;0,-1.5;0,0;0,-.25;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><path d="M18.828 18.828L24.33 13.327C24.33 13.327 24.33 13.327 24.33 13.327C24.33 13.327 24.33 13.327 24.33 13.327C25.892 11.765 25.892 9.232 24.33 7.67C22.768 6.108 20.235 6.108 18.673 7.67L13.172 13.172L18.828 18.828Z" fill="none" stroke="currentColor" stroke-width="2"/></g></g></g></svg>'
+  "generative-pill": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" preserveAspectRatio="xMidYMid meet" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;.4,0;5.2,0;5.4,0;5.4,0;0,0;0,0" keyTimes="0;.0291656;.0291666;.13333;.16667;.174999;.175;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,.4;0,5.2;0,5.4;0,5.4;0,0;0,0" keyTimes="0;.0291656;.0291666;.13333;.16667;.174999;.175;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.02917;.04167;.125;.16667;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r="1.1" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;-.4,0;-5.2,0;-5.4,0;-5.4,0;0,0;0,0" keyTimes="0;.0416656;.0416666;.14583;.17917;.187499;.1875;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,-.4;0,-5.2;0,-5.4;0,-5.4;0,0;0,0" keyTimes="0;.0416656;.0416666;.14583;.17917;.187499;.1875;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .521 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.04167;.05417;.1375;.17917;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r="1.1" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;.2,0;3.3,0;3.5,0;3.5,0;0,0;0,0" keyTimes="0;.062499;.0625;.15833;.18333;.1916656;.1916666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .4781 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,.6;0,4.6;0,4.8;0,4.8;0,0;0,0" keyTimes="0;.062499;.0625;.15833;.18333;.1916656;.1916666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .494 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.0625;.075;.14167;.18333;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r=".95" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;-.2,0;-3.3,0;-3.5,0;-3.5,0;0,0;0,0" keyTimes="0;.074999;.075;.17083;.19583;.2041656;.2041666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .4781 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,0;0,-.6;0,-4.6;0,-4.8;0,-4.8;0,0;0,0" keyTimes="0;.074999;.075;.17083;.19583;.2041656;.2041666;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;.3333 1 .6667 1;.3333 .494 .6667 1;0 0 1 1;0 0 1 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.075;.0875;.15417;.19583;1" calcMode="spline" keySplines="0 0 1 1;.3333 1 .6667 1;0 0 1 1;.3333 0 .6667 0;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><circle cx="16" cy="16" r=".95" fill="currentColor"/></g></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;-1.5,0;-1.5,0;0,0;-.25,0;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,1.5;0,1.5;0,0;0,.25;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><path d="M13.172 13.172L7.67 18.673C7.67 18.673 7.67 18.673 7.67 18.673C7.67 18.673 7.67 18.673 7.67 18.673C6.108 20.235 6.108 22.768 7.67 24.33C9.232 25.892 11.765 25.892 13.327 24.33L18.828 18.828L13.172 13.172Z" fill="none" stroke="currentColor" stroke-width="2"/></g></g></g><g transform="rotate(0 16 16)"><animateTransform attributeName="transform" type="rotate" values="0 16 16;-12 16 16;-12 16 16;0 16 16;2 16 16;0 16 16;0 16 16" keyTimes="0;.07083;.15;.18333;.20833;.24167;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 .2333 .6667 1;.3333 0 .6667 1;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;1.5,0;1.5,0;0,0;.25,0;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0,0;0,-1.5;0,-1.5;0,0;0,-.25;0,0;0,0" keyTimes="0;.07083;.15;.18333;.2;.21667;1" calcMode="spline" keySplines=".3333 1 .6667 1;0 0 1 1;.3333 0 .6667 .4667;.3333 1 .6667 1;.3333 0 .6667 .4667;0 0 1 1" dur="2.4s" begin="0s" repeatCount="indefinite"/><path d="M18.828 18.828L24.33 13.327C24.33 13.327 24.33 13.327 24.33 13.327C24.33 13.327 24.33 13.327 24.33 13.327C25.892 11.765 25.892 9.232 24.33 7.67C22.768 6.108 20.235 6.108 18.673 7.67L13.172 13.172L18.828 18.828Z" fill="none" stroke="currentColor" stroke-width="2"/></g></g></g></svg>',
+  "generative-random": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-dasharray="28" stroke-dashoffset="28" d="M3 7h4c3 0 5 10 8 10h6"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.45s" values="28;0"/></path><path stroke-dasharray="28" stroke-dashoffset="28" d="M3 17h4c3 0 5 -10 8 -10h6"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.1s" dur="0.45s" values="28;0"/></path><path stroke-dasharray="10" stroke-dashoffset="10" d="M18 4l3 3l-3 3"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.45s" dur="0.2s" values="10;0"/></path><path stroke-dasharray="10" stroke-dashoffset="10" d="M18 14l3 3l-3 3"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.38s" dur="0.2s" values="10;0"/></path></g></svg>',
+  "generative-copy-text": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2" stroke-dasharray="48" stroke-dashoffset="48"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.35s" values="48;0"/></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke-dasharray="32" stroke-dashoffset="32"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.1s" dur="0.3s" values="32;0"/></path><path d="M11.5 12h5" stroke-dasharray="6" stroke-dashoffset="6"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.28s" dur="0.18s" values="6;0"/></path><path d="M11.5 16h3.5" stroke-dasharray="5" stroke-dashoffset="5"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.38s" dur="0.18s" values="5;0"/></path></g></svg>'
 };
 function registerAnimatedUiIcons() {
   const existing = new Set(typeof import_obsidian16.getIconIds === "function" ? (0, import_obsidian16.getIconIds)() : []);

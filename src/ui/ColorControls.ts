@@ -4,6 +4,7 @@
  */
 
 import { setIcon } from 'obsidian';
+import { renderUiIcon } from './iconUtils';
 import { CalloutDraft, SpecialCalloutsSettings } from '../types';
 import { resolveColor } from '../utils';
 import {
@@ -797,11 +798,14 @@ export class ColorControls {
 
         const surpriseBtn = host.createEl('button', {
             type: 'button',
-            cls: 'sc-harmony-btn',
+            cls: 'sc-harmony-btn is-icon-only',
             title: 'Rotate seed hue by golden angle (137.5°)'
         });
         const surIc = surpriseBtn.createSpan({ cls: 'sc-btn-ic' });
-        setIcon(surIc, 'shuffle');
+        const renderedSur = renderUiIcon(surIc, 'generative-random');
+        if (!renderedSur.svg) {
+            setIcon(surIc, 'shuffle');
+        }
         surpriseBtn.onclick = () => {
             const current = hexToOklch(seedInput.value) || { l: 0.62, c: 0.16, h: 255 };
             const nextHex = oklchToHex({ l: 0.62, c: Math.max(0.14, current.c), h: normalizeHue(current.h + 137.508) });

@@ -526,7 +526,7 @@ export class StyleEditorModal extends BaseScModal {
         this.renderStudioFooter(contentEl, {
             leftBtn: {
                 label: 'Copy Markdown',
-                icon: 'copy',
+                icon: 'generative-copy-text',
                 onClick: () => {
                     void (async () => {
                         const md = serializeSingleCalloutMarkdown(

@@ -62,7 +62,7 @@ Special Callouts employs a dual-trigger architecture:
 When `processCallout(calloutEl)` receives a `.callout` element, it executes a strict, high-performance sequence:
 
 1. **Outer `multi-callout` Handling**:
-   - If `calloutEl` is `data-callout="multi-callout"`, it hides its own header (`:scope > .callout-title`) via `sc-hidden` and **continues processing** so named layouts like `> [!multi-callout] (studio-workspace)` are extracted and applied via `applyCustomLayoutAreas()`.
+   - If `calloutEl` is `data-callout="multi-callout"`, it hides its own header (`:scope > .callout-title`) via `sc-hidden` and **continues processing** so named layouts like `> [!multi-callout] (research-canvas)` (or legacy aliases like `studio-workspace`) are extracted and applied via `applyCustomLayoutAreas()`.
    - When a `(layoutName)` is removed from a `multi-callout`, `clearCustomLayoutAreas()` removes stale `.sc-area-child`, `--sc-grid-area`, and `.sc-area-inner` state from its children.
    - Built-in layouts in `DEFAULT_SETTINGS.customLayouts` act as a fallback in `CalloutProcessor`, `StyleTokenEngine`, and `CalloutModel`, and custom layout matching is case-insensitive.
 

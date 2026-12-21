@@ -299,7 +299,8 @@ export class PresetsTabView extends BaseSettingsSection {
                     onClick: () => this.host.openStyleEditor(style, actualIndex, opts.isInline)
                 },
                 {
-                    icon: 'copy',
+                    icon: 'generative-copy-text',
+                    animated: true,
                     title: opts.isInline ? 'Duplicate inline pill' : 'Duplicate style',
                     onClick: () => {
                         void (async () => {

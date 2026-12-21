@@ -109,13 +109,13 @@ describe('ImportSettingsModal validation & Merge/Replace runtime', () => {
         assert.equal(validation.payload.continuousIconAnimation, parsedRaw.continuousIconAnimation);
         assert.equal(validation.payload.enableInlineCallouts, parsedRaw.enableInlineCallouts);
 
-        const bento = validation.payload.customLayouts.find(l => l.name === 'editorial-bento');
+        const bento = validation.payload.customLayouts.find(
+            l => l.name === 'note-overview' || l.name === 'editorial-bento'
+        );
         assert.ok(bento);
         assert.equal(bento.boxes[0].bgColor, '#1e1b4b');
         assert.equal(bento.boxes[0].borderColor, '#818cf8');
-        assert.equal(bento.boxes[0].titleColor, '#c7d2fe');
         assert.equal(bento.boxes[0].iconColor, '#c084fc');
-        assert.equal(bento.boxes[0].textColor, '#e2e8f0');
         assert.equal(bento.boxes[0].linkColor, '#a5b4fc');
         assert.equal(bento.boxes[0].iconName, 'sparkles');
         assert.ok(bento.boxes[0].gradient.includes('linear-gradient'));

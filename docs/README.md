@@ -45,10 +45,10 @@ callout-atelier/
 │   ├── ui-and-modals/       # Callout Studio & Settings documentation
 │   ├── README.md            # Documentation index
 │   └── USAGE_GUIDE.md       # Complete user guide
-├── skills/special-callouts/ # AI Agent skill & reference docs
+├── skills/callout-atelier/ # AI Agent skill & reference docs
 ├── src/                     # Plugin TypeScript source
 │   ├── modals/              # Callout Studio (Single/Dashboard/Inline), QuickCalloutModal, SavePresetDialogModal, SettingsModals, Icon Picker & Changelog
-│   ├── core/                # CalloutModel, GridMatrix, InlineCalloutParser & StyleTokenEngine (shared pure core)
+│   ├── core/                # CalloutModel, ColorEngine, GridMatrix, InlineCalloutParser, PresetContentMigrator, StyleTokenEngine & migration (shared pure core)
 │   ├── rendering/           # calloutDomApplier & InlineCalloutEngine (CM6 live preview & Reading View inline pills)
 │   ├── services/            # Animated icon controller, changelog service, editorActions & externalCallouts (Callout Studio discovery)
 │   ├── settings/            # Modular Bento Settings UI (SettingsTab, PresetSectionController, StandardAndDefaultsView, SyntaxGuideView, SettingsContext)

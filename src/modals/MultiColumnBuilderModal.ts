@@ -25,6 +25,7 @@ import {
 import { CalloutDraft, CustomLayout, SpecialCalloutsSettings } from '../types';
 import { MULTI_CALLOUT_HEADER_RE, findCalloutBlockAtCursor } from '../utils';
 import { renderUnifiedCalloutNode } from '../ui/UIComponents';
+import { ContentOriginTracker, PresetContentMigrator } from '../core/PresetContentMigrator';
 import { BaseScModal, StudioFooterAction } from './BaseScModal';
 import { InsertCalloutModal } from './InsertCalloutModal';
 import { SavePresetDialogModal } from './SavePresetDialogModal';
@@ -71,7 +72,7 @@ export class MultiColumnBuilderModal extends BaseScModal {
     private sourceLayoutName: string | null = null;
     private isViewingLayoutPicker = false;
     private activeLayoutKey = '';
-    private hasUserEditedContent = false;
+    private contentTracker = new ContentOriginTracker();
 
     private isDragging = false;
     private dragStart: { r: number; c: number } | null = null;
@@ -100,12 +101,13 @@ export class MultiColumnBuilderModal extends BaseScModal {
             this.presetLayoutName = options.layoutToEdit.name;
             this.sourceLayoutName = options.layoutToEdit.name;
             this.activeLayoutKey = `custom-layout:${options.layoutToEdit.name}`;
-            this.hasUserEditedContent = true;
+            this.contentTracker.reset();
             return;
         }
 
         if (options?.initialDraft) {
             this.gridState = this.createDefaultDashboardState();
+            this.contentTracker.captureAll(this.gridState.areas);
             const firstArea = this.getSelectedArea() || this.gridState.areas[0];
             if (firstArea) {
                 applyDraftToArea(firstArea, options.initialDraft);
@@ -116,7 +118,6 @@ export class MultiColumnBuilderModal extends BaseScModal {
                 this.existingRange = options.existingRange;
                 this.isEditingExisting = true;
             }
-            this.hasUserEditedContent = true;
             return;
         }
 
@@ -137,12 +138,15 @@ export class MultiColumnBuilderModal extends BaseScModal {
                 }
                 this.existingRange = { from: detected.from, to: detected.to };
                 this.isEditingExisting = true;
-                this.hasUserEditedContent = true;
+                this.contentTracker.reset();
                 return;
             }
         }
 
         this.gridState = this.createDefaultDashboardState();
+        if (!this.selectedText) {
+            this.contentTracker.captureAll(this.gridState.areas);
+        }
     }
 
     private getSelectedArea(): GridAreaBlock | undefined {
@@ -167,7 +171,7 @@ export class MultiColumnBuilderModal extends BaseScModal {
     }
 
     private applyPresetLayout(presetKey: string): void {
-        const previousAreas = this.hasUserEditedContent ? this.gridState.areas : [];
+        const previousAreas = this.gridState.areas.slice();
         const layoutName = presetKey.startsWith('custom-layout:')
             ? presetKey.slice('custom-layout:'.length)
             : presetKey;
@@ -186,19 +190,11 @@ export class MultiColumnBuilderModal extends BaseScModal {
             this.sourceLayoutName = null;
         }
 
-        if (previousAreas.length > 0) {
-            this.gridState.areas.forEach((target, idx) => {
-                const prev = previousAreas[idx];
-                if (!prev) return;
-                if (prev.title) {
-                    target.title = prev.title;
-                    target.label = prev.title;
-                }
-                if (prev.content !== undefined) {
-                    target.content = prev.content;
-                }
-            });
-        }
+        PresetContentMigrator.migrateDashboardAreas(
+            previousAreas,
+            this.gridState.areas,
+            this.contentTracker
+        );
     }
 
     public async saveCurrentAsPreset(customName?: string, showInCommandPalette?: boolean): Promise<boolean> {
@@ -353,12 +349,10 @@ export class MultiColumnBuilderModal extends BaseScModal {
                 contentPlaceholder: 'Type box content, [[links]], #tags, or lists...',
                 onTitleInput: (nextTitle) => {
                     activeArea.title = nextTitle;
-                    this.hasUserEditedContent = true;
                     const activePill = barRow.querySelector('.sc-box-pill.is-active');
                     if (activePill) activePill.textContent = nextTitle || 'Box';
                 },
                 onChange: () => {
-                    this.hasUserEditedContent = true;
                     applyDraftToArea(activeArea, draft);
                     this.updateLivePreview();
                 },
@@ -373,7 +367,7 @@ export class MultiColumnBuilderModal extends BaseScModal {
 
         const copyAction: StudioFooterAction = {
             label: 'Copy Markdown',
-            icon: 'copy',
+            icon: 'generative-copy-text',
             onClick: () => {
                 void this.copyMarkdownToClipboard(
                     this.buildSerializedMarkdown(),

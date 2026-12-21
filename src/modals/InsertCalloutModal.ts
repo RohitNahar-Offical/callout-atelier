@@ -16,6 +16,7 @@ import { serializeMetadata } from '../parser';
 import { TOP_CALLOUT_HEADER_RE, findCalloutBlockAtCursor } from '../utils';
 import { renderUnifiedCalloutNode } from '../ui/UIComponents';
 import { StyleTokenEngine } from '../core/StyleTokenEngine';
+import { ContentOriginTracker, PresetContentMigrator } from '../core/PresetContentMigrator';
 import { InlineCalloutMatch, findInlineCalloutMatches } from '../core/InlineCalloutParser';
 import { buildInlineCalloutPill } from '../rendering/InlineCalloutEngine';
 import { BaseScModal } from './BaseScModal';
@@ -34,6 +35,7 @@ export class InsertCalloutModal extends BaseScModal {
     private plugin?: { saveSettings?: () => Promise<void> };
     private isInlineMode = false;
     private tokenEngine: StyleTokenEngine;
+    private contentTracker = new ContentOriginTracker();
     private draft: CalloutDraft;
 
     constructor(
@@ -76,6 +78,12 @@ export class InsertCalloutModal extends BaseScModal {
             applyMetadataToDraft(this.draft, inlineDetected.match.metadata, settings);
         } else {
             this.draft = createInitialDraftFromDefaultPreset(settings, this.selectedText);
+            if (!this.selectedText) {
+                this.contentTracker.capture('single', {
+                    title: this.draft.title,
+                    content: this.draft.content
+                });
+            }
         }
     }
 
@@ -138,8 +146,18 @@ export class InsertCalloutModal extends BaseScModal {
                 if (mode === 'multi') {
                     this.closeSuggesters();
                     this.close();
+                    const carryDraft = PresetContentMigrator.shouldCarryDraftToDashboard({
+                        isEditingExisting: this.isEditingExisting,
+                        hasSelectedText: Boolean(this.selectedText),
+                        draftHasUserText: !this.isEditingExisting && !this.selectedText
+                            ? this.contentTracker.hasAnyUserEdit('single', {
+                                title: this.draft.title,
+                                content: this.draft.content
+                            })
+                            : true
+                    });
                     new MultiColumnBuilderModal(this.app, this.settings, this.editor, {
-                        initialDraft: { ...this.draft },
+                        initialDraft: carryDraft ? { ...this.draft } : undefined,
                         existingRange: this.existingRange,
                         plugin: this.plugin
                     }).open();
@@ -163,7 +181,15 @@ export class InsertCalloutModal extends BaseScModal {
             contentPlaceholder: 'Type callout content, [[links]], #tags, or lists...',
             onChange: () => this.updateLivePreview(),
             onTypeChange: (val, d) => {
-                applyPresetToDraft(d, val, this.settings, { updateTitle: true });
+                const keepCustomTitle = this.isEditingExisting || this.contentTracker.isTitleUserEdited('single', d.title);
+                const keepCustomContent = this.isEditingExisting || Boolean(this.selectedText) || this.contentTracker.isContentUserEdited('single', d.content);
+                applyPresetToDraft(d, val, this.settings, { updateTitle: !keepCustomTitle });
+                if (!this.isEditingExisting && !this.selectedText && (!keepCustomTitle || !keepCustomContent)) {
+                    this.contentTracker.capture('single', {
+                        title: keepCustomTitle ? '' : d.title,
+                        content: keepCustomContent ? '' : d.content
+                    });
+                }
                 this.renderModal();
             }
         });
@@ -172,7 +198,7 @@ export class InsertCalloutModal extends BaseScModal {
             leftButtons: [
                 {
                     label: 'Copy Markdown',
-                    icon: 'copy',
+                    icon: 'generative-copy-text',
                     onClick: () => {
                         const md = serializeSingleCalloutMarkdown(this.draft, this.settings, { inline: this.isInlineMode });
                         void this.copyMarkdownToClipboard(

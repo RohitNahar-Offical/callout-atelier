@@ -35,7 +35,7 @@ Inside **Presets & Palettes**, a centered secondary pill navigation switches bet
 ### 3. Inline Pills (Presets & Palettes → Inline Pills)
 
 - Searchable grid of `inlinePresets` with live pill previews rendered via `buildInlineCalloutPill()`.
-- **Starter Pills** button: imports the 8 curated inline pill presets (`verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, `blueprint-ref`).
+- **Starter Pills** button: imports the 14 curated PKM inline pill presets (`status-verified`, `critical-risk`, `insight-pill`, `fleeting-note`, `evergreen-ref`, `priority-now`, `moc-link`, `concept-axiom`, `key-term`, `action-item`, `question-open`, `source-cite`, `idea-spark`, `deadline-due`).
 - Actions per pill: **Edit** (opens `StyleEditorModal` in Inline Pill mode), **Duplicate**, **Copy JSON**, **Reset to default** (for starter pills), and **Delete**.
 
 ### 4. Standard Callouts (Presets & Palettes → Standard Callouts)
@@ -54,7 +54,7 @@ Aliases (`summary`→`abstract`, `tldr`→`abstract`, `hint`→`tip`, `important
 ### 6. Defaults & Commands
 
 - Full-width horizontal Bento layout (`DefaultsBentoView`):
-  - **Studio & Behavior Defaults**: live-preview box + **Default Studio Preset** selector (defaults to `'obsidian-glass'`), **Continuous Icon Animation** toggle (`continuousIconAnimation`) with an **`i` info button** explaining how to use animated/external icon packs (**Iconize**, **Colorful Folders**, or any Obsidian-registered icons), and **Inline Callout Pills** toggle (`enableInlineCallouts`).
+  - **Studio & Behavior Defaults**: live-preview box + **Default Studio Preset** selector (defaults to `'core-insight'`), **Continuous Icon Animation** toggle (`continuousIconAnimation`) with an **`i` info button** explaining how to use animated/external icon packs (**Iconize**, **Colorful Folders**, or any Obsidian-registered icons), and **Inline Callout Pills** toggle (`enableInlineCallouts`).
   - **Command Palette & Hotkeys**: tabbed (`Styles` | `Layouts` | `Inline Pills`) responsive multi-column grid of per-item `showInCommandPalette` toggles with **Enable All / Disable All** actions.
   - **Backup & Data** + **Support Callout Atelier**: side-by-side bottom row with **Export JSON**, **Import JSON...**, **Reset All Settings**, and GitHub Sponsors link.
 
@@ -70,7 +70,7 @@ Settings stored at the top level of `SpecialCalloutsSettings` (`DEFAULT_SETTINGS
 
 | Setting | Options / Values | Default | Purpose |
 | :--- | :--- | :--- | :--- |
-| `defaultPreset` | Any saved `customStyles` name, standard callout key, or `''` | `'obsidian-glass'` | Preset pre-loaded when opening Callout Studio for a new callout |
+| `defaultPreset` | Any saved `customStyles` name, standard callout key, or `''` | `'core-insight'` | Preset pre-loaded when opening Callout Atelier for a new callout |
 | `continuousIconAnimation` | Boolean | `false` | Loops single-shot animated icons (e.g. `line-md`) continuously in Editing & Reading views |
 | `enableInlineCallouts` | Boolean | `true` | Enables mid-sentence `[!type: label]` inline pill rendering in Reading View & Live Preview |
 | `lastVersion` | Semver string | `''` | Tracks last seen version to show `ChangelogModal` once after update |
@@ -132,7 +132,7 @@ Settings are serialized to Obsidian's `data.json` via `saveData()` / `loadData()
       "showInCommandPalette": false
     }
   ],
-  "defaultPreset": "obsidian-glass",
+  "defaultPreset": "core-insight",
   "lastVersion": "2.1.0",
   "continuousIconAnimation": false
 }

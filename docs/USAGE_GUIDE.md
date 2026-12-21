@@ -53,13 +53,13 @@ Add parameters inside parentheses `( )` right after the callout type:
 Drop styled callout pills directly inside sentences, bullet lists, and Markdown tables—rendered identically in **Live Preview** and **Reading View**:
 
 ```markdown
-Release status: [!verified-badge: Done] — see [!tip (neon:cyan): Migration Notes] or [!cyber-alert (gradient:purple-pink): Breaking].
+Release status: [!status-verified: Done] — see [!tip (neon:cyan): Migration Notes] or [!critical-risk (gradient:purple-pink): Breaking].
 ```
 
 - **Mid-line `[!` autocomplete**: Type `[!` mid-sentence to insert an inline pill preset, custom style, or standard callout type.
 - **Click-to-edit**: Click any rendered pill in Live Preview to reveal its raw Markdown, or right-click → **Callout Atelier (Create / Edit)...** to edit it in **Inline Pill** mode.
 - **Code-safe**: Tokens inside inline code (`` `[!note: x]` ``), fenced code blocks, and Markdown links are automatically skipped.
-- **8 Starter Inline Pill Presets**: `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, `blueprint-ref` — manage them in **Settings → Presets & Palettes → Inline Pills**, or toggle inline pills globally in **Settings → Defaults & Commands**.
+- **14 Starter Inline Pill Presets**: `status-verified`, `critical-risk`, `insight-pill`, `fleeting-note`, `evergreen-ref`, `priority-now`, `moc-link`, `concept-axiom`, `key-term`, `action-item`, `question-open`, `source-cite`, `idea-spark`, `deadline-due` — manage them in **Settings → Presets & Palettes → Inline Pills**, or toggle inline pills globally in **Settings → Defaults & Commands**. (Legacy names like `verified-badge` still resolve via fallback aliases in `src/core/migration.ts`.)
 
 ### Animated & Custom Icon Packs
 

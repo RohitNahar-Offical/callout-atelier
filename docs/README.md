@@ -1,6 +1,6 @@
 # Callout Atelier — Comprehensive Technical Documentation
 
-Welcome to the comprehensive architecture and operational guide for the **Callout Atelier** Obsidian plugin (v2.1.0). This documentation explains **how the plugin works, why it was engineered this way, and how all its subsystems interact**.
+Welcome to the comprehensive architecture and operational guide for the **Callout Atelier** Obsidian plugin (v1.1.1). This documentation explains **how the plugin works, why it was engineered this way, and how all its subsystems interact**.
 
 ---
 
@@ -45,15 +45,14 @@ callout-atelier/
 │   ├── ui-and-modals/       # Callout Studio & Settings documentation
 │   ├── README.md            # Documentation index
 │   └── USAGE_GUIDE.md       # Complete user guide
-├── skills/special-callouts/ # AI Agent skill & reference docs
+├── skills/callout-atelier/ # AI Agent skill & reference docs
 ├── src/                     # Plugin TypeScript source
-│   ├── modals/              # Callout Studio (Single/Dashboard/Inline), Grid Builder, Icon Picker & Changelog
-│   ├── core/                # InlineCalloutParser & StyleTokenEngine (shared token resolution)
-│   ├── rendering/           # InlineCalloutEngine (CM6 live preview & Reading View inline pills)
-│   ├── services/            # Animated icon controller & changelog service
-│   ├── settings/            # Modular Bento Settings UI (SettingsTab, PresetSectionController, StandardAndDefaultsView, SyntaxGuideView)
-│   ├── ui/                  # Editor >[! / [! suggest, animatedIcons, virtualized icon grid & UI helpers
-│   ├── ui/                  # Editor >[! suggest, virtualized icon grid & UI helpers
+│   ├── modals/              # Callout Studio (Single/Dashboard/Inline), QuickCalloutModal, SavePresetDialogModal, SettingsModals, Icon Picker & Changelog
+│   ├── core/                # CalloutModel, ColorEngine, GridMatrix, InlineCalloutParser, PresetContentMigrator, StyleTokenEngine & migration (shared pure core)
+│   ├── rendering/           # calloutDomApplier & InlineCalloutEngine (CM6 live preview & Reading View inline pills)
+│   ├── services/            # Animated icon controller, changelog service, editorActions & externalCallouts (Callout Studio discovery)
+│   ├── settings/            # Modular Bento Settings UI (SettingsTab, PresetSectionController, StandardAndDefaultsView, SyntaxGuideView, SettingsContext)
+│   ├── ui/                  # Editor >[! / [! / ( suggest, ColorControls, animatedIcons, virtualized icon grid & UI helpers
 │   ├── utils/               # Color math & shared utilities
 │   ├── constants.ts         # Default presets, palettes & settings schema
 │   ├── parser.ts            # Metadata & grid parameter parser

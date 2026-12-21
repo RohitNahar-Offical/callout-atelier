@@ -4,10 +4,11 @@
  */
 
 import { setIcon, App, Component, MarkdownRenderer } from 'obsidian';
-import { CalloutStyle } from '../types';
-import { FONT_FAMILIES, FONT_SIZES } from '../constants';
-import { toPx, neonStyles, resolveGradientCss, isCssGradient, CalloutFold } from '../utils';
-import { renderNormalizedIcon } from './iconUtils';
+import { CalloutConfig, CalloutStyle } from '../types';
+import { DEFAULT_CALLOUT_CONFIG } from '../constants';
+import { neonStyles, isCssGradient, CalloutFold } from '../utils';
+import { getDefaultIconForType } from '../core/CalloutModel';
+import { applyListColumns, applyResolvedCalloutStyle } from '../rendering/calloutDomApplier';
 
 export const BORDER_STYLES = [
     { value: 'solid', label: 'Solid' },
@@ -283,147 +284,30 @@ export function createMarkdownEditorWithToolbar(options: MarkdownEditorOptions):
     };
 }
 
-/**
- * Renders a sticky Live Callout Preview card into a container
- */
-/**
- * Updates a Live Callout Preview DOM element with style properties safely
- */
-export function applyStyleToLivePreview(
-    previewCard: HTMLElement,
-    iconEl: HTMLElement,
-    style: Partial<CalloutStyle>
-): void {
-    const cssProps: Record<string, string> = {};
-
-    // Reset attributes
-    previewCard.removeAttribute('data-sc-bg');
-    previewCard.removeAttribute('data-sc-border');
-    previewCard.removeAttribute('data-sc-bw');
-    previewCard.removeAttribute('data-sc-bs');
-    previewCard.removeAttribute('data-sc-radius');
-    previewCard.removeAttribute('data-sc-neon');
-    previewCard.removeAttribute('data-sc-gradient');
-    previewCard.removeAttribute('data-sc-no-border');
-    previewCard.removeAttribute('data-sc-font');
-    previewCard.removeAttribute('data-sc-fontsize');
-    previewCard.removeAttribute('data-compact');
-    previewCard.removeAttribute('data-center');
-    previewCard.removeAttribute('data-title-center');
-    previewCard.removeAttribute('data-sc-title-color');
-    previewCard.removeAttribute('data-sc-icon-color');
-    previewCard.removeAttribute('data-sc-text');
-    previewCard.removeAttribute('data-link-color');
-
-    const bgIsGradient = !!style.bg && isCssGradient(style.bg);
-    const effectiveGradient = style.gradient || (bgIsGradient ? style.bg : '');
-
-    if (effectiveGradient) {
-        const grad = resolveGradientCss(effectiveGradient);
-        if (grad) {
-            cssProps['--sc-gradient'] = grad;
-            previewCard.setAttribute('data-sc-gradient', 'true');
-        }
-    } else if (style.bg) {
-        cssProps['--sc-bg-color'] = createTransparentBg(style.bg, 15);
-        previewCard.setAttribute('data-sc-bg', '');
-    }
-
-    if (style.text) {
-        cssProps['--sc-text-color'] = style.text;
-        previewCard.setAttribute('data-sc-text', '');
-    }
-
-    if (style.link) {
-        cssProps['--link-color'] = style.link;
-        cssProps['--link-color-hover'] = style.link;
-        cssProps['--link-internal-color'] = style.link;
-        cssProps['--link-external-color'] = style.link;
-        cssProps['--sc-link-color'] = style.link;
-        previewCard.setAttribute('data-link-color', style.link);
-    }
-
-    if (style.titleColor) {
-        cssProps['--sc-title-color'] = style.titleColor;
-        previewCard.setAttribute('data-sc-title-color', '');
-    }
-
-    if (style.iconColor) {
-        cssProps['--sc-icon-color'] = style.iconColor;
-        previewCard.setAttribute('data-sc-icon-color', '');
-    }
-
-    if (style.border && style.border !== 'none') {
-        const width = style.borderWidth ? toPx(style.borderWidth) : '1px';
-        const borderPattern = style.borderStyle || 'solid';
-        cssProps['--sc-border'] = `${width} ${borderPattern} ${style.border}`;
-        previewCard.setAttribute('data-sc-border', '');
-        previewCard.removeAttribute('data-sc-no-border');
-    } else if (style.border === 'none') {
-        previewCard.setAttribute('data-sc-no-border', 'true');
-        previewCard.removeAttribute('data-sc-border');
-    }
-
-    if (style.borderWidth) {
-        cssProps['--sc-border-width'] = toPx(style.borderWidth);
-        previewCard.setAttribute('data-sc-bw', '');
-    }
-
-    if (style.borderStyle) {
-        cssProps['--sc-border-style'] = style.borderStyle;
-        previewCard.setAttribute('data-sc-bs', '');
-    }
-
-    if (style.borderRadius) {
-        cssProps['--sc-radius'] = toPx(style.borderRadius);
-        previewCard.setAttribute('data-sc-radius', '');
-    }
-
-    if (style.neon) {
-        Object.assign(cssProps, neonStyles(style.neon));
-        previewCard.setAttribute('data-sc-neon', '');
-    }
-
-    if (style.font && FONT_FAMILIES[style.font]) {
-        const fontVal = FONT_FAMILIES[style.font];
-        cssProps['--font-interface'] = fontVal;
-        cssProps['--sc-font-family'] = fontVal;
-        previewCard.setAttribute('data-sc-font', '');
-    }
-
-    if (style.fontSize && FONT_SIZES[style.fontSize]) {
-        cssProps['--sc-font-size'] = FONT_SIZES[style.fontSize];
-        previewCard.setAttribute('data-sc-fontsize', '');
-    }
-
-    if (style.compact) {
-        previewCard.setAttribute('data-compact', 'true');
-    }
-
-    if (style.center) {
-        previewCard.setAttribute('data-center', 'true');
-        previewCard.removeAttribute('data-title-center');
-    } else if (style.titleCenter) {
-        previewCard.setAttribute('data-title-center', 'true');
-        previewCard.removeAttribute('data-center');
-    } else {
-        previewCard.removeAttribute('data-center');
-        previewCard.removeAttribute('data-title-center');
-    }
-
-    if (style.noIcon) {
-        iconEl.addClass('sc-hidden');
-        iconEl.removeClass('sc-has-animated-icon');
-    } else {
-        iconEl.removeClass('sc-hidden');
-        renderNormalizedIcon(iconEl, style.icon || 'pencil', { standardSizeClass: true });
-    }
-
-    previewCard.setCssProps(cssProps);
-}
-
-function createTransparentBg(color: string, opacity: number): string {
-    return `color-mix(in srgb, ${color} ${opacity}%, transparent)`;
+function styleToCalloutConfig(style: Partial<CalloutStyle>, col?: number | null): CalloutConfig {
+    const bgIsGradient = Boolean(style.bg && isCssGradient(style.bg));
+    return {
+        ...DEFAULT_CALLOUT_CONFIG,
+        bg: bgIsGradient ? '' : (style.bg || ''),
+        gradient: style.gradient || (bgIsGradient ? (style.bg || '') : ''),
+        text: style.text || '',
+        link: style.link || '',
+        titleColor: style.titleColor || '',
+        iconColor: style.iconColor || '',
+        border: style.border || '',
+        borderWidth: style.borderWidth || (style.boldBorder ? '4px' : ''),
+        borderStyle: style.borderStyle || '',
+        radius: style.borderRadius || '',
+        neon: style.neon || '',
+        font: style.font || '',
+        fontSize: style.fontSize ?? null,
+        col: col && col > 1 ? col : null,
+        icon: style.icon || null,
+        noIcon: Boolean(style.noIcon),
+        compact: Boolean(style.compact),
+        center: Boolean(style.center),
+        titleCenter: Boolean(style.center ? false : style.titleCenter)
+    };
 }
 
 export interface UnifiedCalloutPreviewOptions {
@@ -481,7 +365,7 @@ export function renderUnifiedCalloutNode(options: UnifiedCalloutPreviewOptions):
     }
 
     const titleEl = calloutEl.createDiv({ cls: 'callout-title' });
-    const iconEl = titleEl.createDiv({ cls: 'callout-icon' });
+    titleEl.createDiv({ cls: 'callout-icon' });
     const titleInnerEl = titleEl.createSpan({ cls: 'callout-title-inner', text: title || 'Callout' });
     if (fold === '+' || fold === '-') {
         calloutEl.addClass('is-collapsible');
@@ -495,14 +379,6 @@ export function renderUnifiedCalloutNode(options: UnifiedCalloutPreviewOptions):
 
     const bodyEl = calloutEl.createDiv({ cls: 'callout-content' });
 
-    if (col && col > 1) {
-        calloutEl.setAttribute('data-col', col.toString());
-        calloutEl.setCssProps({ '--smart-list-cols': col.toString() });
-    } else {
-        calloutEl.removeAttribute('data-col');
-        calloutEl.setCssProps({ '--smart-list-cols': '' });
-    }
-
     const defaultListContent = '- Item 1\n- Item 2\n- Item 3\n- Item 4\n- Item 5\n- Item 6';
     const rawContent = content
         ? content
@@ -510,11 +386,14 @@ export function renderUnifiedCalloutNode(options: UnifiedCalloutPreviewOptions):
 
     void MarkdownRenderer.render(app, rawContent, bodyEl, '', component).then(() => {
         if (col && col > 1 && bodyEl) {
-            formatListColumns(bodyEl, col);
+            applyListColumns(bodyEl, col);
         }
     });
 
-    applyStyleToLivePreview(calloutEl, iconEl, style);
+    applyResolvedCalloutStyle(calloutEl, styleToCalloutConfig(style, col), {
+        defaultIcon: style.icon || getDefaultIconForType(type),
+        skipColumnReset: true
+    });
 
     if (isSelected) {
         calloutEl.addClass('is-selected');
@@ -536,56 +415,4 @@ export function renderUnifiedCalloutNode(options: UnifiedCalloutPreviewOptions):
     }
 
     return { calloutEl, titleInnerEl, bodyEl };
-}
-
-/**
- * Applies multi-column list formatting (CSS Grid) to list elements inside a container
- */
-export function formatListColumns(container: HTMLElement, colCount?: number | null): void {
-    if (!container) return;
-    const lists = container.querySelectorAll('ul, ol, .dataview.list-view-ul');
-    if (!colCount || colCount <= 1) {
-        lists.forEach(list => {
-            const listEl = list as HTMLElement;
-            listEl.removeClass('sc-multi-col-list');
-            listEl.setCssProps({ '--sc-list-cols': '', '--sc-list-rows': '' });
-            for (let j = 0; j < listEl.children.length; j++) {
-                const child = listEl.children[j] as HTMLElement;
-                child.removeClass('sc-multi-col-item');
-                child.setCssProps({ '--sc-col': '', '--sc-row': '' });
-            }
-        });
-        return;
-    }
-
-    for (let i = 0; i < lists.length; i++) {
-        const listEl = lists[i] as HTMLElement;
-        const items: HTMLElement[] = [];
-        for (let j = 0; j < listEl.children.length; j++) {
-            const child = listEl.children[j] as HTMLElement;
-            if (child.tagName === 'LI' || child.classList.contains('list-item')) {
-                items.push(child);
-            }
-        }
-
-        const itemCount = items.length;
-        if (itemCount === 0) continue;
-
-        const rowCount = Math.ceil(itemCount / colCount);
-
-        listEl.setCssProps({
-            '--sc-list-cols': colCount.toString(),
-            '--sc-list-rows': rowCount.toString()
-        });
-        listEl.addClass('sc-multi-col-list');
-
-        for (let k = 0; k < items.length; k++) {
-            const liEl = items[k];
-            const col = Math.floor(k / rowCount) + 1;
-            const row = (k % rowCount) + 1;
-
-            liEl.setCssProps({ '--sc-col': col.toString(), '--sc-row': row.toString() });
-            liEl.addClass('sc-multi-col-item');
-        }
-    }
 }

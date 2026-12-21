@@ -100,7 +100,7 @@ export class DefaultsBentoView extends BaseSettingsSection {
     }
 
     private renderDefaultsCard(parent: HTMLElement): void {
-        const currentDefaultPreset = this.plugin.settings.defaultPreset ?? 'obsidian-glass';
+        const currentDefaultPreset = this.plugin.settings.defaultPreset ?? 'core-insight';
         const defaultsCard = this.createBentoSection(parent, {
             title: 'Studio & Behavior Defaults',
             icon: 'sparkles',
@@ -110,9 +110,9 @@ export class DefaultsBentoView extends BaseSettingsSection {
                     .setButtonText('Reset')
                     .onClick(() => {
                         void (async () => {
-                            this.plugin.settings.defaultPreset = 'obsidian-glass';
+                            this.plugin.settings.defaultPreset = 'core-insight';
                             await this.plugin.saveSettings();
-                            new Notice('Default preset reset to Obsidian Glass.');
+                            new Notice('Default preset reset to Core Insight.');
                             this.host.refresh();
                         })();
                     });
@@ -154,7 +154,7 @@ export class DefaultsBentoView extends BaseSettingsSection {
 
         new Setting(defaultsCard)
             .setName('Default Studio Preset')
-            .setDesc('Preset pre-loaded when opening Callout Studio on a new callout')
+            .setDesc('Preset pre-loaded when opening Callout Atelier on a new callout')
             .addDropdown(drop => {
                 const customStyles = this.plugin.settings.customStyles || [];
                 if (customStyles.length > 0) {
@@ -306,7 +306,7 @@ export class DefaultsBentoView extends BaseSettingsSection {
         }
 
         cmdCard.createDiv({
-            text: 'Tip: Right-click anywhere in a note or press Ctrl/Cmd+P → "Callout Studio" to create or edit callouts. Bind hotkeys under Settings → Hotkeys → Callout Atelier.',
+            text: 'Tip: Right-click anywhere in a note or press Ctrl/Cmd+P → "Callout Atelier" to create or edit callouts. Bind hotkeys under Settings → Hotkeys → Callout Atelier.',
             cls: 'sc-settings-inline-note'
         });
     }
@@ -382,7 +382,8 @@ export class DefaultsBentoView extends BaseSettingsSection {
                 void (async () => {
                     opts.items.forEach(item => { item.showInCommandPalette = true; });
                     await this.plugin.saveSettings();
-                    new Notice(`Enabled all ${opts.noticeKind} commands. Reload Obsidian to register new commands.`);
+                    this.plugin.refreshStyleCommands?.();
+                    new Notice(`Enabled all ${opts.noticeKind} commands in the command palette.`);
                     this.host.refresh();
                 })();
             });
@@ -392,7 +393,8 @@ export class DefaultsBentoView extends BaseSettingsSection {
                 void (async () => {
                     opts.items.forEach(item => { item.showInCommandPalette = false; });
                     await this.plugin.saveSettings();
-                    new Notice(`Disabled all ${opts.noticeKind} commands.`);
+                    this.plugin.refreshStyleCommands?.();
+                    new Notice(`Disabled all ${opts.noticeKind} commands from the command palette.`);
                     this.host.refresh();
                 })();
             });
@@ -420,7 +422,8 @@ export class DefaultsBentoView extends BaseSettingsSection {
                     void (async () => {
                         item.showInCommandPalette = val;
                         await this.plugin.saveSettings();
-                        new Notice(`"${item.name}" ${opts.noticeKind} command ${val ? 'enabled' : 'disabled'}. Reload Obsidian to update palette.`);
+                        this.plugin.refreshStyleCommands?.();
+                        new Notice(`"${item.name}" ${opts.noticeKind} command ${val ? 'enabled' : 'disabled'} in the command palette.`);
                     })();
                 });
         }
@@ -435,7 +438,7 @@ export class DefaultsBentoView extends BaseSettingsSection {
         settings.standardStyles = Object.fromEntries(
             Object.entries(DEFAULT_STANDARD_STYLES).map(([k, v]) => [k, { ...v }])
         );
-        settings.defaultPreset = 'obsidian-glass';
+        settings.defaultPreset = 'core-insight';
         settings.continuousIconAnimation = false;
         settings.enableInlineCallouts = true;
     }

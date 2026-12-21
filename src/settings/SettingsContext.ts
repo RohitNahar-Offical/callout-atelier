@@ -5,6 +5,7 @@ import { renderUiIcon } from '../ui/iconUtils';
 export interface PluginWithSettings {
     settings: SpecialCalloutsSettings;
     saveSettings(): Promise<void>;
+    refreshStyleCommands?: () => void;
 }
 
 export type SettingsTabId = 'presets' | 'general' | 'guide';

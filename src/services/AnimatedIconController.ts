@@ -15,6 +15,7 @@ export class AnimatedIconController {
     private readonly svgTemplates = new WeakMap<SVGElement, SVGElement>();
     private readonly svgVisibilityState = new WeakMap<SVGElement, 'initial-detached' | 'initial-connected' | 'visible' | 'offscreen'>();
     private readonly iconResetObservers = new WeakMap<HTMLElement, MutationObserver>();
+    private readonly iconObserverRefs = new Map<MutationObserver, WeakRef<HTMLElement>>();
     private hasTrackedAnimatedIcons = false;
 
     constructor(
@@ -68,37 +69,80 @@ export class AnimatedIconController {
         this.allPendingTimeouts.add(timerId);
 
         if (typeof MutationObserver !== 'undefined') {
+            if (this.iconObserverRefs.size > 32) {
+                this.pruneDisconnectedIconObservers();
+            }
             const existingObserver = this.iconResetObservers.get(iconEl);
             if (existingObserver) {
                 existingObserver.disconnect();
                 this.activeObservers.delete(existingObserver);
+                this.iconObserverRefs.delete(existingObserver);
+                this.iconResetObservers.delete(iconEl);
             }
 
-            let discTimerId: number | null = null;
+            const appliedKey = `${iconName}:${this.settings.continuousIconAnimation ? 'loop' : 'once'}`;
+            const iconRef = new WeakRef(iconEl);
+            let burstCount = 0;
+            let burstWindowStart = 0;
+
             const observer = new MutationObserver(() => {
-                if (discTimerId !== null) {
-                    window.clearTimeout(discTimerId);
-                    this.allPendingTimeouts.delete(discTimerId);
+                const targetEl = iconRef.deref();
+                if (!targetEl || !targetEl.isConnected) {
+                    observer.disconnect();
+                    this.activeObservers.delete(observer);
+                    this.iconObserverRefs.delete(observer);
+                    return;
                 }
-                observer.disconnect();
-                this.activeObservers.delete(observer);
-                this.iconResetObservers.delete(iconEl);
-                if (!this.applyResolvedIcon(iconEl, iconName)) {
-                    this.schedulePendingIconRetry(iconEl, iconName);
+                const currentSvg = targetEl.querySelector('svg');
+                if (currentSvg && currentSvg.getAttribute('data-sc-applied') === appliedKey) {
+                    return;
+                }
+
+                // Rate-limit guard so competing plugins can never create a tight mutation loop
+                const now = Date.now();
+                if (now - burstWindowStart > 500) {
+                    burstWindowStart = now;
+                    burstCount = 0;
+                }
+                burstCount++;
+                if (burstCount > 5) {
+                    observer.disconnect();
+                    this.activeObservers.delete(observer);
+                    this.iconObserverRefs.delete(observer);
+                    this.iconResetObservers.delete(targetEl);
+                    return;
+                }
+
+                if (!this.applyResolvedIcon(targetEl, iconName)) {
+                    this.schedulePendingIconRetry(targetEl, iconName);
                 }
             });
 
             this.iconResetObservers.set(iconEl, observer);
+            this.iconObserverRefs.set(observer, iconRef);
             this.activeObservers.add(observer);
             observer.observe(iconEl, { childList: true });
+        }
+    }
 
-            discTimerId = window.setTimeout(() => {
-                if (discTimerId !== null) this.allPendingTimeouts.delete(discTimerId);
+    private pruneDisconnectedIconObservers(): void {
+        for (const [observer, ref] of this.iconObserverRefs) {
+            const el = ref.deref();
+            if (!el || !el.isConnected) {
                 observer.disconnect();
                 this.activeObservers.delete(observer);
-                this.iconResetObservers.delete(iconEl);
-            }, 150);
-            this.allPendingTimeouts.add(discTimerId);
+                this.iconObserverRefs.delete(observer);
+            }
+        }
+    }
+
+    releaseIconObserver(iconEl: HTMLElement): void {
+        const existingObserver = this.iconResetObservers.get(iconEl);
+        if (existingObserver) {
+            existingObserver.disconnect();
+            this.activeObservers.delete(existingObserver);
+            this.iconObserverRefs.delete(existingObserver);
+            this.iconResetObservers.delete(iconEl);
         }
     }
 
@@ -107,6 +151,11 @@ export class AnimatedIconController {
             this.animatedSvgObserver.disconnect();
             this.animatedSvgObserver = null;
         }
+        for (const observer of this.iconObserverRefs.keys()) {
+            observer.disconnect();
+            this.activeObservers.delete(observer);
+        }
+        this.iconObserverRefs.clear();
         this.hasTrackedAnimatedIcons = false;
     }
 

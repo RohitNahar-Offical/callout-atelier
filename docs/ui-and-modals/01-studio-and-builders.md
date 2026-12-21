@@ -46,9 +46,13 @@ Located in [src/modals/InsertCalloutModal.ts](file:///r:/Obsidian/Testsub1/.obsi
    - **Content & Identity**: Searchable Callout Type combobox (filtering standard types, custom presets, and inline pills, or creating custom `[!name]` types), Header Title / Pill Label, optional content editor with markdown toolbar.
    - **Typography**: Font family, font size (1–5).
    - **Borders**: Border width/style, corner radius.
-   - **Colors**: Background tint/gradient, Border color, Text color, Link color, Title & Icon colors, Outer Neon glow.
+   - **Colors**: Background tint/gradient, Border color, Text color, Link color, Title & Icon colors, Outer Neon glow, plus a live **WCAG Contrast Guard** badge (`Text` / `Title` / `Icon` / `Link` breakdown) and hue-preserving **Auto contrast** fixer (`adjustColorForContrast` in `src/utils/colorMath.ts`). Clicking **Auto contrast** (or typing/clearing a color) also syncs the open HSV color picker's thumb and hue slider in real time.
 
-3. **💾 Save as Preset (with Command Palette Toggle)**: Save the current configuration directly into `customStyles` or `inlinePresets`, with an **Add to Command Palette** toggle right in the save dialog.
+3. **Quick Callout Switcher (`QuickCalloutModal.ts`) & Editor Autocomplete (`CalloutEditorSuggest.ts`)**:
+   - Fuzzy switcher across standard callouts, custom presets, inline pills, multi-callout layouts, and live **Callout Studio** types (read-only via `src/services/externalCallouts.ts`).
+   - `CalloutEditorSuggest` supports `>[!` block autocomplete, `[!` inline pill autocomplete, and prose-safe `(` metadata key/value autocomplete (including live **Callout Studio** types).
+
+4. **💾 Save as Preset (with Command Palette Toggle)**: Save the current configuration directly into `customStyles` or `inlinePresets`, with an **Add to Command Palette** toggle right in the save dialog.
 
 4. **Existing Callout & Pill Detection**: Automatically detects when the cursor is inside an existing single callout, multi-callout dashboard, or inline pill (`[!type: label]`) and opens in the matching mode for in-place editing.
 

@@ -1,72 +1,31 @@
-# Callout Atelier 1.1.0 — Release Notes
+# Callout Atelier 1.1.1 — What's New
 
-## ✨ Version 1.1.0 (Inline Callout Pills & Studio Upgrades)
+## Version 1.1.1
 
-### 🏷️ Inline Callout Pills (`[!type: label]`)
-- **Mid-Sentence Callout Pills**: Drop styled pills right inside paragraphs, lists, and tables using `[!type: label]` or `[!type (meta): label]` (e.g. `[!tip (neon:cyan): Verified]`), rendered identically in **Reading View** and **Live Preview**.
-- **Click-to-Edit & Code-Safe**: Clicking a rendered pill in Live Preview reveals the raw Markdown for instant editing; tokens inside inline code, fenced code blocks, and Markdown links are automatically preserved.
-- **8 Starter Inline Pill Presets**: `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, and `blueprint-ref` — editable and previewable in **Settings → Presets & Palettes → Inline Pills**.
-- **Mid-Line `[!` Autocomplete**: Typing `[!` mid-sentence suggests Inline Pill presets, custom styles, and standard types, inserting `[!name: Label]` with the label selected for immediate typing.
+### Smart Colors & Better Readability
+- **One-Click Color Themes**: Pick a color and a mood (*Editorial*, *Vivid*, *Pastel*, *Neon*, or *AAA Crisp*) to create a matching callout palette in seconds. Use the new random button to explore fresh ideas.
+- **Light & Dark Mode Friendly**: Callouts now adjust automatically so text stays clear and easy to read in both Light and Dark themes.
+- **Better Auto Contrast**: The readability checker shows how easy your text is to read, and **Auto contrast** fixes hard-to-read colors while keeping your chosen style.
 
-### 🎛️ Studio, Neon Glow & Settings Polish
-- **3-Mode Callout Studio**: Added **Inline Pill** mode (`Single | Dashboard | Inline Pill`) with live sentence preview, auto-detection when editing existing pills, and progressive disclosure (hiding block-only layout controls).
-- **Searchable Callout Type Combobox**: Filter standard callouts, custom styles, and inline pills by typing across all Studio modes, or create custom `[!name]` types on the fly.
-- **Add to Command Palette Toggle**: Save Preset dialogs now include an **Add to Command Palette** toggle for Single, Dashboard, and Inline Pill presets.
-- **Outer Neon Glow & Auto-Scroll Picker**: Decoupled neon glow (`box-shadow` only) from border color/width/style, fixed Live Preview paint clipping, and added smooth auto-scroll when opening the Color Picker or Gradient Studio.
-- **Scoped UI Icon Animations**: Hovering or clicking a Settings/Studio button animates only that specific icon without re-triggering sibling icons.
-- **Redesigned 3-Tab Bento Settings UI**: Streamlined top navigation (*Presets & Palettes*, *Defaults & Commands*, *Syntax Guide*), moved **Standard Callouts** into the *Presets & Palettes* sub-tabs (`Single Styles | Multi-Callout Layouts | Inline Pills | Standard Callouts | Color Palette`), and added horizontal multi-column layouts for **Color Palette** and **Defaults & Commands**.
+### New Note-Taking Presets (Safe Update)
+- **Fresh Starter Templates**: Added 8 note-taking callouts (*Core Insight*, *Key Concept*, *Literature Note*, *Synthesis Hub*, *Open Question*, *Action Plan*, *Decision Log*, *Reflection Box*), 4 multi-column dashboards, and 14 inline badges.
+- **Your Old Presets Stay Safe**: Updating never deletes your custom presets, and older preset names keep working in existing notes.
+- **Smarter Preset Switching**: Switching between layouts now keeps any title or text you typed, while updating untouched boxes to the new template.
 
+### Easier Editing & Cleaner Look
 
----
+- **Works With Callout Studio**: Both plugins can now stay enabled together without overriding each other.
+- **Faster Shortcuts**: Added the Quick Callout Switcher, fold toggle, wrap-selection command, and `(` styling suggestions.
+- **New Plugin Guide**: Renamed **Syntax Guide** to **Plugin Guide** with easy tips, a Theme Generator guide, and a collapsible reference.
+- **Faster Startup & 41% Smaller File**: Plugin file size reduced by **41.2%** (`503 KB` → `296 KB`) and startup work deferred so Obsidian opens faster.
 
-## 🔧 Version 1.0.1 (Maintenance & Polish)
-
-- **Animated Dashboard Icon**: Replaced the Dashboard mode and header icons with the new animated `generative-dashboard` icon, crisp `2 2 28 28` framing, and instant hover/click replay (`speed: 1`).
-- **Obsidian Review & Lint Compliance**: Replaced `document.createElementNS` with `svg.createSvg('animate', ...)` in `src/utils.ts`, removed a redundant type assertion in `ChangelogService.ts`, and replaced `!important` rules in `styles.css` with higher-specificity selectors.
-- **Privacy & Permissions Disclosure**: Clarified `vault.getMarkdownFiles()`, `navigator.clipboard.writeText()`, and `requestUrl` usage in `README.md`.
 
 ---
 
-## 🚀 Version 1.0.0 Release
+## Version 1.1.0
 
-**Callout Atelier** brings **unified Studio modals** for Single and Multi-Callout authoring, **`>[!` inline autocomplete**, **collapsible callout controls**, a **4-tab Bento Settings UI** with interactive animated icons, and full per-box preset persistence.
+- **Inline Callout Pills (`[!type: label]`)**: Add colorful mini badges right inside sentences, lists, and tables. Click to edit them anytime.
+- **3-Mode Callout Atelier**: Switch easily between **Single**, **Dashboard**, and **Inline Pill** modes with live preview.
+- **Mid-Line `[!` Suggestions**: Type `[!` inside any line to quickly drop in a badge.
+- **Outer Neon Glow & Cleaner Settings**: Improved neon glow effects, searchable callout picker, command palette toggle for presets, and a streamlined 3-tab settings layout.
 
----
-
-## ✨ Studio Modals & Inline Authoring
-
-### 1. Unified Callout Atelier Studio
-- **Single Callout Studio**: Opens with **Obsidian Glass** as the default preset, complete with live preview, Bento cards for Content & Identity, Icon & Typography, Borders & Layout (including **Compact Mode** and **Collapsible** `None` / `Open (+)` / `Closed (-)`), Colors & Glow, and the Gradient Studio.
-- **Multi-Callout Dashboard Studio**: Interactive drag-and-merge grid matrix paired with per-box Studio editing, unified **Layout Presets**, and a seamless **Single / Dashboard** mode switcher.
-- **Smart Diff Serialization**: Emits clean Markdown with only your overrides relative to the active preset or standard callout defaults.
-- **Live Preview Context Menu**: Right-click any rendered callout in Live Preview and choose **Edit in Callout Studio** to open it directly for editing.
-
-### 2. Instant `>[!` Autocomplete
-- Type `>[!` in any note to search and insert standard callouts, custom style presets, and multi-callout dashboard layouts directly from the editor.
-
-### 3. Full Multi-Callout Preset Persistence
-- Saving a Multi-Callout layout preset persists **every box's** colors, linear/radial gradients, neon glows, icons, fonts, font sizes, border styles/widths/radii, alignment flags, list columns, collapsible state, types, titles, and content (`CustomLayout.boxes`).
-- Command Palette layout commands emit the full saved box metadata and content.
-
----
-
-## 🎨 Curated Presets (Single, Gradient & Multi-Callout)
-
-- **8 Single-Callout Starter Presets**: `Nordic Slate`, `Obsidian Glass`, `Swiss Editorial`, `Sage Botanical`, `Amber Warmth`, `Cyan Telemetry`, `Rose Quartz` (`radial-gradient`), and `Cobalt Blueprint`.
-- **8 Gradient Studio Presets**: `Dusk Iris`, `Midnight Teal`, `Solaris`, `Nordic Mist`, `Aurora`, `Sakura Veil`, `Espresso Gold`, and `Prismatic`.
-- **4 Multi-Callout Dashboard Layouts**: `Editorial Bento` (2×2), `Studio Workspace` (3×3), `Telemetry Trio` (1×3), and `Minimalist Quad` (2×2) — editable in Settings with one-click **Reset to Default**.
-
----
-
-## ⚙️ Bento Settings & Architecture
-
-- **4-Tab Bento Settings**: *Presets & Palettes* (`Single Styles`, `Multi-Callout Layouts`, `Color Palette`), *Standard Callouts*, *Defaults & Commands*, and *Syntax Guide* (collapsible sections).
-- **Interactive Animated UI Icons**: Bundled lightweight animated icons with one-shot load playback and hover/click replay.
-- **Hex Color Picker**: Two-way synced native color picker swatch next to the hex input in *Custom Named Colors*.
-- **Engine & Performance**: Bounded LRU metadata/style caches, cross-window safe DOM checks (`Node.ELEMENT_NODE`), `AnimatedIconController` lifecycle management, and `data-sc-col-key` fast-path column reflow.
-
----
-
-## 🧪 Quality & Test Coverage
-- **148 Automated Unit Tests across 40 Suites** passing (`npm test`).
-- **0 ESLint Errors/Warnings** (`eslint main.ts src --max-warnings 0`) and clean `tsc --noEmit` production build.

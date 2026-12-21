@@ -4,18 +4,16 @@
  */
 
 /**
- * Custom callout style definition
+ * Shared visual styling properties across presets, standard styles, and drafts.
  */
-export interface CalloutStyle {
-    name: string;
-    bg: string;
-    border: string;
-    text: string;
-    link: string;
-    icon: string;
+export interface CalloutVisualProps {
+    bg?: string;
+    border?: string;
+    text?: string;
+    link?: string;
+    icon?: string;
     iconColor?: string;
     titleColor?: string;
-    boldBorder?: boolean;
     font?: string;
     fontSize?: number;
     borderWidth?: string;
@@ -27,7 +25,51 @@ export interface CalloutStyle {
     compact?: boolean;
     center?: boolean;
     titleCenter?: boolean;
+}
+
+/**
+ * Custom callout style definition
+ */
+export interface CalloutStyle extends CalloutVisualProps {
+    name: string;
+    bg: string;
+    border: string;
+    text: string;
+    link: string;
+    icon: string;
+    boldBorder?: boolean;
     showInCommandPalette?: boolean;
+}
+
+export type CalloutFold = '' | '+' | '-';
+
+/**
+ * Canonical studio/editor draft model for single callouts, inline pills, and dashboard panels.
+ */
+export interface CalloutDraft {
+    type: string;
+    title: string;
+    content: string;
+    bgColor: string;
+    borderColor: string;
+    titleColor: string;
+    iconColor: string;
+    textColor: string;
+    linkColor: string;
+    neon: string;
+    gradient: string;
+    iconName: string;
+    font: string;
+    fontSize: number;
+    borderWidth: string;
+    borderStyle: string;
+    borderRadius: string;
+    colCount?: number | null;
+    compact: boolean;
+    center: boolean;
+    titleCenter: boolean;
+    noIcon: boolean;
+    fold?: CalloutFold;
 }
 
 /**
@@ -86,6 +128,9 @@ export interface SpecialCalloutsSettings {
     lastVersion?: string;
     continuousIconAnimation?: boolean;
     enableInlineCallouts?: boolean;
+    autoAdaptPolarity?: boolean;
+    contrastTarget?: 'aa' | 'aaa';
+    defaultHarmonyMood?: 'editorial' | 'vivid' | 'pastel' | 'neon' | 'high-contrast';
 }
 
 /**

@@ -80,4 +80,70 @@ describe('the styling contract', () => {
             );
         }
     });
+
+    test('mobile @media (max-width: 600px) collapse rules exist in styles.css', () => {
+        const css = readFileSync(join(root, 'styles.css'), 'utf8');
+        const mediaStart = css.indexOf('@media (max-width: 600px)');
+        assert.ok(mediaStart !== -1, 'styles.css should define @media (max-width: 600px)');
+        const mediaBlock = css.slice(mediaStart, mediaStart + 1200);
+        assert.ok(
+            mediaBlock.includes('.callout[data-callout="multi-callout"]>.callout-content') &&
+            mediaBlock.includes('.callout[data-sc-custom-layout]>.callout-content') &&
+            mediaBlock.includes('grid-template-columns: 1fr') &&
+            mediaBlock.includes('grid-template-areas: none') &&
+            mediaBlock.includes('.sc-multi-col-list') &&
+            mediaBlock.includes('.sc-grid-item-wrapper') &&
+            mediaBlock.includes('.sc-area-child'),
+            'mobile media query should collapse multi-callout grids, custom layouts, and multi-column lists to 1fr'
+        );
+    });
+
+    test('every .sc-* selector in ColorControls, QuickCalloutModal, CalloutEditorSuggest, and SettingsModals exists in styles.css', () => {
+        const css = readFileSync(join(root, 'styles.css'), 'utf8');
+        const checkedFiles = [
+            'src/ui/ColorControls.ts',
+            'src/modals/QuickCalloutModal.ts',
+            'src/ui/CalloutEditorSuggest.ts',
+            'src/modals/SettingsModals.ts'
+        ];
+        // Structural marker classes that intentionally carry no standalone CSS rules
+        const unstyledMarkers = new Set(['sc-grad-tile', 'sc-section-desc']);
+        const missing = [];
+
+        for (const rel of checkedFiles) {
+            const src = readFileSync(join(root, rel), 'utf8');
+            // Match class names (sc-...) while excluding CSS custom properties (--sc-...)
+            const matches = [...src.matchAll(/(?:^|[^-a-zA-Z0-9_])(sc-[a-z0-9-]+)/g)].map(m => m[1]);
+            for (const cls of new Set(matches)) {
+                if (unstyledMarkers.has(cls)) continue;
+                if (!css.includes(`.${cls}`)) {
+                    missing.push(`${rel}: .${cls}`);
+                }
+            }
+        }
+
+        // Explicitly assert shared SPEC §4.6 feature classes
+        for (const requiredClass of [
+            '.sc-contrast-bar',
+            '.sc-contrast-badge',
+            '.sc-contrast-fix-btn',
+            '.sc-quick-switcher-row',
+            '.sc-quick-switcher-icon',
+            '.sc-quick-switcher-info',
+            '.sc-quick-switcher-name',
+            '.sc-quick-switcher-sub',
+            '.sc-quick-switcher-badge',
+            '.sc-suggest-row',
+            '.sc-suggest-icon',
+            '.sc-suggest-name',
+            '.sc-suggest-badge',
+            '.sc-suggest-swatch',
+            '.sc-import-mode-row',
+            '.sc-import-error'
+        ]) {
+            assert.ok(css.includes(requiredClass), `styles.css should define ${requiredClass}`);
+        }
+
+        assert.deepEqual(missing, [], `Missing CSS rules in styles.css: ${missing.join(', ')}`);
+    });
 });

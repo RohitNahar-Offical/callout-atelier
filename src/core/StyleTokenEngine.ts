@@ -1,7 +1,21 @@
-import { BG_TINT_OPACITY, DEFAULT_STANDARD_STYLES, resolveCalloutType } from '../constants';
+import {
+    BG_TINT_OPACITY,
+    DEFAULT_CALLOUT_CONFIG,
+    DEFAULT_SETTINGS,
+    DEFAULT_STANDARD_STYLES,
+    isStandardStyleModified,
+    resolveCalloutType
+} from '../constants';
 import { CalloutConfig, CalloutStyle, SpecialCalloutsSettings } from '../types';
 import { parseMetadata } from '../parser';
 import { createTransparentBg, neonStyles, resolveColor, resolveGradientCss, toPx } from '../utils';
+import { mergeCalloutStyleIntoConfig } from './CalloutModel';
+import {
+    LEGACY_INLINE_ALIASES,
+    LEGACY_LAYOUT_ALIASES,
+    LEGACY_STYLE_ALIASES,
+    resolveLegacyAlias
+} from './migration';
 
 const INLINE_FONT_SIZES: Record<number, string> = {
     1: '0.76em',
@@ -19,16 +33,24 @@ export interface ResolvedInlineCalloutTokens {
     attrs: Record<string, string>;
 }
 
+export interface ResolvedBlockCalloutConfig {
+    config: CalloutConfig;
+    layoutParam: string | null;
+    styleParam: string | null;
+}
+
 const TOKEN_CACHE_MAX = 200;
 
 /**
- * Shared style resolution engine (Single Source of Truth) for Inline Callouts
- * and preview surfaces, ensuring consistent colors, gradients, neon glows, and fonts.
+ * Shared style resolution engine (Single Source of Truth) for Block Callouts,
+ * Inline Callouts, and preview surfaces, ensuring consistent colors, gradients, neon glows, and fonts.
  */
 export class StyleTokenEngine {
     private customStylesByKey = new Map<string, CalloutStyle>();
     private inlinePresetsByKey = new Map<string, CalloutStyle>();
+    private customLayoutNames: string[] = [];
     private tokenCache = new Map<string, ResolvedInlineCalloutTokens>();
+    private blockConfigCache = new Map<string, ResolvedBlockCalloutConfig>();
     private settings: SpecialCalloutsSettings;
 
     constructor(settings: SpecialCalloutsSettings) {
@@ -39,13 +61,16 @@ export class StyleTokenEngine {
     updateSettings(settings: SpecialCalloutsSettings): void {
         this.settings = settings;
         this.tokenCache.clear();
+        this.blockConfigCache.clear();
         this.rebuildStyleIndex(settings);
     }
 
     cleanup(): void {
         this.tokenCache.clear();
+        this.blockConfigCache.clear();
         this.customStylesByKey.clear();
         this.inlinePresetsByKey.clear();
+        this.customLayoutNames = [];
     }
 
     private rebuildStyleIndex(settings: SpecialCalloutsSettings): void {
@@ -61,6 +86,26 @@ export class StyleTokenEngine {
                 this.inlinePresetsByKey.set(style.name.toLowerCase(), style);
             }
         }
+        const savedLayoutNames = (settings.customLayouts || []).map(l => l.name);
+        const defaultLayoutNames = (DEFAULT_SETTINGS.customLayouts || []).map(l => l.name);
+        const legacyLayoutNames = Object.keys(LEGACY_LAYOUT_ALIASES);
+        this.customLayoutNames = Array.from(new Set([...savedLayoutNames, ...defaultLayoutNames, ...legacyLayoutNames]));
+    }
+
+    private findCustomStyle(name: string): CalloutStyle | undefined {
+        const lower = name.toLowerCase();
+        const direct = this.customStylesByKey.get(lower);
+        if (direct) return direct;
+        const legacyTarget = resolveLegacyAlias(lower, LEGACY_STYLE_ALIASES);
+        return legacyTarget ? this.customStylesByKey.get(legacyTarget) : undefined;
+    }
+
+    private findInlinePreset(name: string): CalloutStyle | undefined {
+        const lower = name.toLowerCase();
+        const direct = this.inlinePresetsByKey.get(lower);
+        if (direct) return direct;
+        const legacyTarget = resolveLegacyAlias(lower, LEGACY_INLINE_ALIASES);
+        return legacyTarget ? this.inlinePresetsByKey.get(legacyTarget) : undefined;
     }
 
     /**
@@ -68,11 +113,11 @@ export class StyleTokenEngine {
      */
     resolveBaseStyle(typeName: string): { canonicalType: string; baseStyle: CalloutStyle | null } {
         const lower = (typeName || 'note').trim().toLowerCase();
-        const inlineMatch = this.inlinePresetsByKey.get(lower);
+        const inlineMatch = this.findInlinePreset(lower);
         if (inlineMatch) {
             return { canonicalType: lower, baseStyle: inlineMatch };
         }
-        const customMatch = this.customStylesByKey.get(lower);
+        const customMatch = this.findCustomStyle(lower);
         if (customMatch) {
             return { canonicalType: lower, baseStyle: customMatch };
         }
@@ -82,6 +127,137 @@ export class StyleTokenEngine {
             DEFAULT_STANDARD_STYLES[canonical] ||
             null;
         return { canonicalType: canonical, baseStyle: stdMatch };
+    }
+
+    /**
+     * Single Source of Truth for resolving block callout styling across Layers 3-6:
+     *   Layer 3: Modified settings.standardStyles[canonical] (only when dirty vs DEFAULT_STANDARD_STYLES)
+     *   Layer 4: settings.customStyles matching calloutType
+     *   Layer 5: style:<name> preset (or bare pipe custom style name)
+     *   Layer 6: inline metadata parameters
+     *
+     * Never unconditionally merges DEFAULT_STANDARD_STYLES so Obsidian's native theme remains intact.
+     */
+    resolveCalloutConfig(
+        calloutType: string | null | undefined,
+        combinedMetadata = '',
+        opts?: { pipeMetadata?: string }
+    ): ResolvedBlockCalloutConfig {
+        const typeKey = (calloutType || '').trim().toLowerCase();
+        const metaKey = (combinedMetadata || '').trim();
+        const pipeKey = (opts?.pipeMetadata || '').trim();
+        const cacheKey = `${typeKey}\0${metaKey}\0${pipeKey}`;
+
+        const cached = this.blockConfigCache.get(cacheKey);
+        if (cached) {
+            this.blockConfigCache.delete(cacheKey);
+            this.blockConfigCache.set(cacheKey, cached);
+            return {
+                config: { ...cached.config },
+                layoutParam: cached.layoutParam,
+                styleParam: cached.styleParam
+            };
+        }
+
+        const standardColors = this.settings.standardColors || {};
+        const customColors = this.settings.customColors || [];
+        const config: CalloutConfig = { ...DEFAULT_CALLOUT_CONFIG };
+
+        // Layer 3: Modified standard callout style
+        if (typeKey) {
+            const canonical = resolveCalloutType(typeKey);
+            const stdStyle = this.settings.standardStyles?.[canonical];
+            const defStyle = DEFAULT_STANDARD_STYLES[canonical];
+            if (isStandardStyleModified(stdStyle, defStyle) && stdStyle) {
+                mergeCalloutStyleIntoConfig(config, stdStyle, standardColors, customColors);
+            }
+
+            // Layer 4: Custom style matching callout type name (with legacy alias fallback)
+            const typeStyle = this.findCustomStyle(typeKey);
+            if (typeStyle) {
+                mergeCalloutStyleIntoConfig(config, typeStyle, standardColors, customColors);
+            }
+        }
+
+        // Parse combined metadata
+        let layoutParam: string | null = null;
+        let styleParam: string | null = null;
+        let inlineCfg: CalloutConfig | null = null;
+
+        if (metaKey) {
+            const parsed = parseMetadata(metaKey, standardColors, customColors, this.customLayoutNames);
+            inlineCfg = parsed.config;
+            layoutParam = parsed.layoutParam;
+            styleParam = parsed.styleParam;
+        }
+
+        // Layer 5: style:<name> preset (or bare pipe custom style name)
+        let resolvedStyleName = styleParam;
+        if (!resolvedStyleName && pipeKey) {
+            const pipeCustom = this.findCustomStyle(pipeKey);
+            if (pipeCustom) resolvedStyleName = pipeCustom.name;
+        }
+        if (resolvedStyleName) {
+            const manualStyle = this.findCustomStyle(resolvedStyleName);
+            if (manualStyle) {
+                mergeCalloutStyleIntoConfig(config, manualStyle, standardColors, customColors);
+            }
+        }
+
+        // Layer 6: Inline metadata overrides
+        if (inlineCfg) {
+            if (inlineCfg.bg && !inlineCfg.gradient) {
+                config.bg = inlineCfg.bg;
+                config.gradient = '';
+            } else {
+                if (inlineCfg.bg) config.bg = inlineCfg.bg;
+                if (inlineCfg.gradient) config.gradient = inlineCfg.gradient;
+            }
+
+            if (inlineCfg.text) config.text = inlineCfg.text;
+            if (inlineCfg.textBorder) config.textBorder = inlineCfg.textBorder;
+            if (inlineCfg.link) config.link = inlineCfg.link;
+            if (inlineCfg.linkBorder) config.linkBorder = inlineCfg.linkBorder;
+            if (inlineCfg.titleColor) config.titleColor = inlineCfg.titleColor;
+            if (inlineCfg.titleBorder) config.titleBorder = inlineCfg.titleBorder;
+            if (inlineCfg.border) config.border = inlineCfg.border;
+            if (inlineCfg.borderWidth) config.borderWidth = inlineCfg.borderWidth;
+            if (inlineCfg.borderStyle) config.borderStyle = inlineCfg.borderStyle;
+            if (inlineCfg.neon) config.neon = inlineCfg.neon;
+            if (inlineCfg.radius) config.radius = inlineCfg.radius;
+            if (inlineCfg.font) config.font = inlineCfg.font;
+            if (inlineCfg.fontSize !== null) config.fontSize = inlineCfg.fontSize;
+            if (inlineCfg.col !== null) config.col = inlineCfg.col;
+            if (inlineCfg.customLayout) config.customLayout = inlineCfg.customLayout;
+            if (inlineCfg.span !== null) config.span = inlineCfg.span;
+            if (inlineCfg.compact) config.compact = true;
+            if (inlineCfg.dense) config.dense = true;
+            if (inlineCfg.noIcon) config.noIcon = true;
+            if (inlineCfg.center) config.center = true;
+            if (inlineCfg.titleCenter) config.titleCenter = true;
+            if (inlineCfg.icon) config.icon = inlineCfg.icon;
+            if (inlineCfg.iconColor) config.iconColor = inlineCfg.iconColor;
+        }
+
+        // Enforce branch invariants
+        if (config.dense) config.compact = true;
+        if (config.noIcon) config.icon = null;
+        if (config.center) config.titleCenter = false;
+
+        const result: ResolvedBlockCalloutConfig = { config, layoutParam, styleParam };
+        if (this.blockConfigCache.size >= TOKEN_CACHE_MAX) {
+            for (const firstKey of this.blockConfigCache.keys()) {
+                this.blockConfigCache.delete(firstKey);
+                break;
+            }
+        }
+        this.blockConfigCache.set(cacheKey, {
+            config: { ...config },
+            layoutParam,
+            styleParam
+        });
+
+        return result;
     }
 
     /**
@@ -108,7 +284,7 @@ export class StyleTokenEngine {
             );
             config = parsed.config;
             if (parsed.styleParam) {
-                const manual = this.customStylesByKey.get(parsed.styleParam.toLowerCase());
+                const manual = this.findCustomStyle(parsed.styleParam);
                 if (manual) styleOverride = manual;
             }
         }
@@ -180,7 +356,11 @@ export class StyleTokenEngine {
 
         // 2. Apply inline metadata overrides
         if (config) {
-            if (config.bg) {
+            if (config.bg && !config.gradient) {
+                cssProps['--sc-inline-bg'] = createTransparentBg(config.bg, BG_TINT_OPACITY);
+                delete cssProps['--sc-inline-gradient'];
+                delete attrs['data-sc-gradient'];
+            } else if (config.bg) {
                 cssProps['--sc-inline-bg'] = createTransparentBg(config.bg, BG_TINT_OPACITY);
             }
             if (config.border) {

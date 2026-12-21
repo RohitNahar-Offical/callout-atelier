@@ -10,18 +10,22 @@
 
 import { Plugin, Editor, Menu, MarkdownView } from 'obsidian';
 import { SpecialCalloutsSettings } from './src/types';
-import { DEFAULT_SETTINGS, buildStarterCustomLayouts, buildStarterInlinePresets } from './src/constants';
+import { migrateSettings } from './src/core/migration';
 import { CalloutProcessor } from './src/processor';
+import { ThemeSurface, clearColorEngineCache } from './src/core/ColorEngine';
 import { clearMetadataCache } from './src/parser';
 import { isCursorInMultiCallout, clearUtilsCaches } from './src/utils';
 import { SpecialCalloutsSettingTab } from './src/settings/SettingsTab';
 import { InsertCalloutModal } from './src/modals/InsertCalloutModal';
 import { MultiColumnBuilderModal } from './src/modals/MultiColumnBuilderModal';
+import { QuickCalloutModal } from './src/modals/QuickCalloutModal';
 import { clearIconPickerCache } from './src/modals/IconPickerModal';
-import { CalloutEditorSuggest, buildLayoutMarkdown } from './src/ui/CalloutEditorSuggest';
+import { CalloutEditorSuggest } from './src/ui/CalloutEditorSuggest';
+import { buildLayoutMarkdown } from './src/core/CalloutModel';
 import { registerAnimatedUiIcons } from './src/ui/animatedIcons';
 import { renderUiIcon, clearUiIconCache } from './src/ui/iconUtils';
 import { ChangelogService } from './src/services/ChangelogService';
+import { toggleCalloutFoldAtCursor, wrapSelectionInCallout } from './src/services/editorActions';
 import { InlineCalloutEngine } from './src/rendering/InlineCalloutEngine';
 
 /**
@@ -33,6 +37,7 @@ export default class SpecialCallouts extends Plugin {
     private inlineEngine: InlineCalloutEngine;
     private changelogService: ChangelogService;
     private registeredStyleCommands: Set<string> = new Set();
+    private registeredStyleCommandNames: Map<string, string> = new Map();
 
     async onload(): Promise<void> {
         await this.loadSettings();
@@ -55,7 +60,7 @@ export default class SpecialCallouts extends Plugin {
         this.registerEditorSuggest(new CalloutEditorSuggest(this.app, () => this.settings));
         this.registerEditorExtension(this.inlineEngine.createEditorExtension());
 
-        // Register markdown post processor for callouts & inline pills
+        // Register markdown post processor for callouts & inline pills (higher priority so inline pills beat third-party tokenizers)
         this.registerMarkdownPostProcessor((element) => {
             if (element.classList?.contains('callout')) {
                 this.processor.processCallout(element);
@@ -65,7 +70,7 @@ export default class SpecialCallouts extends Plugin {
                 this.processor.processCallout(nested[i]);
             }
             this.inlineEngine.processReadingView(element);
-        });
+        }, -100);
 
         // Live Preview (Editing Mode) observer for dynamic CodeMirror 6 widget additions with debounced RAF batching
         const pendingNodes: Set<HTMLElement> = new Set();
@@ -97,36 +102,46 @@ export default class SpecialCallouts extends Plugin {
                 const mutation = mutations[i];
                 for (let j = 0; j < mutation.addedNodes.length; j++) {
                     const node = mutation.addedNodes[j];
-                    if (node.nodeType === 1) {
-                        const el = node as HTMLElement;
-                        const cls = (typeof el.className === "string" ? el.className : (typeof (el.className as unknown as { baseVal?: string })?.baseVal === "string" ? (el.className as unknown as { baseVal?: string }).baseVal : "")) || "";
-                        // Early fast-path exit for non-editor structural UI nodes
-                        if (cls && (
-                            cls.includes('tree-item') ||
-                            cls.includes('nav-folder') ||
-                            cls.includes('workspace-ribbon') ||
-                            cls.includes('status-bar') ||
-                            cls.includes('menu') ||
-                            cls.includes('tooltip') ||
-                            cls.includes('suggestion')
-                        )) {
-                            continue;
-                        }
+                    if (node.nodeType !== Node.ELEMENT_NODE) continue;
 
-                        if (el.classList.contains('callout')) {
-                            pendingNodes.add(el);
-                            queued = true;
-                        } else if (el.childElementCount > 0 && (
-                            cls.includes('cm-embed-block') ||
-                            cls.includes('cm-callout') ||
-                            cls.includes('cm-content') ||
-                            cls.includes('markdown-rendered') ||
-                            cls.includes('workspace-leaf') ||
-                            cls.includes('view-content')
-                        )) {
-                            pendingNodes.add(el);
-                            queued = true;
-                        }
+                    const el = node as HTMLElement;
+                    const isCallout = el.classList.contains('callout');
+                    if (!isCallout && el.childElementCount === 0) continue;
+
+                    const cls = (typeof el.className === 'string'
+                        ? el.className
+                        : (typeof (el.className as unknown as { baseVal?: string })?.baseVal === 'string'
+                            ? (el.className as unknown as { baseVal?: string }).baseVal
+                            : '')) || '';
+
+                    // Early fast-path exit for non-editor structural UI nodes
+                    if (cls && (
+                        cls.includes('tree-item') ||
+                        cls.includes('nav-folder') ||
+                        cls.includes('workspace-ribbon') ||
+                        cls.includes('status-bar') ||
+                        cls.includes('menu') ||
+                        cls.includes('tooltip') ||
+                        cls.includes('suggestion') ||
+                        cls.includes('setting-item') ||
+                        cls.includes('modal')
+                    )) {
+                        continue;
+                    }
+
+                    if (isCallout) {
+                        pendingNodes.add(el);
+                        queued = true;
+                    } else if (el.childElementCount > 0 && (
+                        cls.includes('cm-embed-block') ||
+                        cls.includes('cm-callout') ||
+                        cls.includes('cm-content') ||
+                        cls.includes('markdown-rendered') ||
+                        cls.includes('workspace-leaf') ||
+                        cls.includes('view-content')
+                    )) {
+                        pendingNodes.add(el);
+                        queued = true;
                     }
                 }
             }
@@ -137,10 +152,10 @@ export default class SpecialCallouts extends Plugin {
         });
 
         const targetContainer = this.app.workspace.containerEl || activeDocument.body;
-        livePreviewObserver.observe(targetContainer, { childList: true, subtree: true });
+        let observerStarted = false;
         this.register(() => {
             if (rafId !== null) window.cancelAnimationFrame(rafId);
-            livePreviewObserver.disconnect();
+            if (observerStarted) livePreviewObserver.disconnect();
         });
 
         // Register right-click context menu in editor
@@ -148,7 +163,7 @@ export default class SpecialCallouts extends Plugin {
             this.app.workspace.on('editor-menu', (menu: Menu, editor: Editor) => {
                 menu.addItem((item) => {
                     item
-                        .setTitle('Callout Studio (Create / Edit)...')
+                        .setTitle('Callout Atelier (Create / Edit)...')
                         .setIcon('layout-grid')
                         .onClick(() => this.openStudioForEditor(editor));
                 });
@@ -191,8 +206,9 @@ export default class SpecialCallouts extends Plugin {
                 menuGroup.createDiv({ cls: 'menu-separator' });
                 const itemEl = menuGroup.createDiv({ cls: 'menu-item sc-callout-studio-menu-item' });
                 const iconEl = itemEl.createDiv({ cls: 'menu-item-icon' });
+                registerAnimatedUiIcons();
                 renderUiIcon(iconEl, 'line-md-edit');
-                itemEl.createDiv({ cls: 'menu-item-title', text: 'Edit in Callout Studio' });
+                itemEl.createDiv({ cls: 'menu-item-title', text: 'Edit in Callout Atelier' });
 
                 itemEl.addEventListener('mouseenter', () => {
                     menuEl.querySelectorAll('.menu-item.selected').forEach(el => el.removeClass('selected'));
@@ -208,19 +224,52 @@ export default class SpecialCallouts extends Plugin {
             });
         });
 
-        // Process already-mounted callouts & defer icon registration / changelog check until layout is ready
+        // Process already-mounted callouts & start observer only after layout is ready (zero cold-start DOM churn)
         this.app.workspace.onLayoutReady(() => {
             const initRaf = window.requestAnimationFrame(() => {
-                registerAnimatedUiIcons();
                 this.processor.reprocessContainer(this.app.workspace.containerEl);
+                livePreviewObserver.observe(targetContainer, { childList: true, subtree: true });
+                observerStarted = true;
             });
             this.register(() => window.cancelAnimationFrame(initRaf));
+
+            const idleIconTimer = window.setTimeout(() => {
+                registerAnimatedUiIcons();
+            }, 1500);
+            this.register(() => window.clearTimeout(idleIconTimer));
 
             const changelogTimer = window.setTimeout(() => {
                 void this.changelogService.checkVersionChangelog();
             }, 1000);
             this.register(() => window.clearTimeout(changelogTimer));
         });
+
+        // Re-adapt callout palettes immediately when Obsidian theme surface or polarity changes
+        const sampleThemeSurface = (): ThemeSurface => {
+            const isLight = activeDocument.body?.classList?.contains('theme-light') ?? false;
+            const cs = activeDocument.defaultView?.getComputedStyle(activeDocument.body);
+            const bgPrimary = cs?.getPropertyValue('--background-primary')?.trim() || (isLight ? '#ffffff' : '#1e1e1e');
+            const textNormal = cs?.getPropertyValue('--text-normal')?.trim() || (isLight ? '#222222' : '#dadada');
+            const accent = cs?.getPropertyValue('--text-accent')?.trim() || undefined;
+            return { polarity: isLight ? 'light' : 'dark', bgPrimary, textNormal, accent };
+        };
+
+        let lastSurface = sampleThemeSurface();
+        this.processor.setThemeSurface(lastSurface);
+        let lastSurfaceKey = `${lastSurface.polarity}|${lastSurface.bgPrimary}|${lastSurface.textNormal}`;
+
+        this.registerEvent(
+            this.app.workspace.on('css-change', () => {
+                const nextSurface = sampleThemeSurface();
+                const nextKey = `${nextSurface.polarity}|${nextSurface.bgPrimary}|${nextSurface.textNormal}`;
+                if (nextKey === lastSurfaceKey) return;
+                lastSurface = nextSurface;
+                lastSurfaceKey = nextKey;
+                clearColorEngineCache();
+                this.processor.setThemeSurface(nextSurface);
+                this.processor.reprocessContainer(this.app.workspace.containerEl);
+            })
+        );
 
         // Re-sync animated icons when switching between Editing Mode and Reading View / Preview tabs
         let layoutSyncTimer: number | null = null;
@@ -247,6 +296,7 @@ export default class SpecialCallouts extends Plugin {
     }
 
     private openStudioForEditor(editor: Editor, targetLine?: number): void {
+        registerAnimatedUiIcons();
         if (isCursorInMultiCallout(editor, targetLine)) {
             new MultiColumnBuilderModal(this.app, this.settings, editor, { targetLine, plugin: this }).open();
         } else {
@@ -261,8 +311,28 @@ export default class SpecialCallouts extends Plugin {
         // Unified Callout Studio (Create / Edit Single & Multi)
         this.addCommand({
             id: 'open-special-callout-studio',
-            name: 'Callout Studio (Create / Edit Single & Multi)...',
+            name: 'Create / Edit Callout (Single & Multi)...',
             editorCallback: (editor) => this.openStudioForEditor(editor)
+        });
+
+        this.addCommand({
+            id: 'quick-callout-switcher',
+            name: 'Quick insert / apply callout style...',
+            editorCallback: (editor) => new QuickCalloutModal(this.app, this.settings, editor).open()
+        });
+
+        this.addCommand({
+            id: 'toggle-callout-fold',
+            name: 'Toggle callout fold state (none / open / closed)',
+            editorCallback: (editor) => {
+                toggleCalloutFoldAtCursor(editor);
+            }
+        });
+
+        this.addCommand({
+            id: 'wrap-selection-callout',
+            name: 'Wrap selection in default callout',
+            editorCallback: (editor) => wrapSelectionInCallout(editor, this.settings.defaultPreset)
         });
 
         this.addCommand({
@@ -277,60 +347,87 @@ export default class SpecialCallouts extends Plugin {
     }
 
     /**
-     * Registers one insert command per saved custom style.
+     * Registers one insert command per saved custom style, layout, and inline pill.
      */
     private registerStyleCommands(): void {
-        this.settings.customStyles
-            .filter((style) => style.showInCommandPalette === true)
-            .forEach((style) => {
-                const id = `insert-${style.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
-                if (this.registeredStyleCommands.has(id)) return;
-                this.registeredStyleCommands.add(id);
+        this.refreshStyleCommands();
+    }
 
-                this.addCommand({
-                    id,
-                    name: `Insert "${style.name}" Callout`,
-                    editorCallback: (editor) => this.insertCalloutTemplate(editor, style.name)
-                });
+    /**
+     * Synchronizes dynamic command palette entries with current settings,
+     * registering newly enabled items and removing stale/disabled/deleted ones.
+     */
+    public refreshStyleCommands(): void {
+        const desired = new Map<string, { name: string; editorCallback: (editor: Editor) => void }>();
+
+        for (const style of this.settings.customStyles || []) {
+            if (style?.showInCommandPalette !== true || !style.name) continue;
+            const id = `insert-${style.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+            const styleName = style.name;
+            desired.set(id, {
+                name: `Insert "${styleName}" Callout`,
+                editorCallback: (editor) => this.insertCalloutTemplate(editor, styleName)
             });
+        }
 
-        (this.settings.customLayouts || [])
-            .filter((layout) => layout.showInCommandPalette === true)
-            .forEach((layout) => {
-                const id = `insert-layout-${layout.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
-                if (this.registeredStyleCommands.has(id)) return;
-                this.registeredStyleCommands.add(id);
+        for (const layout of this.settings.customLayouts || []) {
+            if (layout?.showInCommandPalette !== true || !layout.name) continue;
+            const id = `insert-layout-${layout.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+            const layoutName = layout.name;
+            const fallbackLayout = layout;
+            desired.set(id, {
+                name: `Insert "${layoutName}" Layout`,
+                editorCallback: (editor) => {
+                    const currentLayout = (this.settings.customLayouts || []).find(
+                        (l) => l.name.toLowerCase() === layoutName.toLowerCase()
+                    ) || fallbackLayout;
+                    editor.replaceRange(buildLayoutMarkdown(currentLayout), editor.getCursor());
+                }
+            });
+        }
 
-                this.addCommand({
-                    id,
-                    name: `Insert "${layout.name}" Layout`,
-                    editorCallback: (editor) => {
-                        editor.replaceRange(buildLayoutMarkdown(layout), editor.getCursor());
+        for (const pill of this.settings.inlinePresets || []) {
+            if (pill?.showInCommandPalette !== true || !pill.name) continue;
+            const id = `insert-inline-${pill.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+            const pillName = pill.name;
+            desired.set(id, {
+                name: `Insert "${pillName}" Inline Pill`,
+                editorCallback: (editor) => {
+                    const sel = editor.getSelection().trim();
+                    const token = `[!${pillName}: ${sel}]`;
+                    const cursor = editor.getCursor('from');
+                    editor.replaceSelection(token);
+                    if (!sel) {
+                        editor.setCursor({ line: cursor.line, ch: cursor.ch + token.length - 1 });
                     }
-                });
+                }
             });
+        }
 
-        (this.settings.inlinePresets || [])
-            .filter((pill) => pill.showInCommandPalette === true)
-            .forEach((pill) => {
-                const id = `insert-inline-${pill.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
-                if (this.registeredStyleCommands.has(id)) return;
-                this.registeredStyleCommands.add(id);
+        const removeCmd = (this as unknown as { removeCommand?: (id: string) => void }).removeCommand;
 
-                this.addCommand({
-                    id,
-                    name: `Insert "${pill.name}" Inline Pill`,
-                    editorCallback: (editor) => {
-                        const sel = editor.getSelection().trim();
-                        const token = `[!${pill.name}: ${sel}]`;
-                        const cursor = editor.getCursor('from');
-                        editor.replaceSelection(token);
-                        if (!sel) {
-                            editor.setCursor({ line: cursor.line, ch: cursor.ch + token.length - 1 });
-                        }
-                    }
-                });
+        // Unregister commands that were disabled, deleted, or whose display name changed
+        for (const existingId of Array.from(this.registeredStyleCommands)) {
+            const nextSpec = desired.get(existingId);
+            const prevName = this.registeredStyleCommandNames.get(existingId);
+            if (!nextSpec || (prevName !== undefined && prevName !== nextSpec.name)) {
+                removeCmd?.call(this, existingId);
+                this.registeredStyleCommands.delete(existingId);
+                this.registeredStyleCommandNames.delete(existingId);
+            }
+        }
+
+        // Register new (or renamed) commands
+        for (const [id, spec] of desired) {
+            if (this.registeredStyleCommands.has(id)) continue;
+            this.registeredStyleCommands.add(id);
+            this.registeredStyleCommandNames.set(id, spec.name);
+            this.addCommand({
+                id,
+                name: spec.name,
+                editorCallback: spec.editorCallback
             });
+        }
     }
 
     /**
@@ -348,6 +445,7 @@ export default class SpecialCallouts extends Plugin {
         this.inlineEngine.cleanup();
         clearMetadataCache();
         clearUtilsCaches();
+        clearColorEngineCache();
         clearUiIconCache();
         clearIconPickerCache();
     }
@@ -364,31 +462,13 @@ export default class SpecialCallouts extends Plugin {
      */
     async loadSettings(): Promise<void> {
         const saved = ((await this.loadData()) || {}) as Partial<SpecialCalloutsSettings>;
-
-        this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
-        this.settings.customStyles = Array.isArray(saved.customStyles) ? saved.customStyles : (DEFAULT_SETTINGS.customStyles || []);
-        this.settings.inlinePresets = Array.isArray(saved.inlinePresets) ? saved.inlinePresets : buildStarterInlinePresets();
-        this.settings.customColors = Array.isArray(saved.customColors) ? saved.customColors : (DEFAULT_SETTINGS.customColors || []);
-        this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : buildStarterCustomLayouts();
-        if (Array.isArray(saved.customLayouts) && saved.lastVersion !== this.manifest.version) {
-            const existingLayoutNames = new Set(this.settings.customLayouts.map(l => l.name.toLowerCase()));
-            for (const starter of buildStarterCustomLayouts()) {
-                if (!existingLayoutNames.has(starter.name.toLowerCase())) {
-                    this.settings.customLayouts.push(starter);
-                    existingLayoutNames.add(starter.name.toLowerCase());
-                }
-            }
-        }
-        this.settings.standardStyles = Object.assign({}, DEFAULT_SETTINGS.standardStyles, saved.standardStyles);
-        this.settings.standardColors = Object.assign({}, DEFAULT_SETTINGS.standardColors, saved.standardColors);
-        if (typeof saved.defaultPreset !== 'string') {
-            this.settings.defaultPreset = DEFAULT_SETTINGS.defaultPreset;
-        }
+        const { settings } = migrateSettings(saved, this.manifest.version);
+        this.settings = settings;
     }
 
     async saveSettings(): Promise<void> {
         await this.saveData(this.settings);
-        this.registerStyleCommands();
+        this.refreshStyleCommands();
         clearMetadataCache();
         if (this.processor) {
             this.processor.updateSettings(this.settings);

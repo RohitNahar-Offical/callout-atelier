@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { loadModule, PALETTE } from './helpers.mjs';
 
 const { parseMetadata, serializeMetadata, parseGridLayout, extractMetadata, findMetadataSpan } = await loadModule('src/parser.ts');
+const { resolveGradientCss } = await loadModule('src/utils.ts');
 
 /** Parses metadata content with the default palette and no custom colours. */
 const parse = (content, layouts = []) => parseMetadata(content, PALETTE, [], layouts);
@@ -333,6 +334,20 @@ describe('grouped values', () => {
         const { config } = parse('text:(white, , dark-border)');
         assert.equal(config.text, 'white');
         assert.equal(config.textBorder, 'dark-border');
+    });
+
+    test('grouped gradient syntax resolves cleanly with nested rgba() and palette stops', () => {
+        const g1 = parse('gradient:(#111, rgba(0,0,0,0.5))').config.gradient;
+        assert.equal(
+            resolveGradientCss(g1, PALETTE, []),
+            'linear-gradient(90deg, #111, rgba(0,0,0,0.5))'
+        );
+
+        const g2 = parse('gradient:(red, blue)').config.gradient;
+        assert.equal(
+            resolveGradientCss(g2, PALETTE, []),
+            'linear-gradient(90deg, #e74c3c, #3498db)'
+        );
     });
 });
 

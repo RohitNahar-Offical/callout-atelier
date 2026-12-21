@@ -167,3 +167,27 @@ The custom icon appeared correctly in Reading View, but in Editing Mode (Live Pr
 | **1ms Icon Flash & Vanish** | Title mutation triggered Pass 2 where `fullText` had no `(...)` | Stored metadata in `data-sc-meta` attribute for state retention | `src/processor.ts` |
 | **Live Preview Icon Mismatch** | CM6 Live Preview widget reads `--callout-icon` variable | Bound `cssProps['--callout-icon'] = config.icon` + 3-layer `forceApplyIcon` | `src/processor.ts`, `styles.css` |
 | **Live Preview Unprocessed Widgets** | CM6 virtual DOM recycling bypassed post-processor | Global `MutationObserver` on workspace container tracking `.callout` additions + `requestAnimationFrame` batching | `main.ts` |
+| **CSS Lint `:has()` Warnings** | Live Preview embed wrapper used `:has(> .callout[data-callout="multi-callout"])` | Replaced with `.sc-multi-callout-embed` class toggled on parent `.cm-callout` in `processCallout()` | `styles.css`, `src/processor.ts` |
+| **CSS Lint `!important` Warnings** | Callout Studio injects `!important` CSS rules; specificity alone cannot beat `!important` | Kept 18 `!important` overrides strictly scoped to `body .callout.callout[data-sc-*]` and suppressed warnings with `stylelint-disable declaration-no-important` + reason comments | `styles.css`, `.stylelintrc.json` |
+
+---
+
+## 6. CSS Linting (`stylelint-config-obsidianmd`)
+
+To match Obsidian's community plugin review bot locally, the repo uses `stylelint` with `stylelint-config-obsidianmd`:
+
+- **Commands:**
+  - `npm run lint` — runs ESLint (`main.ts`, `src`) **and** `stylelint styles.css`.
+  - `npm run lint:css` — runs `stylelint styles.css` standalone.
+- **Configuration:** [.stylelintrc.json](file:///r:/Obsidian/Testsub1/.obsidian/plugins/special-callouts/.stylelintrc.json) extends `stylelint-config-obsidianmd` with noisy `stylelint-config-standard` formatting rules disabled so local lint matches Obsidian's actual review checks without risking cascade changes from reordering rules.
+
+### Why `declaration-no-important` Is Disabled on Two Blocks in `styles.css`
+1. **Callout Studio coexistence:** Callout Studio injects dynamic `!important` rules onto `.callout` elements. In CSS, no amount of selector specificity on a normal declaration can override another author stylesheet's `!important`.
+2. **Strictly scoped:** Only the 18 declarations inside `body .callout.callout[data-sc-*]` (and `data-sc-gradient` / `data-sc-neon`) are wrapped in:
+   ```css
+   /* stylelint-disable declaration-no-important -- Scoped to [data-sc-*] callouts to override Callout Studio's !important rules */
+   ...
+   /* stylelint-enable declaration-no-important */
+   ```
+   Unstyled callouts, other plugins, and Obsidian's native themes are never affected.
+3. **Rule of thumb:** Do **not** remove those `!important` declarations unless dropping Callout Studio coexistence, and do **not** add new `!important` rules outside `[data-sc-*]` scopes. For parent targeting in Live Preview, toggle a class in TypeScript (like `.sc-multi-callout-embed`) instead of using `:has()`.

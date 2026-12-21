@@ -45,9 +45,10 @@ If a plugin only relies on `registerMarkdownPostProcessor`, it works in Reading 
 
 Special Callouts employs a dual-trigger architecture:
 
-1. **`registerMarkdownPostProcessor` in [main.ts:54]** (`src/../main.ts`):
-   - Captures rendered sections in Reading View and initial blocks in Live Preview.
+1. **`registerMarkdownPostProcessor` in [main.ts:62-72]** (`src/../main.ts`, priority `-100`):
+   - Captures rendered sections in Reading View and initial blocks in Live Preview ahead of third-party inline tokenizers (such as Callout Studio).
    - Safely collects root elements if the passed container itself has class `.callout`, plus all nested `.callout` descendants.
+   - Live Preview inline pills (`InlineCalloutEngine.createEditorExtension()`) are also wrapped in `Prec.highest(...)` so Callout Atelier pills take precedence over competing extensions.
 
 2. **Continuous Workspace `MutationObserver` in [main.ts:88]** (`src/../main.ts`):
    - Observes `this.app.workspace.containerEl || activeDocument.body` with `{ childList: true, subtree: true }`.
@@ -60,8 +61,10 @@ Special Callouts employs a dual-trigger architecture:
 
 When `processCallout(calloutEl)` receives a `.callout` element, it executes a strict, high-performance sequence:
 
-1. **Outer Wrapper Isolation**:
-   - If `calloutEl` is `data-callout="multi-callout"`, it hides its own header (`:scope > .callout-title`) via `sc-hidden` and **returns immediately** so it never steals child sub-callout titles.
+1. **Outer `multi-callout` Handling**:
+   - If `calloutEl` is `data-callout="multi-callout"`, it hides its own header (`:scope > .callout-title`) via `sc-hidden` and **continues processing** so named layouts like `> [!multi-callout] (research-canvas)` (or legacy aliases like `studio-workspace`) are extracted and applied via `applyCustomLayoutAreas()`.
+   - When a `(layoutName)` is removed from a `multi-callout`, `clearCustomLayoutAreas()` removes stale `.sc-area-child`, `--sc-grid-area`, and `.sc-area-inner` state from its children.
+   - Built-in layouts in `DEFAULT_SETTINGS.customLayouts` act as a fallback in `CalloutProcessor`, `StyleTokenEngine`, and `CalloutModel`, and custom layout matching is case-insensitive.
 
 2. **Direct-Child Title Resolution**:
    - Queries `:scope > .callout-title` (falls back to `.callout-title`) to avoid grabbing nested descendant titles.
@@ -92,6 +95,8 @@ When `processCallout(calloutEl)` receives a `.callout` element, it executes a st
 
 ## 4. Settings & Command Registration
 
-`main.ts` loads settings (`loadSettings`), constructs a single `CalloutProcessor`, registers the settings tab, registers commands (`open-special-callout-studio`, one insert command per enabled custom style/layout), and registers a right-click `editor-menu` item that opens `InsertCalloutModal` (single) or `MultiColumnBuilderModal` (multi-callout) depending on context.
+`main.ts` loads settings (`loadSettings`), constructs `CalloutProcessor` and `InlineCalloutEngine`, registers the settings tab, registers static commands (`Create / Edit Callout (Single & Multi)...`, `Quick insert / apply callout style...`, `Toggle callout fold state`, `Wrap selection in default callout`), dynamically syncs per-preset commands via `refreshStyleCommands()` (removing disabled/deleted ones), and registers a right-click `editor-menu` item (**`Callout Atelier (Create / Edit)...`**).
 
-On `unload()`, `processor.cleanup()` disconnects all observers, clears pending timeouts, and disposes the animated-SVG `IntersectionObserver`.
+For side-by-side compatibility with third-party callout plugins (e.g., **Callout Studio**), Callout Atelier scopes `!important` overrides strictly to `[data-sc-*]` attributes in `styles.css`, gives inline pills `Prec.highest` / sort order `-100`, and discovers live external callout types via `src/services/externalCallouts.ts`.
+
+On `unload()`, `processor.cleanup()`, `inlineEngine.cleanup()`, and cache clear helpers disconnect all observers, clear pending timeouts, and dispose the animated-SVG `IntersectionObserver`.

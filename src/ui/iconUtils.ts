@@ -136,9 +136,13 @@ function cloneWithScopedSmilIds(template: SVGElement): SVGElement {
 
 /**
  * Renders a UI chrome icon (Settings / Studio) with one-shot animation on load
- * and interactive replay on hover or click over the icon or its parent button/tab/header.
+ * and interactive replay on click over the icon or its parent button/tab/header.
  */
-export function renderUiIcon(iconEl: HTMLElement, iconName: string): RenderNormalizedIconResult {
+export function renderUiIcon(
+    iconEl: HTMLElement,
+    iconName: string,
+    opts?: { playOnMount?: boolean }
+): RenderNormalizedIconResult {
     let template = uiIconTemplateCache.get(iconName);
     if (!template) {
         const result = renderNormalizedIcon(iconEl, iconName, { continuous: false, speed: 1 });
@@ -175,7 +179,9 @@ export function renderUiIcon(iconEl: HTMLElement, iconName: string): RenderNorma
     let activeSvg = cloneWithScopedSmilIds(template);
     iconEl.appendChild(activeSvg);
 
-    if (!uiPlayOnMountEnabled) {
+    const defaultPlay = iconName === 'generative-copy-text' ? false : uiPlayOnMountEnabled;
+    const shouldPlayOnMount = opts?.playOnMount !== undefined ? opts.playOnMount : defaultPlay;
+    if (!shouldPlayOnMount) {
         const svgRoot = activeSvg as unknown as { setCurrentTime?: (sec: number) => void };
         if (typeof svgRoot.setCurrentTime === 'function') {
             svgRoot.setCurrentTime(10);
@@ -198,7 +204,6 @@ export function renderUiIcon(iconEl: HTMLElement, iconName: string): RenderNorma
         activeSvg = fresh;
     };
 
-    triggerEl.addEventListener('mouseenter', replay, { passive: true });
     triggerEl.addEventListener('click', replay, { passive: true });
 
     return { svg: activeSvg, isAnimated: true };

@@ -1,5 +1,5 @@
 ---
-name: special-callouts
+name: callout-atelier
 description: Deterministic markdown generation, styling, and debugging guide for AI coding and authoring agents using the Special Callouts plugin in Obsidian (v2.1.0). Covers inline metadata syntax, parameter matrices, multi-column list reflow (col:N), custom dashboard layouts (multi-callout), grid spans, and DOM/CSS contract.
 ---
 

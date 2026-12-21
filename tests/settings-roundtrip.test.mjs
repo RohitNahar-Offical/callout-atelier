@@ -4,7 +4,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createObsidianStub, loadModule, loadModuleWithStubs } from './helpers.mjs';
@@ -18,12 +18,14 @@ const insertModalSource = readFileSync(join(root, 'src', 'modals', 'InsertCallou
 const multiSource = readFileSync(join(root, 'src', 'modals', 'MultiColumnBuilderModal.ts'), 'utf8');
 const calloutModelSource = readFileSync(join(root, 'src', 'core', 'CalloutModel.ts'), 'utf8');
 const gridMatrixSource = readFileSync(join(root, 'src', 'core', 'GridMatrix.ts'), 'utf8');
-const sampleDataJsonRaw = readFileSync(join(root, 'data.json'), 'utf8');
-
 const { validateImportPayload, applyImportPayload } = await loadModuleWithStubs('src/modals/SettingsModals.ts', {
     obsidian: createObsidianStub()
 });
 const { DEFAULT_SETTINGS, MODIFIED_STANDARD_FIELDS } = await loadModule('src/constants.ts');
+const dataJsonPath = join(root, 'data.json');
+const sampleDataJsonRaw = existsSync(dataJsonPath)
+    ? readFileSync(dataJsonPath, 'utf8')
+    : JSON.stringify(DEFAULT_SETTINGS);
 
 describe('style form & modal source contracts', () => {
     test('StyleEditorModal initializes with full clone of existing style in SettingsModals.ts', () => {

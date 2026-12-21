@@ -121,6 +121,7 @@ body .callout.callout[data-link-color] .callout-content a.external-link:hover {
    Replaces former setImportantStyle() JS calls
    ===================================================== */
 
+/* stylelint-disable declaration-no-important -- Scoped to [data-sc-*] callouts to override Callout Studio's !important rules */
 /* Background color */
 body .callout.callout[data-sc-bg] {
     background-color: var(--sc-bg-color) !important;
@@ -191,6 +192,7 @@ body .callout.callout[data-sc-fontsize] {
 body .callout.callout[data-sc-fontsize]>.callout-title {
     font-size: 1em !important;
 }
+/* stylelint-enable declaration-no-important */
 
 /* Spanned Grid Items */
 .sc-grid-item-wrapper {
@@ -288,6 +290,7 @@ body .callout .callout-title .callout-icon.sc-has-animated-icon svg animateMotio
     animation-iteration-count: infinite;
 }
 
+/* stylelint-disable declaration-no-important -- Scoped to [data-sc-gradient]/[data-sc-neon] callouts to override Callout Studio's !important rules */
 /* Gradient background */
 body .callout.callout[data-sc-gradient] {
     background: var(--sc-gradient) !important;
@@ -319,6 +322,7 @@ body.theme-light .sc-live-callout[data-sc-neon] {
         0 2px 8px color-mix(in srgb, var(--sc-neon-border, #6366f1) 14%, transparent),
         0 6px 18px color-mix(in srgb, var(--sc-neon-border, #6366f1) 7%, transparent) !important;
 }
+/* stylelint-enable declaration-no-important */
 
 /* Studio OKLCH Harmony Generator Bar */
 .sc-harmony-bar {

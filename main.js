@@ -279,9 +279,7 @@ var STARTER_CUSTOM_LAYOUTS = [
         content: "Executive summary or primary callout spanning top row...",
         bgColor: "#1e1b4b",
         borderColor: "#818cf8",
-        titleColor: "#c7d2fe",
         iconColor: "#c084fc",
-        textColor: "#e2e8f0",
         linkColor: "#a5b4fc",
         gradient: "linear-gradient(135deg, rgba(99, 102, 241, 0.16) 0%, rgba(168, 85, 247, 0.10) 100%)",
         iconName: "sparkles",
@@ -300,9 +298,7 @@ var STARTER_CUSTOM_LAYOUTS = [
         content: "- Refined palette\n- Balanced spacing",
         bgColor: "#064e3b",
         borderColor: "#34d399",
-        titleColor: "#a7f3d0",
         iconColor: "#34d399",
-        textColor: "#d1fae5",
         iconName: "leaf",
         borderWidth: "3px",
         borderStyle: "solid",
@@ -317,9 +313,7 @@ var STARTER_CUSTOM_LAYOUTS = [
         content: "Supporting notes and structured references...",
         bgColor: "#1e293b",
         borderColor: "#64748b",
-        titleColor: "#e2e8f0",
         iconColor: "#94a3b8",
-        textColor: "#cbd5e1",
         iconName: "layers",
         borderWidth: "3px",
         borderStyle: "solid",
@@ -343,9 +337,7 @@ var STARTER_CUSTOM_LAYOUTS = [
         content: "Project status, milestone, and active sprint focus...",
         bgColor: "#0f172a",
         borderColor: "#38bdf8",
-        titleColor: "#bae6fd",
         iconColor: "#38bdf8",
-        textColor: "#e0f2fe",
         gradient: "linear-gradient(90deg, rgba(14, 165, 233, 0.14) 0%, rgba(99, 102, 241, 0.10) 100%)",
         iconName: "compass",
         borderWidth: "3px",
@@ -362,9 +354,7 @@ var STARTER_CUSTOM_LAYOUTS = [
         content: "- Core Spec\n- API Routes\n- Benchmarks",
         bgColor: "#18181b",
         borderColor: "#71717a",
-        titleColor: "#e4e4e7",
         iconColor: "#a1a1aa",
-        textColor: "#d4d4d8",
         font: "mono",
         fontSize: 2,
         iconName: "terminal",
@@ -381,9 +371,7 @@ var STARTER_CUSTOM_LAYOUTS = [
         content: "Main technical breakdown and architectural notes...",
         bgColor: "#1e1b4b",
         borderColor: "#818cf8",
-        titleColor: "#e0e7ff",
         iconColor: "#a5b4fc",
-        textColor: "#cbd5e1",
         linkColor: "#93c5fd",
         iconName: "layers",
         borderWidth: "3px",
@@ -2937,6 +2925,7 @@ var StyleTokenEngine = class {
   constructor(settings) {
     this.customStylesByKey = /* @__PURE__ */ new Map();
     this.inlinePresetsByKey = /* @__PURE__ */ new Map();
+    this.customLayoutNames = [];
     this.tokenCache = /* @__PURE__ */ new Map();
     this.blockConfigCache = /* @__PURE__ */ new Map();
     this.settings = settings;
@@ -2953,6 +2942,7 @@ var StyleTokenEngine = class {
     this.blockConfigCache.clear();
     this.customStylesByKey.clear();
     this.inlinePresetsByKey.clear();
+    this.customLayoutNames = [];
   }
   rebuildStyleIndex(settings) {
     this.customStylesByKey.clear();
@@ -2967,6 +2957,9 @@ var StyleTokenEngine = class {
         this.inlinePresetsByKey.set(style.name.toLowerCase(), style);
       }
     }
+    const savedLayoutNames = (settings.customLayouts || []).map((l) => l.name);
+    const defaultLayoutNames = (DEFAULT_SETTINGS.customLayouts || []).map((l) => l.name);
+    this.customLayoutNames = Array.from(/* @__PURE__ */ new Set([...savedLayoutNames, ...defaultLayoutNames]));
   }
   /**
    * Resolves a callout type / preset name to its base CalloutStyle if one exists.
@@ -3030,10 +3023,7 @@ var StyleTokenEngine = class {
     let styleParam = null;
     let inlineCfg = null;
     if (metaKey) {
-      const savedLayoutNames = (this.settings.customLayouts || []).map((l) => l.name);
-      const defaultLayoutNames = (DEFAULT_SETTINGS.customLayouts || []).map((l) => l.name);
-      const customLayoutNames = Array.from(/* @__PURE__ */ new Set([...savedLayoutNames, ...defaultLayoutNames]));
-      const parsed = parseMetadata(metaKey, standardColors, customColors, customLayoutNames);
+      const parsed = parseMetadata(metaKey, standardColors, customColors, this.customLayoutNames);
       inlineCfg = parsed.config;
       layoutParam = parsed.layoutParam;
       styleParam = parsed.styleParam;
@@ -3408,6 +3398,1044 @@ function renderUiIcon(iconEl, iconName) {
   return { svg: activeSvg, isAnimated: true };
 }
 
+// src/utils/colorMath.ts
+var GRADIENT_MIX_PRESETS = [
+  { name: "Dusk Iris", mode: "linear", angle: 135, stops: ["#4f46e5", "#9333ea"] },
+  { name: "Midnight Teal", mode: "linear", angle: 135, stops: ["#0f172a", "#0d9488"] },
+  { name: "Solaris", mode: "linear", angle: 135, stops: ["#f59e0b", "#e11d48"] },
+  { name: "Nordic Mist", mode: "linear", angle: 90, stops: ["#334155", "#475569", "#0ea5e9"] },
+  { name: "Aurora", mode: "linear", angle: 120, stops: ["#059669", "#06b6d4", "#6366f1"] },
+  { name: "Sakura Veil", mode: "radial", angle: 0, stops: ["#f472b6", "#c084fc", "#818cf8"] },
+  { name: "Espresso Gold", mode: "linear", angle: 135, stops: ["#292524", "#d97706"] },
+  { name: "Prismatic", mode: "linear", angle: 90, stops: ["#ec4899", "#8b5cf6", "#06b6d4", "#10b981"] }
+];
+var EXTRA_STOP_CYCLE = [
+  "#ff6b6b",
+  "#f59e0b",
+  "#10b981",
+  "#06b6d4",
+  "#a855f7",
+  "#ec4899"
+];
+function hexToHsv(hex) {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return { h: 217, s: 73, v: 100 };
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = (g - b) / d % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  const s = max === 0 ? 0 : d / max * 100;
+  const v = max * 100;
+  return { h: Math.round(h), s: Math.round(s), v: Math.round(v) };
+}
+function hsvToHex(h, s, v) {
+  const sNorm = Math.max(0, Math.min(100, s)) / 100;
+  const vNorm = Math.max(0, Math.min(100, v)) / 100;
+  const c = vNorm * sNorm;
+  const x = c * (1 - Math.abs(h / 60 % 2 - 1));
+  const m = vNorm - c;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (h < 60) {
+    r = c;
+    g = x;
+  } else if (h < 120) {
+    r = x;
+    g = c;
+  } else if (h < 180) {
+    g = c;
+    b = x;
+  } else if (h < 240) {
+    g = x;
+    b = c;
+  } else if (h < 300) {
+    r = x;
+    b = c;
+  } else {
+    r = c;
+    b = x;
+  }
+  const toHex = (n) => Math.round((n + m) * 255).toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+function parseHexColor(raw) {
+  const match = /^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.exec((raw || "").trim());
+  if (!match) return null;
+  const hex = match[1];
+  if (hex.length === 3) {
+    return {
+      r: parseInt(hex[0] + hex[0], 16),
+      g: parseInt(hex[1] + hex[1], 16),
+      b: parseInt(hex[2] + hex[2], 16)
+    };
+  }
+  return {
+    r: parseInt(hex.slice(0, 2), 16),
+    g: parseInt(hex.slice(2, 4), 16),
+    b: parseInt(hex.slice(4, 6), 16)
+  };
+}
+function clampByte(n) {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+function rgbToHex(rgb) {
+  const toHex = (v) => clampByte(v).toString(16).padStart(2, "0");
+  return `#${toHex(rgb.r)}${toHex(rgb.g)}${toHex(rgb.b)}`;
+}
+function parseCssColorToRgba(raw) {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return null;
+  const hexRgb = parseHexColor(trimmed);
+  if (hexRgb) return { ...hexRgb, a: 1 };
+  const hex8 = /^#?([0-9a-fA-F]{8})$/.exec(trimmed);
+  if (hex8) {
+    const h = hex8[1];
+    return {
+      r: parseInt(h.slice(0, 2), 16),
+      g: parseInt(h.slice(2, 4), 16),
+      b: parseInt(h.slice(4, 6), 16),
+      a: Math.max(0, Math.min(1, parseInt(h.slice(6, 8), 16) / 255))
+    };
+  }
+  const rgbaMatch = /^rgba?\(\s*([^)]+)\s*\)$/i.exec(trimmed);
+  if (!rgbaMatch) return null;
+  const inner = rgbaMatch[1].trim();
+  let channels;
+  let alphaRaw;
+  if (inner.includes(",")) {
+    const parts = inner.split(",").map((p) => p.trim());
+    if (parts.length < 3 || parts.length > 4) return null;
+    channels = parts.slice(0, 3);
+    alphaRaw = parts[3];
+  } else {
+    const slashParts = inner.split("/").map((p) => p.trim());
+    if (slashParts.length > 2) return null;
+    channels = slashParts[0].split(/\s+/).filter(Boolean);
+    if (channels.length !== 3) return null;
+    alphaRaw = slashParts[1];
+  }
+  const parseChannel = (token) => {
+    if (token.endsWith("%")) {
+      const pct = parseFloat(token.slice(0, -1));
+      return Number.isFinite(pct) ? clampByte(pct / 100 * 255) : null;
+    }
+    const val = parseFloat(token);
+    return Number.isFinite(val) ? clampByte(val) : null;
+  };
+  const r = parseChannel(channels[0]);
+  const g = parseChannel(channels[1]);
+  const b = parseChannel(channels[2]);
+  if (r === null || g === null || b === null) return null;
+  let a = 1;
+  if (alphaRaw !== void 0) {
+    if (alphaRaw.endsWith("%")) {
+      const pct = parseFloat(alphaRaw.slice(0, -1));
+      if (!Number.isFinite(pct)) return null;
+      a = Math.max(0, Math.min(1, pct / 100));
+    } else {
+      const num = parseFloat(alphaRaw);
+      if (!Number.isFinite(num)) return null;
+      a = Math.max(0, Math.min(1, num));
+    }
+  }
+  return { r, g, b, a };
+}
+function toRgb(color) {
+  if (typeof color !== "string") return color;
+  const rgba = parseCssColorToRgba(color);
+  return rgba ? { r: rgba.r, g: rgba.g, b: rgba.b } : null;
+}
+function relativeLuminance(color) {
+  const rgb = toRgb(color);
+  if (!rgb) return 0;
+  const toLinear = (channel) => {
+    const srgb = Math.max(0, Math.min(255, channel)) / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
+}
+function contrastRatio(fg, bg) {
+  const fgRgb = toRgb(fg);
+  const bgRgb = toRgb(bg);
+  if (!fgRgb || !bgRgb) return null;
+  const l1 = relativeLuminance(fgRgb);
+  const l2 = relativeLuminance(bgRgb);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+function apcaContrast(fg, bg) {
+  const fgRgb = typeof fg === "string" ? parseCssColorToRgba(fg) : fg;
+  const bgRgb = typeof bg === "string" ? parseCssColorToRgba(bg) : bg;
+  if (!fgRgb || !bgRgb) return null;
+  const toApcaY = (c) => {
+    const y = 0.2126729 * Math.pow(c.r / 255, 2.4) + 0.7151522 * Math.pow(c.g / 255, 2.4) + 0.072175 * Math.pow(c.b / 255, 2.4);
+    return y > 0.022 ? y : y + Math.pow(0.022 - y, 1.414);
+  };
+  const yTxt = toApcaY(fgRgb);
+  const yBg = toApcaY(bgRgb);
+  if (Math.abs(yBg - yTxt) < 5e-4) return 0;
+  let sApc;
+  if (yBg > yTxt) {
+    sApc = (Math.pow(yBg, 0.56) - Math.pow(yTxt, 0.57)) * 1.14;
+    if (sApc < 0.1) return 0;
+    return (sApc - 0.027) * 100;
+  }
+  sApc = (Math.pow(yBg, 0.65) - Math.pow(yTxt, 0.62)) * 1.14;
+  if (sApc > -0.1) return 0;
+  return (sApc + 0.027) * 100;
+}
+function analyzeGradientLuminance(bg, gradient, themeSurface, standardColors = {}, customColors = []) {
+  let surface;
+  if (typeof themeSurface === "boolean") {
+    surface = themeSurface ? { r: 30, g: 30, b: 30 } : { r: 255, g: 255, b: 255 };
+  } else if ("r" in themeSurface) {
+    surface = themeSurface;
+  } else {
+    surface = parseCssColorToRgba(themeSurface.bgPrimary || "") || (themeSurface.polarity === "light" ? { r: 255, g: 255, b: 255 } : { r: 30, g: 30, b: 30 });
+  }
+  const trimmedGradient = (gradient || "").trim();
+  const trimmedBg = (bg || "").trim();
+  const effectiveGradient = trimmedGradient || (trimmedBg && isCssGradient(trimmedBg) ? trimmedBg : "");
+  if (effectiveGradient) {
+    const state = parseGradientCss(effectiveGradient);
+    if (state.stops.length === 0) return null;
+    let sumR = 0;
+    let sumG = 0;
+    let sumB = 0;
+    let minLum = Infinity;
+    let maxLum = -Infinity;
+    let darkestBg = "";
+    let lightestBg = "";
+    const blendedStops = [];
+    for (let i = 0; i < state.stops.length; i++) {
+      const resolvedStop = resolveColor(state.stops[i], standardColors, customColors);
+      const parsedStop = parseCssColorToRgba(resolvedStop);
+      if (!parsedStop) return null;
+      const blended = blendOverSurface(parsedStop, surface);
+      const hex2 = rgbToHex(blended);
+      const lum = relativeLuminance(blended);
+      blendedStops.push(hex2);
+      sumR += blended.r;
+      sumG += blended.g;
+      sumB += blended.b;
+      if (lum < minLum) {
+        minLum = lum;
+        darkestBg = hex2;
+      }
+      if (lum > maxLum) {
+        maxLum = lum;
+        lightestBg = hex2;
+      }
+    }
+    const count = blendedStops.length;
+    return {
+      meanBg: rgbToHex({ r: sumR / count, g: sumG / count, b: sumB / count }),
+      darkestBg,
+      lightestBg,
+      stops: blendedStops,
+      isGradient: true
+    };
+  }
+  if (!trimmedBg) return null;
+  const resolvedBg = resolveColor(trimmedBg, standardColors, customColors);
+  const parsedBg = parseCssColorToRgba(resolvedBg);
+  if (!parsedBg) return null;
+  const tintAlpha = BG_TINT_OPACITY / 100 * parsedBg.a;
+  const hex = rgbToHex(blendOverSurface({ r: parsedBg.r, g: parsedBg.g, b: parsedBg.b, a: tintAlpha }, surface));
+  return {
+    meanBg: hex,
+    darkestBg: hex,
+    lightestBg: hex,
+    stops: [hex],
+    isGradient: false
+  };
+}
+function pickReadableTextColor(bg) {
+  const darkRatio = contrastRatio("#0f172a", bg);
+  const lightRatio = contrastRatio("#f8fafc", bg);
+  if (darkRatio === null && lightRatio === null) return "#f8fafc";
+  return (darkRatio != null ? darkRatio : 0) >= (lightRatio != null ? lightRatio : 0) ? "#0f172a" : "#f8fafc";
+}
+function blendOverSurface(fg, surface) {
+  const inv = 1 - fg.a;
+  return {
+    r: Math.round(fg.r * fg.a + surface.r * inv),
+    g: Math.round(fg.g * fg.a + surface.g * inv),
+    b: Math.round(fg.b * fg.a + surface.b * inv)
+  };
+}
+function resolveStopColor(raw, paletteOrStd, customColors = []) {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return "";
+  if (Array.isArray(paletteOrStd)) {
+    const match = paletteOrStd.find((p) => p.name.toLowerCase() === trimmed.toLowerCase());
+    return (match == null ? void 0 : match.color) || (match == null ? void 0 : match.hex) || trimmed;
+  }
+  if (paletteOrStd) {
+    return resolveColor(trimmed, paletteOrStd, customColors);
+  }
+  return trimmed;
+}
+function parseGradientCss(raw) {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) {
+    return { mode: "linear", angle: 90, stops: ["#667eea", "#764ba2"] };
+  }
+  if (isCssGradient(trimmed)) {
+    const openIdx = trimmed.indexOf("(");
+    const closeIdx = trimmed.lastIndexOf(")");
+    const fnName = trimmed.slice(0, openIdx).toLowerCase();
+    const inner = closeIdx > openIdx ? trimmed.slice(openIdx + 1, closeIdx) : "";
+    const args = smartSplit(inner).map((s) => s.trim()).filter(Boolean);
+    let mode = "linear";
+    let angle = 90;
+    let stopStartIdx = 0;
+    if (fnName.includes("radial")) {
+      mode = "radial";
+      angle = 0;
+      if (args[0] && /\b(circle|ellipse|closest|farthest|at)\b/i.test(args[0])) {
+        stopStartIdx = 1;
+      }
+    } else if (fnName.includes("conic")) {
+      mode = "conic";
+      angle = 0;
+      if (args[0]) {
+        const degMatch = args[0].match(/(-?\d+(?:\.\d+)?)deg/i);
+        if (degMatch) {
+          angle = Math.round(parseFloat(degMatch[1])) % 360;
+          if (angle < 0) angle += 360;
+          stopStartIdx = 1;
+        } else if (/^(from|at)\b/i.test(args[0])) {
+          stopStartIdx = 1;
+        }
+      }
+    } else if (args[0]) {
+      const first = args[0].toLowerCase();
+      const degMatch = first.match(/^(-?\d+(?:\.\d+)?)deg$/);
+      if (degMatch) {
+        angle = Math.round(parseFloat(degMatch[1])) % 360;
+        if (angle < 0) angle += 360;
+        stopStartIdx = 1;
+      } else if (first === "to right") {
+        angle = 90;
+        stopStartIdx = 1;
+      } else if (first === "to bottom") {
+        angle = 180;
+        stopStartIdx = 1;
+      } else if (first === "to bottom right") {
+        angle = 135;
+        stopStartIdx = 1;
+      } else if (first === "to top right") {
+        angle = 45;
+        stopStartIdx = 1;
+      } else if (first.startsWith("to ")) {
+        stopStartIdx = 1;
+      }
+    }
+    const stops = args.slice(stopStartIdx).map((s) => s.replace(/\s+\d+%$/, "").trim()).filter(Boolean);
+    if (stops.length >= 2) {
+      return { mode, angle, stops };
+    }
+    return { mode, angle, stops: ["#667eea", "#764ba2"] };
+  }
+  const parts = trimmed.split("-").map((s) => s.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    return { mode: "linear", angle: 90, stops: parts };
+  }
+  return { mode: "linear", angle: 90, stops: [trimmed || "#667eea", "#764ba2"] };
+}
+function composeGradientCss(state, paletteOrStd, customColors = []) {
+  const resolvedStops = state.stops.map((s) => resolveStopColor(s, paletteOrStd, customColors) || "#667eea");
+  if (state.mode === "radial") {
+    return `radial-gradient(circle, ${resolvedStops.join(", ")})`;
+  }
+  if (state.mode === "conic") {
+    return `conic-gradient(from ${state.angle}deg, ${resolvedStops.join(", ")})`;
+  }
+  return `linear-gradient(${state.angle}deg, ${resolvedStops.join(", ")})`;
+}
+function serializeGradientValue(state, paletteOrStd, customColors = []) {
+  const canShorthand = state.mode === "linear" && state.angle === 90 && state.stops.length === 2 && state.stops.every((s) => s.trim() && !/[-,\s()]/.test(s.trim()));
+  if (canShorthand) {
+    return `${state.stops[0].trim()}-${state.stops[1].trim()}`;
+  }
+  return composeGradientCss(state, paletteOrStd, customColors);
+}
+
+// src/utils/oklch.ts
+var DEG_TO_RAD = Math.PI / 180;
+var RAD_TO_DEG = 180 / Math.PI;
+var JND_OK = 0.02;
+function clamp01(v) {
+  if (v <= 0) return 0;
+  if (v >= 1) return 1;
+  return v;
+}
+function normalizeHue(h) {
+  if (!Number.isFinite(h)) return 0;
+  const mod = h % 360;
+  return mod < 0 ? mod + 360 : mod;
+}
+function srgbChannelToLinear(c) {
+  const v = clamp01(c);
+  return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+}
+function linearChannelToSrgb(c) {
+  if (c <= 31308e-7) return 12.92 * c;
+  return 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+}
+function srgbToLinear(rgb) {
+  return {
+    r: srgbChannelToLinear(rgb.r / 255),
+    g: srgbChannelToLinear(rgb.g / 255),
+    b: srgbChannelToLinear(rgb.b / 255)
+  };
+}
+function linearToSrgb(lin) {
+  return {
+    r: Math.round(clamp01(linearChannelToSrgb(lin.r)) * 255),
+    g: Math.round(clamp01(linearChannelToSrgb(lin.g)) * 255),
+    b: Math.round(clamp01(linearChannelToSrgb(lin.b)) * 255)
+  };
+}
+function isInSrgbGamut(lin, epsilon = 5e-4) {
+  return lin.r >= -epsilon && lin.r <= 1 + epsilon && lin.g >= -epsilon && lin.g <= 1 + epsilon && lin.b >= -epsilon && lin.b <= 1 + epsilon;
+}
+function linearToOklab(lin) {
+  const l = 0.4122214708 * lin.r + 0.5363325363 * lin.g + 0.0514459929 * lin.b;
+  const m = 0.2119034982 * lin.r + 0.6806995451 * lin.g + 0.1073969566 * lin.b;
+  const s = 0.0883024619 * lin.r + 0.2817188376 * lin.g + 0.6299787005 * lin.b;
+  const l_ = Math.cbrt(l);
+  const m_ = Math.cbrt(m);
+  const s_ = Math.cbrt(s);
+  return {
+    l: 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_,
+    a: 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_,
+    b: 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_
+  };
+}
+function oklabToLinear(lab) {
+  const l_ = lab.l + 0.3963377774 * lab.a + 0.2158037573 * lab.b;
+  const m_ = lab.l - 0.1055613458 * lab.a - 0.0638541728 * lab.b;
+  const s_ = lab.l - 0.0894841775 * lab.a - 1.291485548 * lab.b;
+  const l = l_ * l_ * l_;
+  const m = m_ * m_ * m_;
+  const s = s_ * s_ * s_;
+  return {
+    r: 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    g: -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    b: -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
+  };
+}
+function oklabToOklch(lab) {
+  const c = Math.sqrt(lab.a * lab.a + lab.b * lab.b);
+  const h = c < 1e-6 ? 0 : normalizeHue(Math.atan2(lab.b, lab.a) * RAD_TO_DEG);
+  return { l: lab.l, c, h };
+}
+function oklchToOklab(lch) {
+  const rad = normalizeHue(lch.h) * DEG_TO_RAD;
+  return {
+    l: lch.l,
+    a: lch.c * Math.cos(rad),
+    b: lch.c * Math.sin(rad)
+  };
+}
+function srgbToOklab(rgb) {
+  return linearToOklab(srgbToLinear(rgb));
+}
+function srgbToOklch(rgb) {
+  return oklabToOklch(srgbToOklab(rgb));
+}
+function oklchToLinear(lch) {
+  return oklabToLinear(oklchToOklab(lch));
+}
+function deltaEOk(c1, c2) {
+  const dl = c1.l - c2.l;
+  const da = c1.a - c2.a;
+  const db = c1.b - c2.b;
+  return Math.sqrt(dl * dl + da * da + db * db);
+}
+function deltaEOklch(c1, c2) {
+  return deltaEOk(oklchToOklab(c1), oklchToOklab(c2));
+}
+function mapToSrgbGamut(lch) {
+  const l = clamp01(lch.l);
+  if (l >= 0.9999) return { r: 255, g: 255, b: 255 };
+  if (l <= 1e-4) return { r: 0, g: 0, b: 0 };
+  const c = Math.max(0, lch.c);
+  const h = normalizeHue(lch.h);
+  const directLin = oklchToLinear({ l, c, h });
+  if (isInSrgbGamut(directLin)) {
+    return linearToSrgb(directLin);
+  }
+  let low = 0;
+  let high = c;
+  let bestLin = oklchToLinear({ l, c: 0, h });
+  for (let i = 0; i < 18; i++) {
+    const mid = (low + high) / 2;
+    const candidateLin = oklchToLinear({ l, c: mid, h });
+    if (isInSrgbGamut(candidateLin)) {
+      bestLin = candidateLin;
+      low = mid;
+    } else {
+      const clamped = {
+        r: clamp01(candidateLin.r),
+        g: clamp01(candidateLin.g),
+        b: clamp01(candidateLin.b)
+      };
+      const dE = deltaEOk(linearToOklab(clamped), oklchToOklab({ l, c: mid, h }));
+      if (dE < JND_OK && high - low < 2e-3) {
+        bestLin = clamped;
+        break;
+      }
+      high = mid;
+    }
+    if (high - low < 5e-4) break;
+  }
+  return linearToSrgb(bestLin);
+}
+function rgbToHexInternal(rgb) {
+  const toHex = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+  return `#${toHex(rgb.r)}${toHex(rgb.g)}${toHex(rgb.b)}`;
+}
+function hexToOklch(hex) {
+  const cleaned = (hex || "").trim().replace(/^#/, "");
+  let full = cleaned;
+  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
+    full = `${cleaned[0]}${cleaned[0]}${cleaned[1]}${cleaned[1]}${cleaned[2]}${cleaned[2]}`;
+  } else if (!/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+    return null;
+  }
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return srgbToOklch({ r, g, b });
+}
+function oklchToHex(lch) {
+  return rgbToHexInternal(mapToSrgbGamut(lch));
+}
+function maxSrgbChroma(l, h) {
+  const clampedL = clamp01(l);
+  if (clampedL <= 1e-3 || clampedL >= 0.999) return 0;
+  const normH = normalizeHue(h);
+  let low = 0;
+  let high = 0.4;
+  for (let i = 0; i < 14; i++) {
+    const mid = (low + high) / 2;
+    if (isInSrgbGamut(oklchToLinear({ l: clampedL, c: mid, h: normH }))) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return low;
+}
+
+// src/core/ColorEngine.ts
+var HARMONY_OFFSETS = {
+  monochromatic: [0],
+  analogous: [0, 28, -28],
+  complementary: [0, 180],
+  "split-complementary": [0, 150, 210],
+  triadic: [0, 120, 240],
+  tetradic: [0, 90, 180, 270]
+};
+var MOOD_PROFILES = {
+  editorial: {
+    chromaScale: 0.72,
+    surfaceChroma: 0.032,
+    darkBgL: 0.24,
+    lightBgL: 0.94,
+    borderL: { dark: 0.6, light: 0.56 },
+    neutralTextC: 0.018,
+    useGlow: false,
+    aaa: false
+  },
+  vivid: {
+    chromaScale: 1,
+    surfaceChroma: 0.055,
+    darkBgL: 0.25,
+    lightBgL: 0.94,
+    borderL: { dark: 0.66, light: 0.52 },
+    neutralTextC: 0.02,
+    useGlow: false,
+    aaa: false
+  },
+  pastel: {
+    chromaScale: 0.62,
+    surfaceChroma: 0.042,
+    darkBgL: 0.27,
+    lightBgL: 0.955,
+    borderL: { dark: 0.72, light: 0.62 },
+    neutralTextC: 0.014,
+    useGlow: false,
+    aaa: false
+  },
+  neon: {
+    chromaScale: 1.15,
+    surfaceChroma: 0.068,
+    darkBgL: 0.21,
+    lightBgL: 0.95,
+    borderL: { dark: 0.72, light: 0.5 },
+    neutralTextC: 0.018,
+    useGlow: true,
+    aaa: false
+  },
+  "high-contrast": {
+    chromaScale: 0.85,
+    surfaceChroma: 0.022,
+    darkBgL: 0.19,
+    lightBgL: 0.97,
+    borderL: { dark: 0.76, light: 0.42 },
+    neutralTextC: 0.01,
+    useGlow: false,
+    aaa: true
+  }
+};
+var CACHE_MAX = 256;
+var polarityCache = /* @__PURE__ */ new Map();
+function cacheGet(key) {
+  const hit = polarityCache.get(key);
+  if (!hit) return void 0;
+  polarityCache.delete(key);
+  polarityCache.set(key, hit);
+  return { ...hit };
+}
+function cacheSet(key, value) {
+  if (polarityCache.size >= CACHE_MAX) {
+    for (const firstKey of polarityCache.keys()) {
+      polarityCache.delete(firstKey);
+      break;
+    }
+  }
+  polarityCache.set(key, { ...value });
+}
+function clearColorEngineCache() {
+  polarityCache.clear();
+}
+function clamp(v, min, max) {
+  if (v < min) return min;
+  if (v > max) return max;
+  return v;
+}
+function bellCurveChroma(baseChroma, l) {
+  const t = clamp((l - 0.12) / 0.84, 0, 1);
+  return Math.max(0, baseChroma * Math.pow(Math.sin(Math.PI * t), 0.75));
+}
+function applyBezoldHueShift(h, targetL, originalL) {
+  const normH = normalizeHue(h);
+  const dL = targetL - originalL;
+  if (dL < -0.15 && normH >= 40 && normH <= 105) {
+    const weight = Math.min(1, Math.abs(dL) / 0.5);
+    return normalizeHue(normH - 10 * weight);
+  }
+  if (dL > 0.15 && normH >= 230 && normH <= 295) {
+    const weight = Math.min(1, dL / 0.5);
+    return normalizeHue(normH - 4 * weight);
+  }
+  return normH;
+}
+function resolveColorToOklch(raw) {
+  if (!raw) return null;
+  const rgba = parseCssColorToRgba(raw.trim());
+  if (!rgba) return null;
+  const toHex = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+  return hexToOklch(`#${toHex(rgba.r)}${toHex(rgba.g)}${toHex(rgba.b)}`);
+}
+function solveForegroundOklch(seed, bgStops, preferLightText, targetWcag, maxChromaCap) {
+  const minWorstWcag = (hex) => {
+    let worst = Infinity;
+    for (let i = 0; i < bgStops.length; i++) {
+      const r = contrastRatio(hex, bgStops[i]);
+      if (r !== null && r < worst) worst = r;
+    }
+    return Number.isFinite(worst) ? worst : 0;
+  };
+  const tryDirection = (goLighter) => {
+    let low = goLighter ? seed.l : 0.04;
+    let high = goLighter ? 0.99 : seed.l;
+    const limitHex = oklchToHex({
+      l: goLighter ? 0.985 : 0.08,
+      c: Math.min(maxChromaCap, 0.03),
+      h: seed.h
+    });
+    let bestHex = limitHex;
+    let bestWcag = minWorstWcag(limitHex);
+    for (let i = 0; i < 16; i++) {
+      const mid = (low + high) / 2;
+      const shiftedH = applyBezoldHueShift(seed.h, mid, seed.l);
+      const c = Math.min(
+        maxChromaCap,
+        bellCurveChroma(seed.c, mid),
+        maxSrgbChroma(mid, shiftedH)
+      );
+      const candidate = oklchToHex({ l: mid, c, h: shiftedH });
+      const wcag = minWorstWcag(candidate);
+      if (wcag >= targetWcag) {
+        bestHex = candidate;
+        bestWcag = wcag;
+        if (goLighter) high = mid;
+        else low = mid;
+      } else {
+        if (goLighter) low = mid;
+        else high = mid;
+      }
+    }
+    return { hex: bestHex, wcag: bestWcag };
+  };
+  const currentHex = oklchToHex(seed);
+  if (minWorstWcag(currentHex) >= targetWcag && seed.c <= maxChromaCap) {
+    return currentHex;
+  }
+  const primary = tryDirection(preferLightText);
+  if (primary.wcag >= targetWcag) return primary.hex;
+  const secondary = tryDirection(!preferLightText);
+  if (secondary.wcag >= targetWcag) return secondary.hex;
+  const neutralFallback = pickReadableTextColor(bgStops[0] || (preferLightText ? "#1e1e1e" : "#ffffff"));
+  if (minWorstWcag(neutralFallback) >= Math.max(primary.wcag, secondary.wcag)) {
+    return neutralFallback;
+  }
+  return primary.wcag >= secondary.wcag ? primary.hex : secondary.hex;
+}
+function getEffectiveStops(bg, gradient, surface) {
+  const surfaceRgb = parseCssColorToRgba(surface.bgPrimary) || (surface.polarity === "dark" ? { r: 30, g: 30, b: 30, a: 1 } : { r: 255, g: 255, b: 255, a: 1 });
+  const analysis = analyzeGradientLuminance(bg || "", gradient || "", surfaceRgb);
+  if (analysis) return analysis;
+  const fallbackHex = surface.polarity === "dark" ? "#1e1e1e" : "#ffffff";
+  return {
+    meanBg: fallbackHex,
+    darkestBg: fallbackHex,
+    lightestBg: fallbackHex,
+    stops: [fallbackHex],
+    isGradient: false
+  };
+}
+function generatePalette(seedHex, options = {}) {
+  var _a, _b, _c, _d;
+  const moodKey = options.mood || "editorial";
+  const profile = MOOD_PROFILES[moodKey];
+  const polarity = options.polarity || "dark";
+  const mode = options.mode || "analogous";
+  const targetWcag = ((_a = options.aaa) != null ? _a : profile.aaa) ? 7 : 4.6;
+  const isDark = polarity === "dark";
+  const rawSeed = resolveColorToOklch(seedHex) || { l: 0.62, c: 0.16, h: 255 };
+  const h0 = normalizeHue(rawSeed.h);
+  const baseC = clamp(rawSeed.c, 0.04, 0.24) * profile.chromaScale;
+  const offsets = HARMONY_OFFSETS[mode];
+  const hAccent = normalizeHue(h0 + ((_b = offsets[1]) != null ? _b : 0));
+  const hLink = normalizeHue(h0 + ((_c = offsets[2]) != null ? _c : offsets[1] ? offsets[1] : 18));
+  const bgL = isDark ? profile.darkBgL : profile.lightBgL;
+  const bgC = Math.min(profile.surfaceChroma, maxSrgbChroma(bgL, h0));
+  const bgHex = oklchToHex({ l: bgL, c: bgC, h: h0 });
+  const borderL = isDark ? profile.borderL.dark : profile.borderL.light;
+  const borderC = Math.min(baseC * 0.95, bellCurveChroma(baseC * 1.1, borderL), maxSrgbChroma(borderL, h0));
+  const borderHex = oklchToHex({ l: borderL, c: borderC, h: applyBezoldHueShift(h0, borderL, rawSeed.l) });
+  const bgStops = [bgHex];
+  const textSeed = {
+    l: isDark ? 0.9 : 0.24,
+    c: profile.neutralTextC,
+    h: h0
+  };
+  const textHex = solveForegroundOklch(textSeed, bgStops, isDark, targetWcag, profile.neutralTextC + 0.01);
+  const titleSeed = {
+    l: isDark ? 0.84 : 0.34,
+    c: Math.min(baseC * 0.55, 0.1),
+    h: h0
+  };
+  const titleHex = solveForegroundOklch(titleSeed, bgStops, isDark, targetWcag, 0.13);
+  const iconSeed = {
+    l: isDark ? 0.74 : 0.44,
+    c: Math.min(baseC * 1.05, 0.18),
+    h: hAccent
+  };
+  const iconHex = solveForegroundOklch(iconSeed, bgStops, isDark, Math.max(3.6, Math.min(targetWcag, 4.6)), 0.2);
+  let linkSeed = {
+    l: isDark ? 0.76 : 0.42,
+    c: Math.min(Math.max(baseC, 0.11), 0.18),
+    h: hLink
+  };
+  let linkHex = solveForegroundOklch(linkSeed, bgStops, isDark, targetWcag, 0.2);
+  const linkOk = hexToOklch(linkHex);
+  const textOk = hexToOklch(textHex);
+  if (linkOk && textOk && deltaEOklch(linkOk, textOk) < 0.08) {
+    linkSeed = { ...linkSeed, h: normalizeHue(h0 + 36), c: Math.min(0.18, Math.max(linkSeed.c, 0.13)) };
+    linkHex = solveForegroundOklch(linkSeed, bgStops, isDark, targetWcag, 0.2);
+  }
+  const hoverL = isDark ? clamp(bgL + 0.05, 0, 1) : clamp(bgL - 0.04, 0, 1);
+  const hoverBg = oklchToHex({ l: hoverL, c: bgC * 1.15, h: h0 });
+  const focusRing = oklchToHex({
+    l: isDark ? 0.72 : 0.52,
+    c: Math.min(baseC * 1, maxSrgbChroma(isDark ? 0.72 : 0.52, h0)),
+    h: h0
+  });
+  let neonHex;
+  if (profile.useGlow) {
+    const neonL = isDark ? 0.74 : 0.54;
+    neonHex = oklchToHex({ l: neonL, c: Math.min(0.24, maxSrgbChroma(neonL, h0)), h: h0 });
+  }
+  let gradient;
+  if (moodKey === "neon" || moodKey === "vivid") {
+    const g1 = oklchToHex({ l: isDark ? bgL + 0.03 : bgL + 0.01, c: bgC * 1.2, h: h0 });
+    const g2 = oklchToHex({ l: isDark ? bgL - 0.02 : bgL - 0.025, c: bgC * 1.1, h: normalizeHue(h0 + ((_d = offsets[1]) != null ? _d : 24)) });
+    gradient = `linear-gradient(135deg, ${g1} 0%, ${g2} 100%)`;
+  }
+  return {
+    bg: bgHex,
+    gradient,
+    border: borderHex,
+    titleColor: titleHex,
+    iconColor: iconHex,
+    text: textHex,
+    link: linkHex,
+    neon: neonHex,
+    hoverBg,
+    focusRing
+  };
+}
+function harmonizeGradient(gradientCss, targetPolarity, _surface) {
+  const trimmed = (gradientCss || "").trim();
+  if (!trimmed) return "";
+  const state = parseGradientCss(trimmed);
+  if (state.stops.length === 0) return trimmed;
+  const isDark = targetPolarity === "dark";
+  const mappedStops = state.stops.map((stopRaw) => {
+    const rgba = parseCssColorToRgba(stopRaw.trim());
+    if (!rgba) return stopRaw;
+    const toHex = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+    const lch = hexToOklch(`#${toHex(rgba.r)}${toHex(rgba.g)}${toHex(rgba.b)}`);
+    if (!lch) return stopRaw;
+    const targetL = isDark ? lch.l > 0.65 ? clamp(1.08 - lch.l, 0.2, 0.36) : clamp(lch.l, 0.18, 0.38) : lch.l < 0.45 ? clamp(1.12 - lch.l, 0.84, 0.96) : clamp(lch.l, 0.86, 0.97);
+    const targetC = isDark ? Math.min(lch.c, 0.14) : Math.min(lch.c * 0.72, 0.08);
+    const shiftedH = applyBezoldHueShift(lch.h, targetL, lch.l);
+    const mappedHex = oklchToHex({ l: targetL, c: targetC, h: shiftedH });
+    if (rgba.a < 0.999) {
+      const outRgba = parseCssColorToRgba(mappedHex);
+      if (outRgba) {
+        const alpha = isDark ? rgba.a : Math.min(rgba.a * 0.85, 0.28);
+        return `rgba(${outRgba.r}, ${outRgba.g}, ${outRgba.b}, ${Number(alpha.toFixed(3))})`;
+      }
+    }
+    return mappedHex;
+  });
+  if (state.mode === "radial") {
+    return `radial-gradient(circle, ${mappedStops.join(", ")})`;
+  }
+  if (state.mode === "conic") {
+    return `conic-gradient(from ${state.angle}deg, ${mappedStops.join(", ")})`;
+  }
+  return `linear-gradient(${state.angle}deg, ${mappedStops.join(", ")})`;
+}
+function mapPaletteToPolarity(input, surface, options) {
+  var _a;
+  const targetWcag = (options == null ? void 0 : options.aaa) ? 7 : 4.6;
+  const isDark = surface.polarity === "dark";
+  const cacheKey = [
+    surface.polarity,
+    surface.bgPrimary,
+    targetWcag,
+    input.bg || "",
+    input.gradient || "",
+    input.border || "",
+    input.titleColor || "",
+    input.iconColor || "",
+    input.text || "",
+    input.link || "",
+    input.neon || ""
+  ].join("\0");
+  const cached = cacheGet(cacheKey);
+  if (cached) return cached;
+  const rawBg = (input.bg || "").trim();
+  const rawGrad = (input.gradient || "").trim();
+  const effectiveGrad = rawGrad || (rawBg && isCssGradient(rawBg) ? rawBg : "");
+  let nextBg = rawBg;
+  if (rawBg && !isCssGradient(rawBg)) {
+    const bgLch = resolveColorToOklch(rawBg);
+    if (bgLch) {
+      if (isDark && bgLch.l > 0.6) {
+        const targetL = clamp(1.12 - bgLch.l, 0.22, 0.36);
+        nextBg = oklchToHex({
+          l: targetL,
+          c: Math.min(bgLch.c, 0.12),
+          h: applyBezoldHueShift(bgLch.h, targetL, bgLch.l)
+        });
+      } else if (!isDark && bgLch.l < 0.48) {
+        const targetL = clamp(1.12 - bgLch.l, 0.86, 0.96);
+        nextBg = oklchToHex({
+          l: targetL,
+          c: Math.min(bgLch.c * 0.65, 0.08),
+          h: applyBezoldHueShift(bgLch.h, targetL, bgLch.l)
+        });
+      }
+    }
+  }
+  const nextGrad = effectiveGrad ? harmonizeGradient(effectiveGrad, surface.polarity, surface) : void 0;
+  const analysis = getEffectiveStops(
+    isCssGradient(nextBg) ? "" : nextBg,
+    nextGrad,
+    surface
+  );
+  const bgStops = analysis.stops;
+  let nextBorder = (input.border || "").trim();
+  if (nextBorder && nextBorder.toLowerCase() !== "none") {
+    const borderLch = resolveColorToOklch(nextBorder);
+    if (borderLch) {
+      const borderRatio = (_a = contrastRatio(nextBorder, analysis.meanBg)) != null ? _a : 2;
+      if (borderRatio < 1.55) {
+        const targetL = isDark ? clamp(borderLch.l + 0.24, 0.54, 0.72) : clamp(borderLch.l - 0.22, 0.42, 0.6);
+        nextBorder = oklchToHex({
+          l: targetL,
+          c: Math.min(borderLch.c, maxSrgbChroma(targetL, borderLch.h)),
+          h: applyBezoldHueShift(borderLch.h, targetL, borderLch.l)
+        });
+      }
+    }
+  }
+  const adaptRole = (raw, maxC, roleTarget) => {
+    const trimmed = (raw || "").trim();
+    if (!trimmed) return "";
+    const lch = resolveColorToOklch(trimmed);
+    if (!lch) return trimmed;
+    return solveForegroundOklch(lch, bgStops, isDark, roleTarget, maxC);
+  };
+  const nextText = adaptRole(input.text, 0.06, targetWcag);
+  const nextTitle = adaptRole(input.titleColor, 0.16, targetWcag);
+  const nextIcon = adaptRole(input.iconColor, 0.22, Math.max(3.6, Math.min(targetWcag, 4.6)));
+  let nextLink = adaptRole(input.link, 0.22, targetWcag);
+  if (nextLink && nextText) {
+    const linkOk = hexToOklch(nextLink);
+    const textOk = hexToOklch(nextText);
+    if (linkOk && textOk && deltaEOklch(linkOk, textOk) < 0.08) {
+      nextLink = solveForegroundOklch(
+        { l: linkOk.l, c: Math.max(linkOk.c, 0.12), h: normalizeHue(linkOk.h + 28) },
+        bgStops,
+        isDark,
+        targetWcag,
+        0.22
+      );
+    }
+  }
+  let nextNeon = (input.neon || "").trim() || void 0;
+  if (nextNeon && !isDark) {
+    const neonLch = resolveColorToOklch(nextNeon);
+    if (neonLch && neonLch.l > 0.72) {
+      const targetL = clamp(neonLch.l - 0.18, 0.45, 0.62);
+      nextNeon = oklchToHex({
+        l: targetL,
+        c: Math.min(neonLch.c * 0.85, maxSrgbChroma(targetL, neonLch.h)),
+        h: neonLch.h
+      });
+    }
+  }
+  const baseBgLch = resolveColorToOklch(nextBg || analysis.meanBg) || { l: isDark ? 0.24 : 0.94, c: 0.02, h: 255 };
+  const hoverBg = oklchToHex({
+    l: isDark ? clamp(baseBgLch.l + 0.04, 0, 1) : clamp(baseBgLch.l - 0.04, 0, 1),
+    c: baseBgLch.c,
+    h: baseBgLch.h
+  });
+  const focusRing = nextBorder && nextBorder !== "none" ? nextBorder : isDark ? "#818cf8" : "#4f46e5";
+  const result = {
+    bg: nextBg,
+    gradient: nextGrad,
+    border: nextBorder,
+    titleColor: nextTitle,
+    iconColor: nextIcon,
+    text: nextText,
+    link: nextLink,
+    neon: nextNeon,
+    hoverBg,
+    focusRing
+  };
+  cacheSet(cacheKey, result);
+  return result;
+}
+function auditContrast(input, surface, options) {
+  const analysis = getEffectiveStops(input.bg, input.gradient, surface);
+  const stops = analysis.stops;
+  const minReq = (options == null ? void 0 : options.aaa) ? 7 : 4.5;
+  let unsolvableGradientSpan = false;
+  if (analysis.isGradient && stops.length >= 2) {
+    const whiteWorst = Math.min(...stops.map((s) => {
+      var _a;
+      return (_a = contrastRatio("#ffffff", s)) != null ? _a : 0;
+    }));
+    const blackWorst = Math.min(...stops.map((s) => {
+      var _a;
+      return (_a = contrastRatio("#000000", s)) != null ? _a : 0;
+    }));
+    if (whiteWorst < 4.5 && blackWorst < 4.5) {
+      unsolvableGradientSpan = true;
+    }
+  }
+  const fields = [];
+  const evalField = (field, raw, floor) => {
+    const trimmed = (raw || "").trim();
+    if (!trimmed || field === "border" && trimmed.toLowerCase() === "none") return;
+    let worstWcag = Infinity;
+    let worstApca = Infinity;
+    const targetStops = field === "border" ? [surface.bgPrimary] : stops;
+    for (const s of targetStops) {
+      const w = contrastRatio(trimmed, s);
+      const a = apcaContrast(trimmed, s);
+      if (w !== null && w < worstWcag) worstWcag = w;
+      if (a !== null && Math.abs(a) < Math.abs(worstApca)) worstApca = a;
+    }
+    if (!Number.isFinite(worstWcag) || !Number.isFinite(worstApca)) {
+      fields.push({ field, wcag: 0, apca: 0, status: "na" });
+      return;
+    }
+    let status;
+    if (worstWcag >= 7) status = "aaa";
+    else if (worstWcag >= floor) status = "aa";
+    else status = "low";
+    fields.push({
+      field,
+      wcag: Number(worstWcag.toFixed(2)),
+      apca: Math.round(Math.abs(worstApca)),
+      status
+    });
+  };
+  evalField("text", input.text, minReq);
+  evalField("title", input.titleColor, minReq);
+  evalField("icon", input.iconColor, 3.5);
+  evalField("link", input.link, minReq);
+  evalField("border", input.border, 1.5);
+  const fgFields = fields.filter((f) => f.field !== "border" && f.status !== "na");
+  const wcagMin = fgFields.length > 0 ? Math.min(...fgFields.map((f) => f.wcag)) : 0;
+  const apcaMin = fgFields.length > 0 ? Math.min(...fgFields.map((f) => f.apca)) : 0;
+  const passing = fgFields.length > 0 && fgFields.every((f) => f.status !== "low") && !unsolvableGradientSpan;
+  return {
+    wcagMin,
+    apcaMin,
+    passing,
+    unsolvableGradientSpan,
+    isGradient: analysis.isGradient,
+    fields
+  };
+}
+function normalizeGradientStopsForContrast(gradientCss, surface) {
+  return harmonizeGradient(gradientCss, surface.polarity, surface);
+}
+function fixPaletteContrast(input, surface, options) {
+  const fixedGrad = input.gradient ? normalizeGradientStopsForContrast(input.gradient, surface) : void 0;
+  return mapPaletteToPolarity(
+    { ...input, gradient: fixedGrad },
+    surface,
+    { aaa: options == null ? void 0 : options.aaa }
+  );
+}
+
 // src/rendering/calloutDomApplier.ts
 var LIST_SELECTOR = "ul, ol, .dataview.list-view-ul, .dataview-result-list-ul";
 var MANAGED_CALLOUT_ATTRS = [
@@ -3524,7 +4552,7 @@ function applyListColumns(container, colCount) {
   }
 }
 function applyResolvedCalloutStyle(calloutEl, config, opts) {
-  var _a, _b, _c;
+  var _a, _b, _c, _d, _e, _f, _g, _h;
   for (let i = 0; i < MANAGED_CALLOUT_ATTRS.length; i++) {
     calloutEl.removeAttribute(MANAGED_CALLOUT_ATTRS[i]);
   }
@@ -3546,26 +4574,53 @@ function applyResolvedCalloutStyle(calloutEl, config, opts) {
     titleEl.setCssProps({ "--sc-text-border-color": "" });
   }
   let hasStyled = false;
-  if (config.bg) {
-    if (isCssGradient(config.bg)) {
-      cssProps["--sc-gradient"] = config.bg;
+  const ownerDoc = calloutEl.ownerDocument;
+  const isLightTheme = (opts == null ? void 0 : opts.themeSurface) ? opts.themeSurface.polarity === "light" : Boolean((_b = (_a = ownerDoc == null ? void 0 : ownerDoc.body) == null ? void 0 : _a.classList) == null ? void 0 : _b.contains("theme-light"));
+  const shouldAdapt = ((_c = opts == null ? void 0 : opts.autoAdaptPolarity) != null ? _c : true) && isLightTheme && Boolean(
+    config.bg || config.gradient || config.text || config.titleColor || config.iconColor || config.link || config.neon
+  );
+  const stdColors = (opts == null ? void 0 : opts.standardColors) || {};
+  const customColors = (opts == null ? void 0 : opts.customColors) || [];
+  const resolvedGrad = config.gradient ? resolveGradientCss(config.gradient, stdColors, customColors) || config.gradient : "";
+  const adapted = shouldAdapt ? mapPaletteToPolarity(
+    {
+      bg: config.bg ? resolveColor(config.bg, stdColors, customColors) : "",
+      gradient: resolvedGrad,
+      border: config.border && config.border !== "none" ? resolveColor(config.border, stdColors, customColors) : config.border,
+      titleColor: config.titleColor ? resolveColor(config.titleColor, stdColors, customColors) : "",
+      iconColor: config.iconColor ? resolveColor(config.iconColor, stdColors, customColors) : "",
+      text: config.text ? resolveColor(config.text, stdColors, customColors) : "",
+      link: config.link ? resolveColor(config.link, stdColors, customColors) : "",
+      neon: config.neon ? resolveColor(config.neon, stdColors, customColors) : ""
+    },
+    (opts == null ? void 0 : opts.themeSurface) || { polarity: "light", bgPrimary: "#ffffff", textNormal: "#222222" },
+    { aaa: (opts == null ? void 0 : opts.contrastTarget) === "aaa" }
+  ) : null;
+  const effBg = adapted ? adapted.bg : config.bg;
+  const effGrad = adapted ? adapted.gradient || "" : resolvedGrad;
+  const effText = adapted ? adapted.text : config.text;
+  const effTitle = adapted ? adapted.titleColor : config.titleColor;
+  const effIcon = adapted ? adapted.iconColor : config.iconColor;
+  const effLink = adapted ? adapted.link : config.link;
+  const effBorder = adapted ? adapted.border : config.border;
+  const effNeon = adapted ? adapted.neon || "" : config.neon;
+  if (effBg) {
+    if (isCssGradient(effBg)) {
+      cssProps["--sc-gradient"] = effBg;
       calloutEl.setAttribute("data-sc-gradient", "");
     } else {
-      cssProps["--sc-bg-color"] = createTransparentBg(config.bg, BG_TINT_OPACITY);
+      cssProps["--sc-bg-color"] = createTransparentBg(effBg, BG_TINT_OPACITY);
       calloutEl.setAttribute("data-sc-bg", "");
     }
     hasStyled = true;
   }
-  if (config.gradient) {
-    const grad = resolveGradientCss(config.gradient, opts == null ? void 0 : opts.standardColors, opts == null ? void 0 : opts.customColors);
-    if (grad) {
-      cssProps["--sc-gradient"] = grad;
-      calloutEl.setAttribute("data-sc-gradient", "");
-      hasStyled = true;
-    }
+  if (effGrad) {
+    cssProps["--sc-gradient"] = effGrad;
+    calloutEl.setAttribute("data-sc-gradient", "");
+    hasStyled = true;
   }
-  if (config.text) {
-    cssProps["--sc-text-color"] = config.text;
+  if (effText) {
+    cssProps["--sc-text-color"] = effText;
     calloutEl.setAttribute("data-sc-text", "");
     hasStyled = true;
   }
@@ -3573,26 +4628,26 @@ function applyResolvedCalloutStyle(calloutEl, config, opts) {
     applyTextBorder(contentEl, config.textBorder);
     hasStyled = true;
   }
-  if (config.link) {
-    cssProps["--link-color"] = config.link;
-    cssProps["--link-color-hover"] = config.link;
-    cssProps["--link-internal-color"] = config.link;
-    cssProps["--link-external-color"] = config.link;
-    cssProps["--sc-link-color"] = config.link;
-    calloutEl.setAttribute("data-link-color", config.link);
+  if (effLink) {
+    cssProps["--link-color"] = effLink;
+    cssProps["--link-color-hover"] = effLink;
+    cssProps["--link-internal-color"] = effLink;
+    cssProps["--link-external-color"] = effLink;
+    cssProps["--sc-link-color"] = effLink;
+    calloutEl.setAttribute("data-link-color", effLink);
     hasStyled = true;
   }
   if (config.linkBorder) {
     calloutEl.setAttribute("data-link-border", config.linkBorder);
     hasStyled = true;
   }
-  if (config.titleColor) {
-    cssProps["--sc-title-color"] = config.titleColor;
+  if (effTitle) {
+    cssProps["--sc-title-color"] = effTitle;
     calloutEl.setAttribute("data-sc-title-color", "");
     hasStyled = true;
   }
-  if (config.iconColor) {
-    cssProps["--sc-icon-color"] = config.iconColor;
+  if (effIcon) {
+    cssProps["--sc-icon-color"] = effIcon;
     calloutEl.setAttribute("data-sc-icon-color", "");
     hasStyled = true;
   }
@@ -3603,6 +4658,7 @@ function applyResolvedCalloutStyle(calloutEl, config, opts) {
   let iconEl = titleEl ? titleEl.querySelector(".callout-icon") : calloutEl.querySelector(".callout-icon");
   if (config.noIcon) {
     if (iconEl) {
+      (_d = opts == null ? void 0 : opts.releaseIcon) == null ? void 0 : _d.call(opts, iconEl);
       iconEl.addClass("sc-hidden");
       iconEl.removeClass("sc-has-animated-icon");
     }
@@ -3630,18 +4686,19 @@ function applyResolvedCalloutStyle(calloutEl, config, opts) {
         }
       }
     } else if (iconEl && iconEl.querySelector("svg[data-sc-applied]")) {
+      (_e = opts == null ? void 0 : opts.releaseIcon) == null ? void 0 : _e.call(opts, iconEl);
       const rawType = calloutEl.getAttribute("data-callout") || "note";
-      const fallbackIcon = ((_a = DEFAULT_STANDARD_STYLES[resolveCalloutType(rawType)]) == null ? void 0 : _a.icon) || "pencil";
+      const fallbackIcon = ((_f = DEFAULT_STANDARD_STYLES[resolveCalloutType(rawType)]) == null ? void 0 : _f.icon) || "pencil";
       renderNormalizedIcon(iconEl, fallbackIcon, { standardSizeClass: true });
     }
   }
-  if (config.border) {
-    if (config.border === "none") {
+  if (effBorder) {
+    if (effBorder === "none") {
       calloutEl.setAttribute("data-sc-no-border", "");
     } else {
       const style = config.borderStyle || "solid";
       const width = config.borderWidth ? toPx(config.borderWidth) : "1px";
-      cssProps["--sc-border"] = `${width} ${style} ${config.border}`;
+      cssProps["--sc-border"] = `${width} ${style} ${effBorder}`;
       calloutEl.setAttribute("data-sc-border", "");
     }
     hasStyled = true;
@@ -3661,13 +4718,13 @@ function applyResolvedCalloutStyle(calloutEl, config, opts) {
     calloutEl.setAttribute("data-sc-radius", "");
     hasStyled = true;
   }
-  if (config.neon) {
-    Object.assign(cssProps, neonStyles(config.neon));
+  if (effNeon) {
+    Object.assign(cssProps, neonStyles(effNeon));
     calloutEl.setAttribute("data-sc-neon", "");
-    (_b = calloutEl.closest(".cm-callout, .cm-embed-block")) == null ? void 0 : _b.setAttribute("data-sc-neon-host", "");
+    (_g = calloutEl.closest(".cm-callout, .cm-embed-block")) == null ? void 0 : _g.setAttribute("data-sc-neon-host", "");
     hasStyled = true;
   } else {
-    (_c = calloutEl.closest(".cm-callout, .cm-embed-block")) == null ? void 0 : _c.removeAttribute("data-sc-neon-host");
+    (_h = calloutEl.closest(".cm-callout, .cm-embed-block")) == null ? void 0 : _h.removeAttribute("data-sc-neon-host");
   }
   if (config.font && FONT_FAMILIES[config.font]) {
     const fontVal = FONT_FAMILIES[config.font];
@@ -3763,30 +4820,50 @@ var AnimatedIconController = class {
       if (existingObserver) {
         existingObserver.disconnect();
         this.activeObservers.delete(existingObserver);
-      }
-      let discTimerId = null;
-      const observer = new MutationObserver(() => {
-        if (discTimerId !== null) {
-          window.clearTimeout(discTimerId);
-          this.allPendingTimeouts.delete(discTimerId);
-        }
-        observer.disconnect();
-        this.activeObservers.delete(observer);
         this.iconResetObservers.delete(iconEl);
-        if (!this.applyResolvedIcon(iconEl, iconName)) {
-          this.schedulePendingIconRetry(iconEl, iconName);
+      }
+      const appliedKey = `${iconName}:${this.settings.continuousIconAnimation ? "loop" : "once"}`;
+      const iconRef = new WeakRef(iconEl);
+      let burstCount = 0;
+      let burstWindowStart = 0;
+      const observer = new MutationObserver(() => {
+        const targetEl = iconRef.deref();
+        if (!targetEl || !targetEl.isConnected) {
+          observer.disconnect();
+          this.activeObservers.delete(observer);
+          return;
+        }
+        const currentSvg = targetEl.querySelector("svg");
+        if (currentSvg && currentSvg.getAttribute("data-sc-applied") === appliedKey) {
+          return;
+        }
+        const now = Date.now();
+        if (now - burstWindowStart > 500) {
+          burstWindowStart = now;
+          burstCount = 0;
+        }
+        burstCount++;
+        if (burstCount > 5) {
+          observer.disconnect();
+          this.activeObservers.delete(observer);
+          this.iconResetObservers.delete(targetEl);
+          return;
+        }
+        if (!this.applyResolvedIcon(targetEl, iconName)) {
+          this.schedulePendingIconRetry(targetEl, iconName);
         }
       });
       this.iconResetObservers.set(iconEl, observer);
       this.activeObservers.add(observer);
       observer.observe(iconEl, { childList: true });
-      discTimerId = window.setTimeout(() => {
-        if (discTimerId !== null) this.allPendingTimeouts.delete(discTimerId);
-        observer.disconnect();
-        this.activeObservers.delete(observer);
-        this.iconResetObservers.delete(iconEl);
-      }, 150);
-      this.allPendingTimeouts.add(discTimerId);
+    }
+  }
+  releaseIconObserver(iconEl) {
+    const existingObserver = this.iconResetObservers.get(iconEl);
+    if (existingObserver) {
+      existingObserver.disconnect();
+      this.activeObservers.delete(existingObserver);
+      this.iconResetObservers.delete(iconEl);
     }
   }
   cleanup() {
@@ -3935,6 +5012,10 @@ var CalloutProcessor = class {
     this.recomputeIndices();
     this.processedElements = /* @__PURE__ */ new WeakMap();
   }
+  setThemeSurface(surface) {
+    this.themeSurface = surface;
+    this.processedElements = /* @__PURE__ */ new WeakMap();
+  }
   /**
    * Processes all existing callout elements inside a container (used on startup/layout ready).
    */
@@ -4038,7 +5119,11 @@ var CalloutProcessor = class {
         standardColors: this.settings.standardColors,
         customColors: this.settings.customColors,
         applyIcon: (iconEl, iconName) => this.forceApplyIcon(iconEl, iconName),
-        clearMetaAttr: !currentExtractedMeta
+        releaseIcon: (iconEl) => this.iconController.releaseIconObserver(iconEl),
+        clearMetaAttr: !currentExtractedMeta,
+        autoAdaptPolarity: this.settings.autoAdaptPolarity,
+        contrastTarget: this.settings.contrastTarget,
+        themeSurface: this.themeSurface
       });
       if (layoutParam) {
         const gridConfig = parseGridLayout(layoutParam);
@@ -4672,411 +5757,6 @@ var import_obsidian5 = require("obsidian");
 
 // src/ui/ColorControls.ts
 var import_obsidian3 = require("obsidian");
-
-// src/utils/colorMath.ts
-var GRADIENT_MIX_PRESETS = [
-  { name: "Dusk Iris", mode: "linear", angle: 135, stops: ["#4f46e5", "#9333ea"] },
-  { name: "Midnight Teal", mode: "linear", angle: 135, stops: ["#0f172a", "#0d9488"] },
-  { name: "Solaris", mode: "linear", angle: 135, stops: ["#f59e0b", "#e11d48"] },
-  { name: "Nordic Mist", mode: "linear", angle: 90, stops: ["#334155", "#475569", "#0ea5e9"] },
-  { name: "Aurora", mode: "linear", angle: 120, stops: ["#059669", "#06b6d4", "#6366f1"] },
-  { name: "Sakura Veil", mode: "radial", angle: 0, stops: ["#f472b6", "#c084fc", "#818cf8"] },
-  { name: "Espresso Gold", mode: "linear", angle: 135, stops: ["#292524", "#d97706"] },
-  { name: "Prismatic", mode: "linear", angle: 90, stops: ["#ec4899", "#8b5cf6", "#06b6d4", "#10b981"] }
-];
-var EXTRA_STOP_CYCLE = [
-  "#ff6b6b",
-  "#f59e0b",
-  "#10b981",
-  "#06b6d4",
-  "#a855f7",
-  "#ec4899"
-];
-function hexToHsv(hex) {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return { h: 217, s: 73, v: 100 };
-  const r = parseInt(clean.slice(0, 2), 16) / 255;
-  const g = parseInt(clean.slice(2, 4), 16) / 255;
-  const b = parseInt(clean.slice(4, 6), 16) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  let h = 0;
-  if (d !== 0) {
-    if (max === r) h = (g - b) / d % 6;
-    else if (max === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
-    h *= 60;
-    if (h < 0) h += 360;
-  }
-  const s = max === 0 ? 0 : d / max * 100;
-  const v = max * 100;
-  return { h: Math.round(h), s: Math.round(s), v: Math.round(v) };
-}
-function hsvToHex(h, s, v) {
-  const sNorm = Math.max(0, Math.min(100, s)) / 100;
-  const vNorm = Math.max(0, Math.min(100, v)) / 100;
-  const c = vNorm * sNorm;
-  const x = c * (1 - Math.abs(h / 60 % 2 - 1));
-  const m = vNorm - c;
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  if (h < 60) {
-    r = c;
-    g = x;
-  } else if (h < 120) {
-    r = x;
-    g = c;
-  } else if (h < 180) {
-    g = c;
-    b = x;
-  } else if (h < 240) {
-    g = x;
-    b = c;
-  } else if (h < 300) {
-    r = x;
-    b = c;
-  } else {
-    r = c;
-    b = x;
-  }
-  const toHex = (n) => Math.round((n + m) * 255).toString(16).padStart(2, "0");
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-}
-function parseHexColor(raw) {
-  const match = /^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.exec((raw || "").trim());
-  if (!match) return null;
-  const hex = match[1];
-  if (hex.length === 3) {
-    return {
-      r: parseInt(hex[0] + hex[0], 16),
-      g: parseInt(hex[1] + hex[1], 16),
-      b: parseInt(hex[2] + hex[2], 16)
-    };
-  }
-  return {
-    r: parseInt(hex.slice(0, 2), 16),
-    g: parseInt(hex.slice(2, 4), 16),
-    b: parseInt(hex.slice(4, 6), 16)
-  };
-}
-function clampByte(n) {
-  return Math.max(0, Math.min(255, Math.round(n)));
-}
-function rgbToHex(rgb) {
-  const toHex = (v) => clampByte(v).toString(16).padStart(2, "0");
-  return `#${toHex(rgb.r)}${toHex(rgb.g)}${toHex(rgb.b)}`;
-}
-function parseCssColorToRgba(raw) {
-  const trimmed = (raw || "").trim();
-  if (!trimmed) return null;
-  const hexRgb = parseHexColor(trimmed);
-  if (hexRgb) return { ...hexRgb, a: 1 };
-  const hex8 = /^#?([0-9a-fA-F]{8})$/.exec(trimmed);
-  if (hex8) {
-    const h = hex8[1];
-    return {
-      r: parseInt(h.slice(0, 2), 16),
-      g: parseInt(h.slice(2, 4), 16),
-      b: parseInt(h.slice(4, 6), 16),
-      a: Math.max(0, Math.min(1, parseInt(h.slice(6, 8), 16) / 255))
-    };
-  }
-  const rgbaMatch = /^rgba?\(\s*([^)]+)\s*\)$/i.exec(trimmed);
-  if (!rgbaMatch) return null;
-  const inner = rgbaMatch[1].trim();
-  let channels;
-  let alphaRaw;
-  if (inner.includes(",")) {
-    const parts = inner.split(",").map((p) => p.trim());
-    if (parts.length < 3 || parts.length > 4) return null;
-    channels = parts.slice(0, 3);
-    alphaRaw = parts[3];
-  } else {
-    const slashParts = inner.split("/").map((p) => p.trim());
-    if (slashParts.length > 2) return null;
-    channels = slashParts[0].split(/\s+/).filter(Boolean);
-    if (channels.length !== 3) return null;
-    alphaRaw = slashParts[1];
-  }
-  const parseChannel = (token) => {
-    if (token.endsWith("%")) {
-      const pct = parseFloat(token.slice(0, -1));
-      return Number.isFinite(pct) ? clampByte(pct / 100 * 255) : null;
-    }
-    const val = parseFloat(token);
-    return Number.isFinite(val) ? clampByte(val) : null;
-  };
-  const r = parseChannel(channels[0]);
-  const g = parseChannel(channels[1]);
-  const b = parseChannel(channels[2]);
-  if (r === null || g === null || b === null) return null;
-  let a = 1;
-  if (alphaRaw !== void 0) {
-    if (alphaRaw.endsWith("%")) {
-      const pct = parseFloat(alphaRaw.slice(0, -1));
-      if (!Number.isFinite(pct)) return null;
-      a = Math.max(0, Math.min(1, pct / 100));
-    } else {
-      const num = parseFloat(alphaRaw);
-      if (!Number.isFinite(num)) return null;
-      a = Math.max(0, Math.min(1, num));
-    }
-  }
-  return { r, g, b, a };
-}
-function toRgb(color) {
-  if (typeof color !== "string") return color;
-  const rgba = parseCssColorToRgba(color);
-  return rgba ? { r: rgba.r, g: rgba.g, b: rgba.b } : null;
-}
-function relativeLuminance(color) {
-  const rgb = toRgb(color);
-  if (!rgb) return 0;
-  const toLinear = (channel) => {
-    const srgb = Math.max(0, Math.min(255, channel)) / 255;
-    return srgb <= 0.03928 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
-}
-function contrastRatio(fg, bg) {
-  const fgRgb = toRgb(fg);
-  const bgRgb = toRgb(bg);
-  if (!fgRgb || !bgRgb) return null;
-  const l1 = relativeLuminance(fgRgb);
-  const l2 = relativeLuminance(bgRgb);
-  const lighter = Math.max(l1, l2);
-  const darker = Math.min(l1, l2);
-  return (lighter + 0.05) / (darker + 0.05);
-}
-function pickReadableTextColor(bg) {
-  const darkRatio = contrastRatio("#0f172a", bg);
-  const lightRatio = contrastRatio("#f8fafc", bg);
-  if (darkRatio === null && lightRatio === null) return "#f8fafc";
-  return (darkRatio != null ? darkRatio : 0) >= (lightRatio != null ? lightRatio : 0) ? "#0f172a" : "#f8fafc";
-}
-function rgbToHsl(rgb) {
-  const r = rgb.r / 255;
-  const g = rgb.g / 255;
-  const b = rgb.b / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) return { h: 0, s: 0, l };
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  let h;
-  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
-  else if (max === g) h = (b - r) / d + 2;
-  else h = (r - g) / d + 4;
-  return { h: h / 6, s, l };
-}
-function hslToRgb(h, s, l) {
-  if (s === 0) {
-    const v = Math.round(l * 255);
-    return { r: v, g: v, b: v };
-  }
-  const hue2rgb = (p2, q2, t) => {
-    let tt = t;
-    if (tt < 0) tt += 1;
-    if (tt > 1) tt -= 1;
-    if (tt < 1 / 6) return p2 + (q2 - p2) * 6 * tt;
-    if (tt < 1 / 2) return q2;
-    if (tt < 2 / 3) return p2 + (q2 - p2) * (2 / 3 - tt) * 6;
-    return p2;
-  };
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  return {
-    r: Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
-    g: Math.round(hue2rgb(p, q, h) * 255),
-    b: Math.round(hue2rgb(p, q, h - 1 / 3) * 255)
-  };
-}
-function searchLightnessForContrast(h, s, startL, goLighter, bgRgb, targetRatio) {
-  var _a, _b;
-  let low = goLighter ? startL : 0;
-  let high = goLighter ? 1 : startL;
-  let bestHex = rgbToHex(hslToRgb(h, s, goLighter ? 1 : 0));
-  let bestRatio = (_a = contrastRatio(bestHex, bgRgb)) != null ? _a : 0;
-  for (let i = 0; i < 16; i++) {
-    const mid = (low + high) / 2;
-    const candidateRgb = hslToRgb(h, s, mid);
-    const candidateRatio = (_b = contrastRatio(candidateRgb, bgRgb)) != null ? _b : 0;
-    if (candidateRatio >= targetRatio) {
-      bestHex = rgbToHex(candidateRgb);
-      bestRatio = candidateRatio;
-      if (goLighter) high = mid;
-      else low = mid;
-    } else {
-      if (goLighter) low = mid;
-      else high = mid;
-    }
-  }
-  return { hex: bestHex, ratio: bestRatio };
-}
-function adjustColorForContrast(fg, bg, targetRatio = 4.6) {
-  var _a, _b;
-  const bgRgb = typeof bg === "string" ? parseHexColor(bg) : bg;
-  if (!bgRgb) return pickReadableTextColor(bg);
-  const fgRgb = parseHexColor(fg);
-  if (!fgRgb) return pickReadableTextColor(bgRgb);
-  const currentRatio = contrastRatio(fgRgb, bgRgb);
-  if (currentRatio !== null && currentRatio >= targetRatio) {
-    return rgbToHex(fgRgb);
-  }
-  const { h, s, l } = rgbToHsl(fgRgb);
-  const lighterEdge = (_a = contrastRatio(hslToRgb(h, s, 1), bgRgb)) != null ? _a : 0;
-  const darkerEdge = (_b = contrastRatio(hslToRgb(h, s, 0), bgRgb)) != null ? _b : 0;
-  const primaryLighter = lighterEdge >= darkerEdge;
-  const first = searchLightnessForContrast(h, s, l, primaryLighter, bgRgb, targetRatio);
-  if (first.ratio >= targetRatio) return first.hex;
-  const second = searchLightnessForContrast(h, s, l, !primaryLighter, bgRgb, targetRatio);
-  if (second.ratio >= targetRatio) return second.hex;
-  return pickReadableTextColor(bgRgb);
-}
-function blendOverSurface(fg, surface) {
-  const inv = 1 - fg.a;
-  return {
-    r: Math.round(fg.r * fg.a + surface.r * inv),
-    g: Math.round(fg.g * fg.a + surface.g * inv),
-    b: Math.round(fg.b * fg.a + surface.b * inv)
-  };
-}
-function estimateEffectiveBg(bg, gradient, themeIsDark, standardColors = {}, customColors = []) {
-  const surface = themeIsDark ? { r: 30, g: 30, b: 30 } : { r: 255, g: 255, b: 255 };
-  const trimmedGradient = (gradient || "").trim();
-  const trimmedBg = (bg || "").trim();
-  const effectiveGradient = trimmedGradient || (trimmedBg && isCssGradient(trimmedBg) ? trimmedBg : "");
-  if (effectiveGradient) {
-    const state = parseGradientCss(effectiveGradient);
-    if (state.stops.length === 0) return null;
-    let sumR = 0;
-    let sumG = 0;
-    let sumB = 0;
-    for (let i = 0; i < state.stops.length; i++) {
-      const resolvedStop = resolveColor(state.stops[i], standardColors, customColors);
-      const parsedStop = parseCssColorToRgba(resolvedStop);
-      if (!parsedStop) return null;
-      const blended = blendOverSurface(parsedStop, surface);
-      sumR += blended.r;
-      sumG += blended.g;
-      sumB += blended.b;
-    }
-    const count = state.stops.length;
-    return rgbToHex({
-      r: sumR / count,
-      g: sumG / count,
-      b: sumB / count
-    });
-  }
-  if (!trimmedBg) return null;
-  const resolvedBg = resolveColor(trimmedBg, standardColors, customColors);
-  const parsedBg = parseCssColorToRgba(resolvedBg);
-  if (!parsedBg) return null;
-  const tintAlpha = BG_TINT_OPACITY / 100 * parsedBg.a;
-  return rgbToHex(blendOverSurface({ r: parsedBg.r, g: parsedBg.g, b: parsedBg.b, a: tintAlpha }, surface));
-}
-function resolveStopColor(raw, paletteOrStd, customColors = []) {
-  const trimmed = (raw || "").trim();
-  if (!trimmed) return "";
-  if (Array.isArray(paletteOrStd)) {
-    const match = paletteOrStd.find((p) => p.name.toLowerCase() === trimmed.toLowerCase());
-    return (match == null ? void 0 : match.color) || (match == null ? void 0 : match.hex) || trimmed;
-  }
-  if (paletteOrStd) {
-    return resolveColor(trimmed, paletteOrStd, customColors);
-  }
-  return trimmed;
-}
-function parseGradientCss(raw) {
-  const trimmed = (raw || "").trim();
-  if (!trimmed) {
-    return { mode: "linear", angle: 90, stops: ["#667eea", "#764ba2"] };
-  }
-  if (isCssGradient(trimmed)) {
-    const openIdx = trimmed.indexOf("(");
-    const closeIdx = trimmed.lastIndexOf(")");
-    const fnName = trimmed.slice(0, openIdx).toLowerCase();
-    const inner = closeIdx > openIdx ? trimmed.slice(openIdx + 1, closeIdx) : "";
-    const args = smartSplit(inner).map((s) => s.trim()).filter(Boolean);
-    let mode = "linear";
-    let angle = 90;
-    let stopStartIdx = 0;
-    if (fnName.includes("radial")) {
-      mode = "radial";
-      angle = 0;
-      if (args[0] && /\b(circle|ellipse|closest|farthest|at)\b/i.test(args[0])) {
-        stopStartIdx = 1;
-      }
-    } else if (fnName.includes("conic")) {
-      mode = "conic";
-      angle = 0;
-      if (args[0]) {
-        const degMatch = args[0].match(/(-?\d+(?:\.\d+)?)deg/i);
-        if (degMatch) {
-          angle = Math.round(parseFloat(degMatch[1])) % 360;
-          if (angle < 0) angle += 360;
-          stopStartIdx = 1;
-        } else if (/^(from|at)\b/i.test(args[0])) {
-          stopStartIdx = 1;
-        }
-      }
-    } else if (args[0]) {
-      const first = args[0].toLowerCase();
-      const degMatch = first.match(/^(-?\d+(?:\.\d+)?)deg$/);
-      if (degMatch) {
-        angle = Math.round(parseFloat(degMatch[1])) % 360;
-        if (angle < 0) angle += 360;
-        stopStartIdx = 1;
-      } else if (first === "to right") {
-        angle = 90;
-        stopStartIdx = 1;
-      } else if (first === "to bottom") {
-        angle = 180;
-        stopStartIdx = 1;
-      } else if (first === "to bottom right") {
-        angle = 135;
-        stopStartIdx = 1;
-      } else if (first === "to top right") {
-        angle = 45;
-        stopStartIdx = 1;
-      } else if (first.startsWith("to ")) {
-        stopStartIdx = 1;
-      }
-    }
-    const stops = args.slice(stopStartIdx).map((s) => s.replace(/\s+\d+%$/, "").trim()).filter(Boolean);
-    if (stops.length >= 2) {
-      return { mode, angle, stops };
-    }
-    return { mode, angle, stops: ["#667eea", "#764ba2"] };
-  }
-  const parts = trimmed.split("-").map((s) => s.trim()).filter(Boolean);
-  if (parts.length >= 2) {
-    return { mode: "linear", angle: 90, stops: parts };
-  }
-  return { mode: "linear", angle: 90, stops: [trimmed || "#667eea", "#764ba2"] };
-}
-function composeGradientCss(state, paletteOrStd, customColors = []) {
-  const resolvedStops = state.stops.map((s) => resolveStopColor(s, paletteOrStd, customColors) || "#667eea");
-  if (state.mode === "radial") {
-    return `radial-gradient(circle, ${resolvedStops.join(", ")})`;
-  }
-  if (state.mode === "conic") {
-    return `conic-gradient(from ${state.angle}deg, ${resolvedStops.join(", ")})`;
-  }
-  return `linear-gradient(${state.angle}deg, ${resolvedStops.join(", ")})`;
-}
-function serializeGradientValue(state, paletteOrStd, customColors = []) {
-  const canShorthand = state.mode === "linear" && state.angle === 90 && state.stops.length === 2 && state.stops.every((s) => s.trim() && !/[-,\s()]/.test(s.trim()));
-  if (canShorthand) {
-    return `${state.stops[0].trim()}-${state.stops[1].trim()}`;
-  }
-  return composeGradientCss(state, paletteOrStd, customColors);
-}
-
-// src/ui/ColorControls.ts
 var BENTO_COLOR_SPECS = [
   { key: "bgColor", label: "Background Tint", defaultColor: "#448aff" },
   { key: "borderColor", label: "Border Color", defaultColor: "#448aff" },
@@ -5565,9 +6245,31 @@ var ColorControls = class {
    */
   renderColorsSection(colorsCard, draft, settings, onChange) {
     const paletteEntries = buildPaletteEntries(settings);
+    const harmonyHost = colorsCard.createDiv({ cls: "sc-harmony-bar" });
     const colorsGrid = colorsCard.createDiv({ cls: "sc-color-grid-4" });
     const sharedBoardHost = colorsCard.createDiv({ cls: "sc-color-board-host sc-color-board-drawer" });
     const rowHandles = /* @__PURE__ */ new Map();
+    const applyGeneratedPalette = (next) => {
+      var _a, _b, _c, _d, _e, _f, _g;
+      draft.bgColor = next.bg;
+      draft.borderColor = next.border;
+      draft.titleColor = next.titleColor;
+      draft.iconColor = next.iconColor;
+      draft.textColor = next.text;
+      draft.linkColor = next.link;
+      draft.gradient = next.gradient || "";
+      draft.neon = next.neon || "";
+      (_a = rowHandles.get("bgColor")) == null ? void 0 : _a.setValue(draft.bgColor);
+      (_b = rowHandles.get("borderColor")) == null ? void 0 : _b.setValue(draft.borderColor);
+      (_c = rowHandles.get("titleColor")) == null ? void 0 : _c.setValue(draft.titleColor);
+      (_d = rowHandles.get("iconColor")) == null ? void 0 : _d.setValue(draft.iconColor);
+      (_e = rowHandles.get("textColor")) == null ? void 0 : _e.setValue(draft.textColor);
+      (_f = rowHandles.get("linkColor")) == null ? void 0 : _f.setValue(draft.linkColor);
+      (_g = rowHandles.get("neon")) == null ? void 0 : _g.setValue(draft.neon);
+      onChange();
+      refreshContrast();
+    };
+    this.mountHarmonyGeneratorBar(harmonyHost, draft, settings, applyGeneratedPalette);
     const headEl = colorsCard.querySelector(".sc-bento-card-head");
     const refreshContrast = headEl ? this.mountContrastGuard(headEl, draft, settings, (nextColors) => {
       var _a, _b, _c, _d;
@@ -5580,6 +6282,9 @@ var ColorControls = class {
       if (nextColors.iconColor !== void 0) {
         draft.iconColor = nextColors.iconColor;
         (_d = rowHandles.get("iconColor")) == null ? void 0 : _d.setValue(nextColors.iconColor);
+      }
+      if (nextColors.gradient !== void 0) {
+        draft.gradient = nextColors.gradient;
       }
       onChange();
       refreshContrast();
@@ -5614,112 +6319,165 @@ var ColorControls = class {
     }
     refreshContrast();
   }
+  mountHarmonyGeneratorBar(host, draft, settings, onApply) {
+    const seedWrap = host.createDiv({ cls: "sc-harmony-seed-wrap" });
+    seedWrap.createSpan({ cls: "sc-harmony-label", text: "Theme" });
+    const seedInput = seedWrap.createEl("input", {
+      type: "color",
+      cls: "sc-harmony-seed",
+      title: "Seed hue for harmony palette generation"
+    });
+    const initialSeed = resolveColor(
+      draft.borderColor || draft.bgColor || "#6366f1",
+      settings.standardColors || {},
+      settings.customColors || []
+    );
+    seedInput.value = /^#[0-9a-fA-F]{6}$/.test(initialSeed) ? initialSeed : "#6366f1";
+    const modeSelect = host.createEl("select", { cls: "sc-harmony-select", title: "Color harmony algorithm" });
+    const modes = [
+      ["analogous", "Analogous"],
+      ["monochromatic", "Mono"],
+      ["complementary", "Complementary"],
+      ["split-complementary", "Split"],
+      ["triadic", "Triadic"],
+      ["tetradic", "Tetradic"]
+    ];
+    for (const [val, label] of modes) {
+      modeSelect.createEl("option", { value: val, text: label });
+    }
+    const moodSelect = host.createEl("select", { cls: "sc-harmony-select", title: "Aesthetic mood profile" });
+    const moods = [
+      ["editorial", "Editorial"],
+      ["vivid", "Vivid"],
+      ["pastel", "Pastel"],
+      ["neon", "Neon"],
+      ["high-contrast", "AAA Crisp"]
+    ];
+    for (const [val, label] of moods) {
+      moodSelect.createEl("option", { value: val, text: label });
+    }
+    moodSelect.value = settings.defaultHarmonyMood || "editorial";
+    const runGenerate = (seedHex) => {
+      const doc = host.ownerDocument;
+      const isLight = doc.body.classList.contains("theme-light");
+      const palette = generatePalette(seedHex, {
+        mode: modeSelect.value,
+        mood: moodSelect.value,
+        polarity: isLight ? "light" : "dark",
+        aaa: settings.contrastTarget === "aaa"
+      });
+      onApply(palette);
+    };
+    const genBtn = host.createEl("button", {
+      type: "button",
+      cls: "sc-harmony-btn is-primary",
+      title: "Generate cohesive OKLCH palette from seed color"
+    });
+    const genIc = genBtn.createSpan({ cls: "sc-btn-ic" });
+    (0, import_obsidian3.setIcon)(genIc, "sparkles");
+    genBtn.createSpan({ text: "Generate" });
+    genBtn.onclick = () => runGenerate(seedInput.value);
+    const surpriseBtn = host.createEl("button", {
+      type: "button",
+      cls: "sc-harmony-btn",
+      title: "Rotate seed hue by golden angle (137.5\xB0)"
+    });
+    const surIc = surpriseBtn.createSpan({ cls: "sc-btn-ic" });
+    (0, import_obsidian3.setIcon)(surIc, "shuffle");
+    surpriseBtn.onclick = () => {
+      const current = hexToOklch(seedInput.value) || { l: 0.62, c: 0.16, h: 255 };
+      const nextHex = oklchToHex({ l: 0.62, c: Math.max(0.14, current.c), h: normalizeHue(current.h + 137.508) });
+      seedInput.value = nextHex;
+      runGenerate(nextHex);
+    };
+  }
   mountContrastGuard(cardHead, draft, settings, onAutoFix) {
     const bar = cardHead.createDiv({ cls: "sc-contrast-bar" });
     const badge = bar.createSpan({ cls: "sc-contrast-badge is-na", text: "N/A" });
     const fixBtn = bar.createEl("button", {
       type: "button",
       cls: "sc-contrast-fix-btn sc-hidden",
-      title: "Adjust text, title, and link colors for WCAG AA readability"
+      title: "Adjust failing colors (and extreme gradient stops) while preserving hues"
     });
     const fixIc = fixBtn.createSpan({ cls: "sc-btn-ic" });
     (0, import_obsidian3.setIcon)(fixIc, "wand-2");
     fixBtn.createSpan({ text: "Auto contrast" });
-    let latestEffectiveBg = null;
+    const getSurface = () => {
+      var _a, _b, _c;
+      const doc = cardHead.ownerDocument;
+      const isLight = doc.body.classList.contains("theme-light");
+      const cs = (_a = doc.defaultView) == null ? void 0 : _a.getComputedStyle(doc.body);
+      const bgPrimary = ((_b = cs == null ? void 0 : cs.getPropertyValue("--background-primary")) == null ? void 0 : _b.trim()) || (isLight ? "#ffffff" : "#1e1e1e");
+      const textNormal = ((_c = cs == null ? void 0 : cs.getPropertyValue("--text-normal")) == null ? void 0 : _c.trim()) || (isLight ? "#222222" : "#dadada");
+      return { polarity: isLight ? "light" : "dark", bgPrimary, textNormal };
+    };
     fixBtn.onclick = () => {
-      const effectiveBg = latestEffectiveBg;
-      if (!effectiveBg) return;
+      const surface = getSurface();
       const stdColors = settings.standardColors || {};
       const customColors = settings.customColors || [];
-      const fallbackReadable = pickReadableTextColor(effectiveBg);
-      const fallbackLink = fallbackReadable === "#0f172a" ? "#1d4ed8" : "#93c5fd";
-      const fixField = (raw, fallback) => {
-        const trimmed = (raw || "").trim();
-        if (!trimmed) return fallback;
-        const resolved = resolveColor(trimmed, stdColors, customColors);
-        const ratio = contrastRatio(resolved, effectiveBg);
-        if (ratio !== null && ratio >= 4.5) return trimmed;
-        return adjustColorForContrast(resolved, effectiveBg, 4.6);
-      };
-      const nextText = fixField(draft.textColor, fallbackReadable);
-      const nextTitle = fixField(draft.titleColor, fallbackReadable);
-      const nextLink = fixField(draft.linkColor, fallbackLink);
-      const nextIcon = (draft.iconColor || "").trim() ? fixField(draft.iconColor, fallbackReadable) : void 0;
+      const res = (raw) => (raw || "").trim() ? resolveColor((raw || "").trim(), stdColors, customColors) : "";
+      const fixed = fixPaletteContrast(
+        {
+          bg: res(draft.bgColor),
+          gradient: (draft.gradient || "").trim(),
+          border: res(draft.borderColor),
+          titleColor: res(draft.titleColor) || (surface.polarity === "dark" ? "#f1f5f9" : "#0f172a"),
+          iconColor: res(draft.iconColor),
+          text: res(draft.textColor) || (surface.polarity === "dark" ? "#e2e8f0" : "#1e293b"),
+          link: res(draft.linkColor) || (surface.polarity === "dark" ? "#93c5fd" : "#1d4ed8")
+        },
+        surface,
+        { aaa: settings.contrastTarget === "aaa" }
+      );
       onAutoFix({
-        textColor: nextText,
-        titleColor: nextTitle,
-        linkColor: nextLink,
-        iconColor: nextIcon
+        textColor: fixed.text,
+        titleColor: fixed.titleColor,
+        linkColor: fixed.link,
+        iconColor: (draft.iconColor || "").trim() ? fixed.iconColor : void 0,
+        gradient: (draft.gradient || "").trim() && fixed.gradient ? fixed.gradient : void 0
       });
     };
     const update = () => {
-      const doc = cardHead.ownerDocument;
-      const themeIsDark = doc.body.classList.contains("theme-dark");
+      const surface = getSurface();
       const stdColors = settings.standardColors || {};
       const customColors = settings.customColors || [];
-      latestEffectiveBg = estimateEffectiveBg(
-        draft.bgColor,
-        draft.gradient,
-        themeIsDark,
-        stdColors,
-        customColors
+      const res = (raw) => (raw || "").trim() ? resolveColor((raw || "").trim(), stdColors, customColors) : "";
+      const report = auditContrast(
+        {
+          bg: res(draft.bgColor),
+          gradient: (draft.gradient || "").trim(),
+          border: res(draft.borderColor),
+          titleColor: res(draft.titleColor),
+          iconColor: res(draft.iconColor),
+          text: res(draft.textColor) || surface.textNormal,
+          link: res(draft.linkColor)
+        },
+        surface,
+        { aaa: settings.contrastTarget === "aaa" }
       );
       badge.removeClass("is-pass", "is-warn", "is-na");
-      if (!latestEffectiveBg) {
+      const validFields = report.fields.filter((f) => f.status !== "na");
+      if (validFields.length === 0) {
         badge.addClass("is-na");
         badge.setText("N/A");
-        badge.setAttribute("title", "Contrast cannot be computed without a resolvable background color.");
+        badge.setAttribute("title", "Contrast cannot be computed without resolvable colors.");
         fixBtn.addClass("sc-hidden");
         return;
       }
-      const ratios = [];
-      const breakdown = [];
-      const fgFields = [
-        ["Text", (draft.textColor || "").trim()],
-        ["Title", (draft.titleColor || "").trim()],
-        ["Icon", (draft.iconColor || "").trim()],
-        ["Link", (draft.linkColor || "").trim()]
-      ];
-      for (const [label, fgRaw] of fgFields) {
-        if (!fgRaw) continue;
-        const resolvedFg = resolveColor(fgRaw, stdColors, customColors);
-        const r = contrastRatio(resolvedFg, latestEffectiveBg);
-        if (r !== null) {
-          ratios.push(r);
-          breakdown.push(`${label}: ${r.toFixed(1)}:1 (${r >= 4.5 ? "AA" : "Low"})`);
-        }
-      }
-      if (ratios.length === 0) {
-        if (fgFields.some(([, fgRaw]) => Boolean(fgRaw))) {
-          badge.addClass("is-na");
-          badge.setText("N/A");
-          badge.setAttribute("title", "Foreground uses an unresolvable CSS keyword or variable.");
-          fixBtn.removeClass("sc-hidden");
-          return;
-        }
-        const themeFallbackFg = themeIsDark ? "#dadada" : "#222222";
-        const fallbackRatio = contrastRatio(themeFallbackFg, latestEffectiveBg);
-        if (fallbackRatio === null) {
-          badge.addClass("is-na");
-          badge.setText("N/A");
-          fixBtn.addClass("sc-hidden");
-          return;
-        }
-        ratios.push(fallbackRatio);
-        breakdown.push(`Default text: ${fallbackRatio.toFixed(1)}:1 (${fallbackRatio >= 4.5 ? "AA" : "Low"})`);
-      }
-      const minRatio = Math.min(...ratios);
-      const formatted = minRatio.toFixed(1);
-      const detail = breakdown.join(" \xB7 ");
-      if (minRatio >= 4.5) {
+      const detail = validFields.map((f) => `${f.field[0].toUpperCase()}${f.field.slice(1)}: ${f.wcag.toFixed(1)}:1 / Lc ${f.apca} (${f.status.toUpperCase()})`).join(" \xB7 ");
+      const formatted = report.wcagMin.toFixed(1);
+      const lcText = `Lc ${report.apcaMin}`;
+      const gradNote = report.unsolvableGradientSpan ? " [Gradient span too wide \u2014 Auto contrast will normalize stops]" : report.isGradient ? " [Worst-case gradient stop]" : "";
+      if (report.passing) {
         badge.addClass("is-pass");
-        badge.setText(`AA ${formatted}:1`);
-        badge.setAttribute("title", `Passes WCAG AA 4.5:1 \u2014 ${detail}`);
+        const tier = report.wcagMin >= 7 ? "AAA" : "AA";
+        badge.setText(`${tier} ${formatted}:1 \xB7 ${lcText}`);
+        badge.setAttribute("title", `Passes WCAG ${tier} \u2014 ${detail}${gradNote}`);
         fixBtn.addClass("sc-hidden");
       } else {
         badge.addClass("is-warn");
-        badge.setText(`Low ${formatted}:1`);
-        badge.setAttribute("title", `Below WCAG AA 4.5:1 \u2014 ${detail}. Click Auto contrast to nudge hues for readability.`);
+        badge.setText(`Low ${formatted}:1 \xB7 ${lcText}`);
+        badge.setAttribute("title", `Below target contrast \u2014 ${detail}${gradNote}`);
         fixBtn.removeClass("sc-hidden");
       }
     };
@@ -11057,6 +11815,30 @@ var SpecialCallouts = class extends import_obsidian19.Plugin {
       }, 1e3);
       this.register(() => window.clearTimeout(changelogTimer));
     });
+    const sampleThemeSurface = () => {
+      var _a, _b, _c, _d, _e, _f, _g;
+      const isLight = (_c = (_b = (_a = activeDocument.body) == null ? void 0 : _a.classList) == null ? void 0 : _b.contains("theme-light")) != null ? _c : false;
+      const cs = (_d = activeDocument.defaultView) == null ? void 0 : _d.getComputedStyle(activeDocument.body);
+      const bgPrimary = ((_e = cs == null ? void 0 : cs.getPropertyValue("--background-primary")) == null ? void 0 : _e.trim()) || (isLight ? "#ffffff" : "#1e1e1e");
+      const textNormal = ((_f = cs == null ? void 0 : cs.getPropertyValue("--text-normal")) == null ? void 0 : _f.trim()) || (isLight ? "#222222" : "#dadada");
+      const accent = ((_g = cs == null ? void 0 : cs.getPropertyValue("--text-accent")) == null ? void 0 : _g.trim()) || void 0;
+      return { polarity: isLight ? "light" : "dark", bgPrimary, textNormal, accent };
+    };
+    let lastSurface = sampleThemeSurface();
+    this.processor.setThemeSurface(lastSurface);
+    let lastSurfaceKey = `${lastSurface.polarity}|${lastSurface.bgPrimary}|${lastSurface.textNormal}`;
+    this.registerEvent(
+      this.app.workspace.on("css-change", () => {
+        const nextSurface = sampleThemeSurface();
+        const nextKey = `${nextSurface.polarity}|${nextSurface.bgPrimary}|${nextSurface.textNormal}`;
+        if (nextKey === lastSurfaceKey) return;
+        lastSurface = nextSurface;
+        lastSurfaceKey = nextKey;
+        clearColorEngineCache();
+        this.processor.setThemeSurface(nextSurface);
+        this.processor.reprocessContainer(this.app.workspace.containerEl);
+      })
+    );
     let layoutSyncTimer = null;
     this.register(() => {
       if (layoutSyncTimer !== null) {
@@ -11210,6 +11992,7 @@ var SpecialCallouts = class extends import_obsidian19.Plugin {
     this.inlineEngine.cleanup();
     clearMetadataCache();
     clearUtilsCaches();
+    clearColorEngineCache();
     clearUiIconCache();
     clearIconPickerCache();
   }

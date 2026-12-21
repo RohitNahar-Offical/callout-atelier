@@ -1,10 +1,12 @@
 # Callout Atelier 1.1.1 — Release Notes
 
-## ✨ Version 1.1.1 (Architecture Overhaul, Quick Switcher & Contrast Guard)
-- **Quick Callout Switcher & Editor Commands**: Added `QuickCalloutModal` (`FuzzySuggestModal`) for instant switching/insertion across standard types, custom styles, inline pills, and layouts, plus `toggle-callout-fold`, `wrap-selection-callout`, and live command lifecycle cleanup.
-- **Prose-Safe Metadata Autocomplete**: Added `(` metadata key/value autocomplete in `CalloutEditorSuggest`, guarded against prose parentheses and inline code spans.
-- **Studio WCAG Contrast Guard & Copy Markdown**: Added live WCAG contrast badge (`AA` / `Low` / `N/A`) with 1-click **Auto contrast**, **Copy Markdown** buttons in Studio modals and preset cards, and 6-field `StandardStyleEditorModal` + validated Merge/Replace JSON import.
-- **Single-Pass Style Engine & CSS Purge**: Simplified `styles.css` (-37.9% lines) and refactored Studio/Settings modals into modular, unit-testable components while preserving v1.1.0 Markdown syntax and `data.json` compatibility.
+## ✨ Version 1.1.1 (Architecture Overhaul, Smart Contrast & Compatibility)
+- **Multi-Callout Dashboard Rendering Fixes**: Enabled named dashboard layouts (e.g. `> [!multi-callout] (studio-workspace)`) in `CalloutProcessor`, added case-insensitive custom layout matching, `DEFAULT_SETTINGS.customLayouts` fallback, stale `.sc-area-child` cleanup on removal, and fixed Live Preview bottom clipping and stray scrollbars so Reading View and Live Preview match.
+- **Hue-Preserving WCAG Contrast Guard & Auto Contrast**: Live contrast badge (`AA` / `Low` / `N/A`) with per-field tooltip breakdown for **Text**, **Title**, **Icon**, and **Link**. **Auto contrast** now adjusts lightness while preserving your chosen hue/saturation (only touching failing fields) and syncs the open HSV color picker thumb and hue slider in real time.
+- **Callout Studio Coexistence & Live Discovery**: Added scoped `[data-sc-*]` `!important` rules in `styles.css`, `Prec.highest` for Live Preview inline pills, and post-processor priority `-100` for Reading View so Callout Atelier works alongside Callout Studio. Added live, read-only Callout Studio type discovery in `>[!` / `[!` autocomplete and the Quick Callout Switcher.
+- **Quick Callout Switcher & Editor Commands**: Added `QuickCalloutModal` (`FuzzySuggestModal`), `toggle-callout-fold`, `wrap-selection-callout`, prose-safe `(` metadata autocomplete, and live command lifecycle cleanup via `refreshStyleCommands()`.
+- **Settings & UX Polish**: Renamed context menu to **Callout Atelier (Create / Edit)...** and command palette entry to **Create / Edit Callout (Single & Multi)...**, removed Copy Markdown buttons from Settings preset cards and stacked card footers to prevent name truncation, switched animated UI icons to replay on **click** only, and added validated Merge/Replace JSON import + 6-field `StandardStyleEditorModal`.
+- **Single-Pass Style Engine & Modular Refactor**: Simplified `styles.css` (-37.9% lines) and refactored core/modal/settings code into modular, unit-testable components while preserving v1.1.0 Markdown syntax and `data.json` compatibility.
 
 ---
 

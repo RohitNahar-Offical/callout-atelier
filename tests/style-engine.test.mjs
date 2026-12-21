@@ -191,7 +191,10 @@ describe('Quoted-line Inline Pill fix (InlineCalloutEngine & InlineCalloutParser
 
         const { InlineCalloutEngine } = await loadModuleWithStubs('src/rendering/InlineCalloutEngine.ts', {
             obsidian: createObsidianStub(),
-            '@codemirror/state': { RangeSetBuilder: MockRangeSetBuilder },
+            '@codemirror/state': {
+                Prec: { highest: (ext) => ext },
+                RangeSetBuilder: MockRangeSetBuilder
+            },
             '@codemirror/view': {
                 Decoration: MockDecoration,
                 EditorView: class EditorView {},

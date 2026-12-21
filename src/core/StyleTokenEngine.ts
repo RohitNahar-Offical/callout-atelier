@@ -42,6 +42,7 @@ const TOKEN_CACHE_MAX = 200;
 export class StyleTokenEngine {
     private customStylesByKey = new Map<string, CalloutStyle>();
     private inlinePresetsByKey = new Map<string, CalloutStyle>();
+    private customLayoutNames: string[] = [];
     private tokenCache = new Map<string, ResolvedInlineCalloutTokens>();
     private blockConfigCache = new Map<string, ResolvedBlockCalloutConfig>();
     private settings: SpecialCalloutsSettings;
@@ -63,6 +64,7 @@ export class StyleTokenEngine {
         this.blockConfigCache.clear();
         this.customStylesByKey.clear();
         this.inlinePresetsByKey.clear();
+        this.customLayoutNames = [];
     }
 
     private rebuildStyleIndex(settings: SpecialCalloutsSettings): void {
@@ -78,6 +80,9 @@ export class StyleTokenEngine {
                 this.inlinePresetsByKey.set(style.name.toLowerCase(), style);
             }
         }
+        const savedLayoutNames = (settings.customLayouts || []).map(l => l.name);
+        const defaultLayoutNames = (DEFAULT_SETTINGS.customLayouts || []).map(l => l.name);
+        this.customLayoutNames = Array.from(new Set([...savedLayoutNames, ...defaultLayoutNames]));
     }
 
     /**
@@ -157,10 +162,7 @@ export class StyleTokenEngine {
         let inlineCfg: CalloutConfig | null = null;
 
         if (metaKey) {
-            const savedLayoutNames = (this.settings.customLayouts || []).map(l => l.name);
-            const defaultLayoutNames = (DEFAULT_SETTINGS.customLayouts || []).map(l => l.name);
-            const customLayoutNames = Array.from(new Set([...savedLayoutNames, ...defaultLayoutNames]));
-            const parsed = parseMetadata(metaKey, standardColors, customColors, customLayoutNames);
+            const parsed = parseMetadata(metaKey, standardColors, customColors, this.customLayoutNames);
             inlineCfg = parsed.config;
             layoutParam = parsed.layoutParam;
             styleParam = parsed.styleParam;

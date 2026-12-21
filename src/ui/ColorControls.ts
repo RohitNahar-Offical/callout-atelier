@@ -7,18 +7,23 @@ import { setIcon } from 'obsidian';
 import { CalloutDraft, SpecialCalloutsSettings } from '../types';
 import { resolveColor } from '../utils';
 import {
+    HarmonyMode,
+    MoodPreset,
+    ThemeSurface,
+    auditContrast,
+    fixPaletteContrast,
+    generatePalette
+} from '../core/ColorEngine';
+import { hexToOklch, normalizeHue, oklchToHex } from '../utils/oklch';
+import {
     EXTRA_STOP_CYCLE,
     GRADIENT_MIX_PRESETS,
     GradientMode,
     PaletteEntry,
-    adjustColorForContrast,
     composeGradientCss,
-    contrastRatio,
-    estimateEffectiveBg,
     hexToHsv,
     hsvToHex,
     parseGradientCss,
-    pickReadableTextColor,
     serializeGradientValue
 } from '../utils/colorMath';
 
@@ -631,9 +636,32 @@ export class ColorControls {
         onChange: () => void
     ): void {
         const paletteEntries = buildPaletteEntries(settings);
+        const harmonyHost = colorsCard.createDiv({ cls: 'sc-harmony-bar' });
         const colorsGrid = colorsCard.createDiv({ cls: 'sc-color-grid-4' });
         const sharedBoardHost = colorsCard.createDiv({ cls: 'sc-color-board-host sc-color-board-drawer' });
         const rowHandles = new Map<ColorFieldKey, CompactColorRowHandle>();
+
+        const applyGeneratedPalette = (next: ReturnType<typeof generatePalette>) => {
+            draft.bgColor = next.bg;
+            draft.borderColor = next.border;
+            draft.titleColor = next.titleColor;
+            draft.iconColor = next.iconColor;
+            draft.textColor = next.text;
+            draft.linkColor = next.link;
+            draft.gradient = next.gradient || '';
+            draft.neon = next.neon || '';
+            rowHandles.get('bgColor')?.setValue(draft.bgColor);
+            rowHandles.get('borderColor')?.setValue(draft.borderColor);
+            rowHandles.get('titleColor')?.setValue(draft.titleColor);
+            rowHandles.get('iconColor')?.setValue(draft.iconColor);
+            rowHandles.get('textColor')?.setValue(draft.textColor);
+            rowHandles.get('linkColor')?.setValue(draft.linkColor);
+            rowHandles.get('neon')?.setValue(draft.neon);
+            onChange();
+            refreshContrast();
+        };
+
+        this.mountHarmonyGeneratorBar(harmonyHost, draft, settings, applyGeneratedPalette);
 
         const headEl = colorsCard.querySelector<HTMLElement>('.sc-bento-card-head');
         const refreshContrast = headEl
@@ -647,6 +675,9 @@ export class ColorControls {
                 if (nextColors.iconColor !== undefined) {
                     draft.iconColor = nextColors.iconColor;
                     rowHandles.get('iconColor')?.setValue(nextColors.iconColor);
+                }
+                if (nextColors.gradient !== undefined) {
+                    draft.gradient = nextColors.gradient;
                 }
                 onChange();
                 refreshContrast();
@@ -685,131 +716,201 @@ export class ColorControls {
         refreshContrast();
     }
 
+    private mountHarmonyGeneratorBar(
+        host: HTMLElement,
+        draft: CalloutDraft,
+        settings: SpecialCalloutsSettings,
+        onApply: (palette: ReturnType<typeof generatePalette>) => void
+    ): void {
+        const seedWrap = host.createDiv({ cls: 'sc-harmony-seed-wrap' });
+        seedWrap.createSpan({ cls: 'sc-harmony-label', text: 'Theme' });
+
+        const seedInput = seedWrap.createEl('input', {
+            type: 'color',
+            cls: 'sc-harmony-seed',
+            title: 'Seed hue for harmony palette generation'
+        });
+        const initialSeed = resolveColor(
+            draft.borderColor || draft.bgColor || '#6366f1',
+            settings.standardColors || {},
+            settings.customColors || []
+        );
+        seedInput.value = /^#[0-9a-fA-F]{6}$/.test(initialSeed) ? initialSeed : '#6366f1';
+
+        const modeSelect = host.createEl('select', { cls: 'sc-harmony-select', title: 'Color harmony algorithm' });
+        const modes: Array<[HarmonyMode, string]> = [
+            ['analogous', 'Analogous'],
+            ['monochromatic', 'Mono'],
+            ['complementary', 'Complementary'],
+            ['split-complementary', 'Split'],
+            ['triadic', 'Triadic'],
+            ['tetradic', 'Tetradic']
+        ];
+        for (const [val, label] of modes) {
+            modeSelect.createEl('option', { value: val, text: label });
+        }
+
+        const moodSelect = host.createEl('select', { cls: 'sc-harmony-select', title: 'Aesthetic mood profile' });
+        const moods: Array<[MoodPreset, string]> = [
+            ['editorial', 'Editorial'],
+            ['vivid', 'Vivid'],
+            ['pastel', 'Pastel'],
+            ['neon', 'Neon'],
+            ['high-contrast', 'AAA Crisp']
+        ];
+        for (const [val, label] of moods) {
+            moodSelect.createEl('option', { value: val, text: label });
+        }
+        moodSelect.value = settings.defaultHarmonyMood || 'editorial';
+
+        const runGenerate = (seedHex: string) => {
+            const doc = host.ownerDocument;
+            const isLight = doc.body.classList.contains('theme-light');
+            const palette = generatePalette(seedHex, {
+                mode: modeSelect.value as HarmonyMode,
+                mood: moodSelect.value as MoodPreset,
+                polarity: isLight ? 'light' : 'dark',
+                aaa: settings.contrastTarget === 'aaa'
+            });
+            onApply(palette);
+        };
+
+        const genBtn = host.createEl('button', {
+            type: 'button',
+            cls: 'sc-harmony-btn is-primary',
+            title: 'Generate cohesive OKLCH palette from seed color'
+        });
+        const genIc = genBtn.createSpan({ cls: 'sc-btn-ic' });
+        setIcon(genIc, 'sparkles');
+        genBtn.createSpan({ text: 'Generate' });
+        genBtn.onclick = () => runGenerate(seedInput.value);
+
+        const surpriseBtn = host.createEl('button', {
+            type: 'button',
+            cls: 'sc-harmony-btn',
+            title: 'Rotate seed hue by golden angle (137.5°)'
+        });
+        const surIc = surpriseBtn.createSpan({ cls: 'sc-btn-ic' });
+        setIcon(surIc, 'shuffle');
+        surpriseBtn.onclick = () => {
+            const current = hexToOklch(seedInput.value) || { l: 0.62, c: 0.16, h: 255 };
+            const nextHex = oklchToHex({ l: 0.62, c: Math.max(0.14, current.c), h: normalizeHue(current.h + 137.508) });
+            seedInput.value = nextHex;
+            runGenerate(nextHex);
+        };
+    }
+
     private mountContrastGuard(
         cardHead: HTMLElement,
         draft: CalloutDraft,
         settings: SpecialCalloutsSettings,
-        onAutoFix: (next: { textColor: string; titleColor: string; linkColor: string; iconColor?: string }) => void
+        onAutoFix: (next: {
+            textColor: string;
+            titleColor: string;
+            linkColor: string;
+            iconColor?: string;
+            gradient?: string;
+        }) => void
     ): () => void {
         const bar = cardHead.createDiv({ cls: 'sc-contrast-bar' });
         const badge = bar.createSpan({ cls: 'sc-contrast-badge is-na', text: 'N/A' });
         const fixBtn = bar.createEl('button', {
             type: 'button',
             cls: 'sc-contrast-fix-btn sc-hidden',
-            title: 'Adjust text, title, and link colors for WCAG AA readability'
+            title: 'Adjust failing colors (and extreme gradient stops) while preserving hues'
         });
         const fixIc = fixBtn.createSpan({ cls: 'sc-btn-ic' });
         setIcon(fixIc, 'wand-2');
         fixBtn.createSpan({ text: 'Auto contrast' });
 
-        let latestEffectiveBg: string | null = null;
+        const getSurface = (): ThemeSurface => {
+            const doc = cardHead.ownerDocument;
+            const isLight = doc.body.classList.contains('theme-light');
+            const cs = doc.defaultView?.getComputedStyle(doc.body);
+            const bgPrimary = cs?.getPropertyValue('--background-primary')?.trim() || (isLight ? '#ffffff' : '#1e1e1e');
+            const textNormal = cs?.getPropertyValue('--text-normal')?.trim() || (isLight ? '#222222' : '#dadada');
+            return { polarity: isLight ? 'light' : 'dark', bgPrimary, textNormal };
+        };
 
         fixBtn.onclick = () => {
-            const effectiveBg = latestEffectiveBg;
-            if (!effectiveBg) return;
+            const surface = getSurface();
             const stdColors = settings.standardColors || {};
             const customColors = settings.customColors || [];
-            const fallbackReadable = pickReadableTextColor(effectiveBg);
-            const fallbackLink = fallbackReadable === '#0f172a' ? '#1d4ed8' : '#93c5fd';
+            const res = (raw?: string): string => (raw || '').trim() ? resolveColor((raw || '').trim(), stdColors, customColors) : '';
 
-            const fixField = (raw: string | undefined, fallback: string): string => {
-                const trimmed = (raw || '').trim();
-                if (!trimmed) return fallback;
-                const resolved = resolveColor(trimmed, stdColors, customColors);
-                const ratio = contrastRatio(resolved, effectiveBg);
-                if (ratio !== null && ratio >= 4.5) return trimmed;
-                return adjustColorForContrast(resolved, effectiveBg, 4.6);
-            };
-
-            const nextText = fixField(draft.textColor, fallbackReadable);
-            const nextTitle = fixField(draft.titleColor, fallbackReadable);
-            const nextLink = fixField(draft.linkColor, fallbackLink);
-            const nextIcon = (draft.iconColor || '').trim()
-                ? fixField(draft.iconColor, fallbackReadable)
-                : undefined;
+            const fixed = fixPaletteContrast(
+                {
+                    bg: res(draft.bgColor),
+                    gradient: (draft.gradient || '').trim(),
+                    border: res(draft.borderColor),
+                    titleColor: res(draft.titleColor) || (surface.polarity === 'dark' ? '#f1f5f9' : '#0f172a'),
+                    iconColor: res(draft.iconColor),
+                    text: res(draft.textColor) || (surface.polarity === 'dark' ? '#e2e8f0' : '#1e293b'),
+                    link: res(draft.linkColor) || (surface.polarity === 'dark' ? '#93c5fd' : '#1d4ed8')
+                },
+                surface,
+                { aaa: settings.contrastTarget === 'aaa' }
+            );
 
             onAutoFix({
-                textColor: nextText,
-                titleColor: nextTitle,
-                linkColor: nextLink,
-                iconColor: nextIcon
+                textColor: fixed.text,
+                titleColor: fixed.titleColor,
+                linkColor: fixed.link,
+                iconColor: (draft.iconColor || '').trim() ? fixed.iconColor : undefined,
+                gradient: (draft.gradient || '').trim() && fixed.gradient ? fixed.gradient : undefined
             });
         };
 
         const update = () => {
-            const doc = cardHead.ownerDocument;
-            const themeIsDark = doc.body.classList.contains('theme-dark');
+            const surface = getSurface();
             const stdColors = settings.standardColors || {};
             const customColors = settings.customColors || [];
+            const res = (raw?: string): string => (raw || '').trim() ? resolveColor((raw || '').trim(), stdColors, customColors) : '';
 
-            latestEffectiveBg = estimateEffectiveBg(
-                draft.bgColor,
-                draft.gradient,
-                themeIsDark,
-                stdColors,
-                customColors
+            const report = auditContrast(
+                {
+                    bg: res(draft.bgColor),
+                    gradient: (draft.gradient || '').trim(),
+                    border: res(draft.borderColor),
+                    titleColor: res(draft.titleColor),
+                    iconColor: res(draft.iconColor),
+                    text: res(draft.textColor) || surface.textNormal,
+                    link: res(draft.linkColor)
+                },
+                surface,
+                { aaa: settings.contrastTarget === 'aaa' }
             );
 
             badge.removeClass('is-pass', 'is-warn', 'is-na');
 
-            if (!latestEffectiveBg) {
+            const validFields = report.fields.filter(f => f.status !== 'na');
+            if (validFields.length === 0) {
                 badge.addClass('is-na');
                 badge.setText('N/A');
-                badge.setAttribute('title', 'Contrast cannot be computed without a resolvable background color.');
+                badge.setAttribute('title', 'Contrast cannot be computed without resolvable colors.');
                 fixBtn.addClass('sc-hidden');
                 return;
             }
 
-            const ratios: number[] = [];
-            const breakdown: string[] = [];
-            const fgFields: Array<[string, string]> = [
-                ['Text', (draft.textColor || '').trim()],
-                ['Title', (draft.titleColor || '').trim()],
-                ['Icon', (draft.iconColor || '').trim()],
-                ['Link', (draft.linkColor || '').trim()]
-            ];
-            for (const [label, fgRaw] of fgFields) {
-                if (!fgRaw) continue;
-                const resolvedFg = resolveColor(fgRaw, stdColors, customColors);
-                const r = contrastRatio(resolvedFg, latestEffectiveBg);
-                if (r !== null) {
-                    ratios.push(r);
-                    breakdown.push(`${label}: ${r.toFixed(1)}:1 (${r >= 4.5 ? 'AA' : 'Low'})`);
-                }
-            }
+            const detail = validFields
+                .map(f => `${f.field[0].toUpperCase()}${f.field.slice(1)}: ${f.wcag.toFixed(1)}:1 / Lc ${f.apca} (${f.status.toUpperCase()})`)
+                .join(' · ');
+            const formatted = report.wcagMin.toFixed(1);
+            const lcText = `Lc ${report.apcaMin}`;
+            const gradNote = report.unsolvableGradientSpan
+                ? ' [Gradient span too wide — Auto contrast will normalize stops]'
+                : (report.isGradient ? ' [Worst-case gradient stop]' : '');
 
-            if (ratios.length === 0) {
-                if (fgFields.some(([, fgRaw]) => Boolean(fgRaw))) {
-                    badge.addClass('is-na');
-                    badge.setText('N/A');
-                    badge.setAttribute('title', 'Foreground uses an unresolvable CSS keyword or variable.');
-                    fixBtn.removeClass('sc-hidden');
-                    return;
-                }
-                const themeFallbackFg = themeIsDark ? '#dadada' : '#222222';
-                const fallbackRatio = contrastRatio(themeFallbackFg, latestEffectiveBg);
-                if (fallbackRatio === null) {
-                    badge.addClass('is-na');
-                    badge.setText('N/A');
-                    fixBtn.addClass('sc-hidden');
-                    return;
-                }
-                ratios.push(fallbackRatio);
-                breakdown.push(`Default text: ${fallbackRatio.toFixed(1)}:1 (${fallbackRatio >= 4.5 ? 'AA' : 'Low'})`);
-            }
-
-            const minRatio = Math.min(...ratios);
-            const formatted = minRatio.toFixed(1);
-            const detail = breakdown.join(' · ');
-            if (minRatio >= 4.5) {
+            if (report.passing) {
                 badge.addClass('is-pass');
-                badge.setText(`AA ${formatted}:1`);
-                badge.setAttribute('title', `Passes WCAG AA 4.5:1 — ${detail}`);
+                const tier = report.wcagMin >= 7 ? 'AAA' : 'AA';
+                badge.setText(`${tier} ${formatted}:1 · ${lcText}`);
+                badge.setAttribute('title', `Passes WCAG ${tier} — ${detail}${gradNote}`);
                 fixBtn.addClass('sc-hidden');
             } else {
                 badge.addClass('is-warn');
-                badge.setText(`Low ${formatted}:1`);
-                badge.setAttribute('title', `Below WCAG AA 4.5:1 — ${detail}. Click Auto contrast to nudge hues for readability.`);
+                badge.setText(`Low ${formatted}:1 · ${lcText}`);
+                badge.setAttribute('title', `Below target contrast — ${detail}${gradNote}`);
                 fixBtn.removeClass('sc-hidden');
             }
         };

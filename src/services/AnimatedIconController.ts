@@ -72,33 +72,57 @@ export class AnimatedIconController {
             if (existingObserver) {
                 existingObserver.disconnect();
                 this.activeObservers.delete(existingObserver);
+                this.iconResetObservers.delete(iconEl);
             }
 
-            let discTimerId: number | null = null;
+            const appliedKey = `${iconName}:${this.settings.continuousIconAnimation ? 'loop' : 'once'}`;
+            const iconRef = new WeakRef(iconEl);
+            let burstCount = 0;
+            let burstWindowStart = 0;
+
             const observer = new MutationObserver(() => {
-                if (discTimerId !== null) {
-                    window.clearTimeout(discTimerId);
-                    this.allPendingTimeouts.delete(discTimerId);
+                const targetEl = iconRef.deref();
+                if (!targetEl || !targetEl.isConnected) {
+                    observer.disconnect();
+                    this.activeObservers.delete(observer);
+                    return;
                 }
-                observer.disconnect();
-                this.activeObservers.delete(observer);
-                this.iconResetObservers.delete(iconEl);
-                if (!this.applyResolvedIcon(iconEl, iconName)) {
-                    this.schedulePendingIconRetry(iconEl, iconName);
+                const currentSvg = targetEl.querySelector('svg');
+                if (currentSvg && currentSvg.getAttribute('data-sc-applied') === appliedKey) {
+                    return;
+                }
+
+                // Rate-limit guard so competing plugins can never create a tight mutation loop
+                const now = Date.now();
+                if (now - burstWindowStart > 500) {
+                    burstWindowStart = now;
+                    burstCount = 0;
+                }
+                burstCount++;
+                if (burstCount > 5) {
+                    observer.disconnect();
+                    this.activeObservers.delete(observer);
+                    this.iconResetObservers.delete(targetEl);
+                    return;
+                }
+
+                if (!this.applyResolvedIcon(targetEl, iconName)) {
+                    this.schedulePendingIconRetry(targetEl, iconName);
                 }
             });
 
             this.iconResetObservers.set(iconEl, observer);
             this.activeObservers.add(observer);
             observer.observe(iconEl, { childList: true });
+        }
+    }
 
-            discTimerId = window.setTimeout(() => {
-                if (discTimerId !== null) this.allPendingTimeouts.delete(discTimerId);
-                observer.disconnect();
-                this.activeObservers.delete(observer);
-                this.iconResetObservers.delete(iconEl);
-            }, 150);
-            this.allPendingTimeouts.add(discTimerId);
+    releaseIconObserver(iconEl: HTMLElement): void {
+        const existingObserver = this.iconResetObservers.get(iconEl);
+        if (existingObserver) {
+            existingObserver.disconnect();
+            this.activeObservers.delete(existingObserver);
+            this.iconResetObservers.delete(iconEl);
         }
     }
 

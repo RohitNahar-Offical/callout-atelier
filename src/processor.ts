@@ -5,6 +5,7 @@
 
 import { CalloutConfig, CustomLayout, GridConfig, SpecialCalloutsSettings } from './types';
 import { DEFAULT_SETTINGS } from './constants';
+import { ThemeSurface } from './core/ColorEngine';
 import { StyleTokenEngine } from './core/StyleTokenEngine';
 import { extractMetadata, parseGridLayout } from './parser';
 import { applyListColumns, applyResolvedCalloutStyle } from './rendering/calloutDomApplier';
@@ -57,6 +58,7 @@ export class CalloutProcessor {
     private debouncedColumnApply: (container: HTMLElement, colCount: number) => void;
 
     private customLayoutNames: string[] = [];
+    private themeSurface?: ThemeSurface;
     private allPendingTimeouts: Set<number> = new Set();
     private readonly iconController: AnimatedIconController;
 
@@ -92,6 +94,11 @@ export class CalloutProcessor {
         this.tokenEngine.updateSettings(settings);
         this.iconController.updateSettings(settings);
         this.recomputeIndices();
+        this.processedElements = new WeakMap();
+    }
+
+    setThemeSurface(surface: ThemeSurface): void {
+        this.themeSurface = surface;
         this.processedElements = new WeakMap();
     }
 
@@ -225,7 +232,11 @@ export class CalloutProcessor {
                 standardColors: this.settings.standardColors,
                 customColors: this.settings.customColors,
                 applyIcon: (iconEl, iconName) => this.forceApplyIcon(iconEl, iconName),
-                clearMetaAttr: !currentExtractedMeta
+                releaseIcon: (iconEl) => this.iconController.releaseIconObserver(iconEl),
+                clearMetaAttr: !currentExtractedMeta,
+                autoAdaptPolarity: this.settings.autoAdaptPolarity,
+                contrastTarget: this.settings.contrastTarget,
+                themeSurface: this.themeSurface
             });
 
             if (layoutParam) {

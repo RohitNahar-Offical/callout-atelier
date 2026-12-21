@@ -7,11 +7,13 @@ import {
 } from '../constants';
 import { CalloutConfig } from '../types';
 import { renderNormalizedIcon } from '../ui/iconUtils';
+import { ThemeSurface, mapPaletteToPolarity } from '../core/ColorEngine';
 import {
     applyTextBorder,
     createTransparentBg,
     isCssGradient,
     neonStyles,
+    resolveColor,
     resolveGradientCss,
     toPx
 } from '../utils';
@@ -78,9 +80,13 @@ export interface ApplyCalloutStyleOptions {
     standardColors?: Record<string, string>;
     customColors?: Array<{ name: string; hex: string }>;
     applyIcon?: (iconEl: HTMLElement, iconName: string) => void;
+    releaseIcon?: (iconEl: HTMLElement) => void;
     defaultIcon?: string;
     clearMetaAttr?: boolean;
     skipColumnReset?: boolean;
+    autoAdaptPolarity?: boolean;
+    contrastTarget?: 'aa' | 'aaa';
+    themeSurface?: ThemeSurface;
 }
 
 function clearListFormatting(listEl: HTMLElement): void {
@@ -195,29 +201,65 @@ export function applyResolvedCalloutStyle(
     }
 
     let hasStyled = false;
+    const ownerDoc = calloutEl.ownerDocument;
+    const isLightTheme = opts?.themeSurface
+        ? opts.themeSurface.polarity === 'light'
+        : Boolean(ownerDoc?.body?.classList?.contains('theme-light'));
+    const shouldAdapt = (opts?.autoAdaptPolarity ?? true) && isLightTheme && Boolean(
+        config.bg || config.gradient || config.text || config.titleColor || config.iconColor || config.link || config.neon
+    );
 
-    if (config.bg) {
-        if (isCssGradient(config.bg)) {
-            cssProps['--sc-gradient'] = config.bg;
+    const stdColors = opts?.standardColors || {};
+    const customColors = opts?.customColors || [];
+    const resolvedGrad = config.gradient
+        ? (resolveGradientCss(config.gradient, stdColors, customColors) || config.gradient)
+        : '';
+
+    const adapted = shouldAdapt
+        ? mapPaletteToPolarity(
+            {
+                bg: config.bg ? resolveColor(config.bg, stdColors, customColors) : '',
+                gradient: resolvedGrad,
+                border: config.border && config.border !== 'none' ? resolveColor(config.border, stdColors, customColors) : config.border,
+                titleColor: config.titleColor ? resolveColor(config.titleColor, stdColors, customColors) : '',
+                iconColor: config.iconColor ? resolveColor(config.iconColor, stdColors, customColors) : '',
+                text: config.text ? resolveColor(config.text, stdColors, customColors) : '',
+                link: config.link ? resolveColor(config.link, stdColors, customColors) : '',
+                neon: config.neon ? resolveColor(config.neon, stdColors, customColors) : ''
+            },
+            opts?.themeSurface || { polarity: 'light', bgPrimary: '#ffffff', textNormal: '#222222' },
+            { aaa: opts?.contrastTarget === 'aaa' }
+        )
+        : null;
+
+    const effBg = adapted ? adapted.bg : config.bg;
+    const effGrad = adapted ? (adapted.gradient || '') : resolvedGrad;
+    const effText = adapted ? adapted.text : config.text;
+    const effTitle = adapted ? adapted.titleColor : config.titleColor;
+    const effIcon = adapted ? adapted.iconColor : config.iconColor;
+    const effLink = adapted ? adapted.link : config.link;
+    const effBorder = adapted ? adapted.border : config.border;
+    const effNeon = adapted ? (adapted.neon || '') : config.neon;
+
+    if (effBg) {
+        if (isCssGradient(effBg)) {
+            cssProps['--sc-gradient'] = effBg;
             calloutEl.setAttribute('data-sc-gradient', '');
         } else {
-            cssProps['--sc-bg-color'] = createTransparentBg(config.bg, BG_TINT_OPACITY);
+            cssProps['--sc-bg-color'] = createTransparentBg(effBg, BG_TINT_OPACITY);
             calloutEl.setAttribute('data-sc-bg', '');
         }
         hasStyled = true;
     }
 
-    if (config.gradient) {
-        const grad = resolveGradientCss(config.gradient, opts?.standardColors, opts?.customColors);
-        if (grad) {
-            cssProps['--sc-gradient'] = grad;
-            calloutEl.setAttribute('data-sc-gradient', '');
-            hasStyled = true;
-        }
+    if (effGrad) {
+        cssProps['--sc-gradient'] = effGrad;
+        calloutEl.setAttribute('data-sc-gradient', '');
+        hasStyled = true;
     }
 
-    if (config.text) {
-        cssProps['--sc-text-color'] = config.text;
+    if (effText) {
+        cssProps['--sc-text-color'] = effText;
         calloutEl.setAttribute('data-sc-text', '');
         hasStyled = true;
     }
@@ -227,13 +269,13 @@ export function applyResolvedCalloutStyle(
         hasStyled = true;
     }
 
-    if (config.link) {
-        cssProps['--link-color'] = config.link;
-        cssProps['--link-color-hover'] = config.link;
-        cssProps['--link-internal-color'] = config.link;
-        cssProps['--link-external-color'] = config.link;
-        cssProps['--sc-link-color'] = config.link;
-        calloutEl.setAttribute('data-link-color', config.link);
+    if (effLink) {
+        cssProps['--link-color'] = effLink;
+        cssProps['--link-color-hover'] = effLink;
+        cssProps['--link-internal-color'] = effLink;
+        cssProps['--link-external-color'] = effLink;
+        cssProps['--sc-link-color'] = effLink;
+        calloutEl.setAttribute('data-link-color', effLink);
         hasStyled = true;
     }
 
@@ -242,14 +284,14 @@ export function applyResolvedCalloutStyle(
         hasStyled = true;
     }
 
-    if (config.titleColor) {
-        cssProps['--sc-title-color'] = config.titleColor;
+    if (effTitle) {
+        cssProps['--sc-title-color'] = effTitle;
         calloutEl.setAttribute('data-sc-title-color', '');
         hasStyled = true;
     }
 
-    if (config.iconColor) {
-        cssProps['--sc-icon-color'] = config.iconColor;
+    if (effIcon) {
+        cssProps['--sc-icon-color'] = effIcon;
         calloutEl.setAttribute('data-sc-icon-color', '');
         hasStyled = true;
     }
@@ -265,6 +307,7 @@ export function applyResolvedCalloutStyle(
 
     if (config.noIcon) {
         if (iconEl) {
+            opts?.releaseIcon?.(iconEl);
             iconEl.addClass('sc-hidden');
             iconEl.removeClass('sc-has-animated-icon');
         }
@@ -293,6 +336,7 @@ export function applyResolvedCalloutStyle(
                 }
             }
         } else if (iconEl && iconEl.querySelector('svg[data-sc-applied]')) {
+            opts?.releaseIcon?.(iconEl);
             // Restore native icon when a previously forced icon override is removed
             const rawType = calloutEl.getAttribute('data-callout') || 'note';
             const fallbackIcon = DEFAULT_STANDARD_STYLES[resolveCalloutType(rawType)]?.icon || 'pencil';
@@ -300,13 +344,13 @@ export function applyResolvedCalloutStyle(
         }
     }
 
-    if (config.border) {
-        if (config.border === 'none') {
+    if (effBorder) {
+        if (effBorder === 'none') {
             calloutEl.setAttribute('data-sc-no-border', '');
         } else {
             const style = config.borderStyle || 'solid';
             const width = config.borderWidth ? toPx(config.borderWidth) : '1px';
-            cssProps['--sc-border'] = `${width} ${style} ${config.border}`;
+            cssProps['--sc-border'] = `${width} ${style} ${effBorder}`;
             calloutEl.setAttribute('data-sc-border', '');
         }
         hasStyled = true;
@@ -330,8 +374,8 @@ export function applyResolvedCalloutStyle(
         hasStyled = true;
     }
 
-    if (config.neon) {
-        Object.assign(cssProps, neonStyles(config.neon));
+    if (effNeon) {
+        Object.assign(cssProps, neonStyles(effNeon));
         calloutEl.setAttribute('data-sc-neon', '');
         calloutEl.closest('.cm-callout, .cm-embed-block')?.setAttribute('data-sc-neon-host', '');
         hasStyled = true;

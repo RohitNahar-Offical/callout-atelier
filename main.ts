@@ -12,6 +12,7 @@ import { Plugin, Editor, Menu, MarkdownView } from 'obsidian';
 import { SpecialCalloutsSettings } from './src/types';
 import { DEFAULT_SETTINGS, buildStarterCustomLayouts, buildStarterInlinePresets } from './src/constants';
 import { CalloutProcessor } from './src/processor';
+import { ThemeSurface, clearColorEngineCache } from './src/core/ColorEngine';
 import { clearMetadataCache } from './src/parser';
 import { isCursorInMultiCallout, clearUtilsCaches } from './src/utils';
 import { SpecialCalloutsSettingTab } from './src/settings/SettingsTab';
@@ -236,6 +237,33 @@ export default class SpecialCallouts extends Plugin {
             this.register(() => window.clearTimeout(changelogTimer));
         });
 
+        // Re-adapt callout palettes immediately when Obsidian theme surface or polarity changes
+        const sampleThemeSurface = (): ThemeSurface => {
+            const isLight = activeDocument.body?.classList?.contains('theme-light') ?? false;
+            const cs = activeDocument.defaultView?.getComputedStyle(activeDocument.body);
+            const bgPrimary = cs?.getPropertyValue('--background-primary')?.trim() || (isLight ? '#ffffff' : '#1e1e1e');
+            const textNormal = cs?.getPropertyValue('--text-normal')?.trim() || (isLight ? '#222222' : '#dadada');
+            const accent = cs?.getPropertyValue('--text-accent')?.trim() || undefined;
+            return { polarity: isLight ? 'light' : 'dark', bgPrimary, textNormal, accent };
+        };
+
+        let lastSurface = sampleThemeSurface();
+        this.processor.setThemeSurface(lastSurface);
+        let lastSurfaceKey = `${lastSurface.polarity}|${lastSurface.bgPrimary}|${lastSurface.textNormal}`;
+
+        this.registerEvent(
+            this.app.workspace.on('css-change', () => {
+                const nextSurface = sampleThemeSurface();
+                const nextKey = `${nextSurface.polarity}|${nextSurface.bgPrimary}|${nextSurface.textNormal}`;
+                if (nextKey === lastSurfaceKey) return;
+                lastSurface = nextSurface;
+                lastSurfaceKey = nextKey;
+                clearColorEngineCache();
+                this.processor.setThemeSurface(nextSurface);
+                this.processor.reprocessContainer(this.app.workspace.containerEl);
+            })
+        );
+
         // Re-sync animated icons when switching between Editing Mode and Reading View / Preview tabs
         let layoutSyncTimer: number | null = null;
         this.register(() => {
@@ -409,6 +437,7 @@ export default class SpecialCallouts extends Plugin {
         this.inlineEngine.cleanup();
         clearMetadataCache();
         clearUtilsCaches();
+        clearColorEngineCache();
         clearUiIconCache();
         clearIconPickerCache();
     }

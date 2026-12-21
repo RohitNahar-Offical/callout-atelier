@@ -19,7 +19,9 @@ Inside **Presets & Palettes**, a centered secondary pill navigation switches bet
 
 - Filterable search bar over `customStyles`.
 - Live mini-card previews (rendered callout with gradient/border/tint).
-- Actions per style: **Edit** (opens `StyleEditorModal`), **Duplicate** (appends `-copy`), **Delete**.
+- Actions per style: **Edit** (opens `StyleEditorModal`), **Duplicate** (appends `-copy`), **Copy JSON**, **Reset to default** (for starter presets), **Delete**.
+- Card footer uses a stacked full-width layout (`.sc-card-meta-bar`) so preset names and syntax snippets never truncate behind action buttons.
+- Animated UI icons in Settings and Studio replay on **click** only (not hover).
 - **Starter Presets** button: bulk-imports `QUICK_START_PRESETS` (Ocean Deep, Neon Glow, Forest, Sunset) into `customStyles`.
 - Empty state: offers "+ Create First Style".
 
@@ -27,14 +29,14 @@ Inside **Presets & Palettes**, a centered secondary pill navigation switches bet
 
 - Visual layout manager with grid dimension badges (`cols × rows`).
 - Mini visual grid preview using saved `gridAreas` and per-box colors.
-- Actions per layout: **Edit** (opens `MultiColumnBuilderModal` in preset mode), **Delete**.
+- Actions per layout: **Edit** (opens `MultiColumnBuilderModal` in preset mode), **Copy JSON**, **Reset to default** (for starter layouts), **Delete**.
 - Each layout card shows the insert snippet: `> [!multi-callout] (name)`.
 
 ### 3. Inline Pills (Presets & Palettes → Inline Pills)
 
 - Searchable grid of `inlinePresets` with live pill previews rendered via `buildInlineCalloutPill()`.
 - **Starter Pills** button: imports the 8 curated inline pill presets (`verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, `blueprint-ref`).
-- Actions per pill: **Edit** (opens `StyleEditorModal` in Inline Pill mode), **Duplicate**, and **Reset to Default** (for starter pills) or **Delete** (for custom pills).
+- Actions per pill: **Edit** (opens `StyleEditorModal` in Inline Pill mode), **Duplicate**, **Copy JSON**, **Reset to default** (for starter pills), and **Delete**.
 
 ### 4. Standard Callouts (Presets & Palettes → Standard Callouts)
 

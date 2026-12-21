@@ -128,6 +128,9 @@ export interface SpecialCalloutsSettings {
     lastVersion?: string;
     continuousIconAnimation?: boolean;
     enableInlineCallouts?: boolean;
+    autoAdaptPolarity?: boolean;
+    contrastTarget?: 'aa' | 'aaa';
+    defaultHarmonyMood?: 'editorial' | 'vivid' | 'pastel' | 'neon' | 'high-contrast';
 }
 
 /**

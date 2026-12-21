@@ -241,6 +241,136 @@ export function contrastRatio(fg: RgbColor | string, bg: RgbColor | string): num
 }
 
 /**
+ * APCA 0.0.98G-4g polarity-sensitive perceptual contrast (Lc).
+ * Positive Lc = dark text on light background; negative Lc = light text on dark background.
+ */
+export function apcaContrast(fg: RgbColor | string, bg: RgbColor | string): number | null {
+    const fgRgb = typeof fg === 'string' ? parseCssColorToRgba(fg) : fg;
+    const bgRgb = typeof bg === 'string' ? parseCssColorToRgba(bg) : bg;
+    if (!fgRgb || !bgRgb) return null;
+
+    const toApcaY = (c: RgbColor): number => {
+        const y =
+            0.2126729 * Math.pow(c.r / 255, 2.4) +
+            0.7151522 * Math.pow(c.g / 255, 2.4) +
+            0.0721750 * Math.pow(c.b / 255, 2.4);
+        return y > 0.022 ? y : y + Math.pow(0.022 - y, 1.414);
+    };
+
+    const yTxt = toApcaY(fgRgb);
+    const yBg = toApcaY(bgRgb);
+    if (Math.abs(yBg - yTxt) < 0.0005) return 0;
+
+    let sApc: number;
+    if (yBg > yTxt) {
+        sApc = (Math.pow(yBg, 0.56) - Math.pow(yTxt, 0.57)) * 1.14;
+        if (sApc < 0.1) return 0;
+        return (sApc - 0.027) * 100;
+    }
+    sApc = (Math.pow(yBg, 0.65) - Math.pow(yTxt, 0.62)) * 1.14;
+    if (sApc > -0.1) return 0;
+    return (sApc + 0.027) * 100;
+}
+
+export function compositeOverSurface(fg: RgbaColor, surface: RgbColor): RgbColor {
+    return blendOverSurface(fg, surface);
+}
+
+export interface GradientLuminanceAnalysis {
+    meanBg: string;
+    darkestBg: string;
+    lightestBg: string;
+    stops: string[];
+    isGradient: boolean;
+}
+
+/**
+ * Analyzes solid tint or multi-stop gradient backgrounds composited over the active theme surface.
+ * Provides worst-case (`darkestBg` / `lightestBg`) and `meanBg` hex values for contrast auditing.
+ */
+export function analyzeGradientLuminance(
+    bg: string,
+    gradient: string,
+    themeSurface: RgbColor | boolean | { polarity?: 'dark' | 'light'; bgPrimary?: string },
+    standardColors: Record<string, string> = {},
+    customColors: Array<{ name: string; hex: string }> = []
+): GradientLuminanceAnalysis | null {
+    let surface: RgbColor;
+    if (typeof themeSurface === 'boolean') {
+        surface = themeSurface ? { r: 30, g: 30, b: 30 } : { r: 255, g: 255, b: 255 };
+    } else if ('r' in themeSurface) {
+        surface = themeSurface;
+    } else {
+        surface = parseCssColorToRgba(themeSurface.bgPrimary || '') || (
+            themeSurface.polarity === 'light' ? { r: 255, g: 255, b: 255 } : { r: 30, g: 30, b: 30 }
+        );
+    }
+
+    const trimmedGradient = (gradient || '').trim();
+    const trimmedBg = (bg || '').trim();
+    const effectiveGradient = trimmedGradient || (trimmedBg && isCssGradient(trimmedBg) ? trimmedBg : '');
+
+    if (effectiveGradient) {
+        const state = parseGradientCss(effectiveGradient);
+        if (state.stops.length === 0) return null;
+
+        let sumR = 0;
+        let sumG = 0;
+        let sumB = 0;
+        let minLum = Infinity;
+        let maxLum = -Infinity;
+        let darkestBg = '';
+        let lightestBg = '';
+        const blendedStops: string[] = [];
+
+        for (let i = 0; i < state.stops.length; i++) {
+            const resolvedStop = resolveColor(state.stops[i], standardColors, customColors);
+            const parsedStop = parseCssColorToRgba(resolvedStop);
+            if (!parsedStop) return null;
+            const blended = blendOverSurface(parsedStop, surface);
+            const hex = rgbToHex(blended);
+            const lum = relativeLuminance(blended);
+            blendedStops.push(hex);
+            sumR += blended.r;
+            sumG += blended.g;
+            sumB += blended.b;
+            if (lum < minLum) {
+                minLum = lum;
+                darkestBg = hex;
+            }
+            if (lum > maxLum) {
+                maxLum = lum;
+                lightestBg = hex;
+            }
+        }
+
+        const count = blendedStops.length;
+        return {
+            meanBg: rgbToHex({ r: sumR / count, g: sumG / count, b: sumB / count }),
+            darkestBg,
+            lightestBg,
+            stops: blendedStops,
+            isGradient: true
+        };
+    }
+
+    if (!trimmedBg) return null;
+    const resolvedBg = resolveColor(trimmedBg, standardColors, customColors);
+    const parsedBg = parseCssColorToRgba(resolvedBg);
+    if (!parsedBg) return null;
+
+    const tintAlpha = (BG_TINT_OPACITY / 100) * parsedBg.a;
+    const hex = rgbToHex(blendOverSurface({ r: parsedBg.r, g: parsedBg.g, b: parsedBg.b, a: tintAlpha }, surface));
+    return {
+        meanBg: hex,
+        darkestBg: hex,
+        lightestBg: hex,
+        stops: [hex],
+        isGradient: false
+    };
+}
+
+/**
  * Chooses either dark slate (`#0f172a`) or light slate (`#f8fafc`) for >=4.5:1 readability over `bg`.
  */
 export function pickReadableTextColor(bg: RgbColor | string): '#0f172a' | '#f8fafc' {

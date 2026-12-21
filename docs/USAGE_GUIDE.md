@@ -1,6 +1,6 @@
-# Special Callouts — Complete Usage Guide
+# Callout Atelier — Complete Usage Guide
 
-Everything you need to know about using Special Callouts in Obsidian. From basic styling to advanced dashboard layouts with Dataview integration.
+Everything you need to know about using Callout Atelier in Obsidian. From basic styling and inline pills to advanced multi-column dashboard layouts with Dataview integration.
 
 ---
 

@@ -10,7 +10,7 @@
 
 import { Plugin, Editor, Menu, MarkdownView } from 'obsidian';
 import { SpecialCalloutsSettings } from './src/types';
-import { DEFAULT_SETTINGS, buildStarterCustomLayouts, buildStarterInlinePresets } from './src/constants';
+import { migrateSettings } from './src/core/migration';
 import { CalloutProcessor } from './src/processor';
 import { ThemeSurface, clearColorEngineCache } from './src/core/ColorEngine';
 import { clearMetadataCache } from './src/parser';
@@ -454,26 +454,8 @@ export default class SpecialCallouts extends Plugin {
      */
     async loadSettings(): Promise<void> {
         const saved = ((await this.loadData()) || {}) as Partial<SpecialCalloutsSettings>;
-
-        this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
-        this.settings.customStyles = Array.isArray(saved.customStyles) ? saved.customStyles : (DEFAULT_SETTINGS.customStyles || []);
-        this.settings.inlinePresets = Array.isArray(saved.inlinePresets) ? saved.inlinePresets : buildStarterInlinePresets();
-        this.settings.customColors = Array.isArray(saved.customColors) ? saved.customColors : (DEFAULT_SETTINGS.customColors || []);
-        this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : buildStarterCustomLayouts();
-        if (Array.isArray(saved.customLayouts) && saved.lastVersion !== this.manifest.version) {
-            const existingLayoutNames = new Set(this.settings.customLayouts.map(l => l.name.toLowerCase()));
-            for (const starter of buildStarterCustomLayouts()) {
-                if (!existingLayoutNames.has(starter.name.toLowerCase())) {
-                    this.settings.customLayouts.push(starter);
-                    existingLayoutNames.add(starter.name.toLowerCase());
-                }
-            }
-        }
-        this.settings.standardStyles = Object.assign({}, DEFAULT_SETTINGS.standardStyles, saved.standardStyles);
-        this.settings.standardColors = Object.assign({}, DEFAULT_SETTINGS.standardColors, saved.standardColors);
-        if (typeof saved.defaultPreset !== 'string') {
-            this.settings.defaultPreset = DEFAULT_SETTINGS.defaultPreset;
-        }
+        const { settings } = migrateSettings(saved, this.manifest.version);
+        this.settings = settings;
     }
 
     async saveSettings(): Promise<void> {

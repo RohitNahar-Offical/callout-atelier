@@ -10,6 +10,12 @@ import { CalloutConfig, CalloutStyle, SpecialCalloutsSettings } from '../types';
 import { parseMetadata } from '../parser';
 import { createTransparentBg, neonStyles, resolveColor, resolveGradientCss, toPx } from '../utils';
 import { mergeCalloutStyleIntoConfig } from './CalloutModel';
+import {
+    LEGACY_INLINE_ALIASES,
+    LEGACY_LAYOUT_ALIASES,
+    LEGACY_STYLE_ALIASES,
+    resolveLegacyAlias
+} from './migration';
 
 const INLINE_FONT_SIZES: Record<number, string> = {
     1: '0.76em',
@@ -82,7 +88,24 @@ export class StyleTokenEngine {
         }
         const savedLayoutNames = (settings.customLayouts || []).map(l => l.name);
         const defaultLayoutNames = (DEFAULT_SETTINGS.customLayouts || []).map(l => l.name);
-        this.customLayoutNames = Array.from(new Set([...savedLayoutNames, ...defaultLayoutNames]));
+        const legacyLayoutNames = Object.keys(LEGACY_LAYOUT_ALIASES);
+        this.customLayoutNames = Array.from(new Set([...savedLayoutNames, ...defaultLayoutNames, ...legacyLayoutNames]));
+    }
+
+    private findCustomStyle(name: string): CalloutStyle | undefined {
+        const lower = name.toLowerCase();
+        const direct = this.customStylesByKey.get(lower);
+        if (direct) return direct;
+        const legacyTarget = resolveLegacyAlias(lower, LEGACY_STYLE_ALIASES);
+        return legacyTarget ? this.customStylesByKey.get(legacyTarget) : undefined;
+    }
+
+    private findInlinePreset(name: string): CalloutStyle | undefined {
+        const lower = name.toLowerCase();
+        const direct = this.inlinePresetsByKey.get(lower);
+        if (direct) return direct;
+        const legacyTarget = resolveLegacyAlias(lower, LEGACY_INLINE_ALIASES);
+        return legacyTarget ? this.inlinePresetsByKey.get(legacyTarget) : undefined;
     }
 
     /**
@@ -90,11 +113,11 @@ export class StyleTokenEngine {
      */
     resolveBaseStyle(typeName: string): { canonicalType: string; baseStyle: CalloutStyle | null } {
         const lower = (typeName || 'note').trim().toLowerCase();
-        const inlineMatch = this.inlinePresetsByKey.get(lower);
+        const inlineMatch = this.findInlinePreset(lower);
         if (inlineMatch) {
             return { canonicalType: lower, baseStyle: inlineMatch };
         }
-        const customMatch = this.customStylesByKey.get(lower);
+        const customMatch = this.findCustomStyle(lower);
         if (customMatch) {
             return { canonicalType: lower, baseStyle: customMatch };
         }
@@ -149,8 +172,8 @@ export class StyleTokenEngine {
                 mergeCalloutStyleIntoConfig(config, stdStyle, standardColors, customColors);
             }
 
-            // Layer 4: Custom style matching callout type name
-            const typeStyle = this.customStylesByKey.get(typeKey);
+            // Layer 4: Custom style matching callout type name (with legacy alias fallback)
+            const typeStyle = this.findCustomStyle(typeKey);
             if (typeStyle) {
                 mergeCalloutStyleIntoConfig(config, typeStyle, standardColors, customColors);
             }
@@ -171,11 +194,11 @@ export class StyleTokenEngine {
         // Layer 5: style:<name> preset (or bare pipe custom style name)
         let resolvedStyleName = styleParam;
         if (!resolvedStyleName && pipeKey) {
-            const pipeCustom = this.customStylesByKey.get(pipeKey.toLowerCase());
+            const pipeCustom = this.findCustomStyle(pipeKey);
             if (pipeCustom) resolvedStyleName = pipeCustom.name;
         }
         if (resolvedStyleName) {
-            const manualStyle = this.customStylesByKey.get(resolvedStyleName.toLowerCase());
+            const manualStyle = this.findCustomStyle(resolvedStyleName);
             if (manualStyle) {
                 mergeCalloutStyleIntoConfig(config, manualStyle, standardColors, customColors);
             }
@@ -261,7 +284,7 @@ export class StyleTokenEngine {
             );
             config = parsed.config;
             if (parsed.styleParam) {
-                const manual = this.customStylesByKey.get(parsed.styleParam.toLowerCase());
+                const manual = this.findCustomStyle(parsed.styleParam);
                 if (manual) styleOverride = manual;
             }
         }

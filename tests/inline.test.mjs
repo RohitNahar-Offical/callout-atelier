@@ -52,10 +52,10 @@ describe('InlineCalloutParser', () => {
 });
 
 describe('StyleTokenEngine', () => {
-    it('resolves custom presets like obsidian-glass', () => {
+    it('resolves custom presets like core-insight', () => {
         const engine = new StyleTokenEngine(DEFAULT_SETTINGS);
-        const resolved = engine.resolveInlineCallout('obsidian-glass');
-        assert.equal(resolved.canonicalType, 'obsidian-glass');
+        const resolved = engine.resolveInlineCallout('core-insight');
+        assert.equal(resolved.canonicalType, 'core-insight');
         assert.equal(resolved.icon, 'sparkles');
         assert.ok(resolved.cssProps['--sc-inline-gradient']);
         assert.equal(resolved.attrs['data-sc-gradient'], '');

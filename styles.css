@@ -17,8 +17,8 @@ body .callout.callout[data-callout="multi-callout"],
     box-sizing: border-box;
 }
 
-.markdown-source-view.mod-cm6 .cm-embed-block.cm-callout:has(> .callout[data-callout="multi-callout"]),
-.markdown-source-view.mod-cm6 .cm-callout:has(> .callout[data-callout="multi-callout"]) {
+.markdown-source-view.mod-cm6 .cm-embed-block.cm-callout.sc-multi-callout-embed,
+.markdown-source-view.mod-cm6 .cm-callout.sc-multi-callout-embed {
     overflow: visible;
     height: auto;
     contain: none;

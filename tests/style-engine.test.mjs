@@ -209,7 +209,7 @@ describe('Quoted-line Inline Pill fix (InlineCalloutEngine & InlineCalloutParser
         const rawLines = [
             '> [!note] Callout header only',
             '> [!note]+ Collapsible header only',
-            '> [!verified-badge: Ready] for release',
+            '> [!status-verified: Ready] for release',
             '>> [!tip: Nested quote pill] inside blockquote',
             'Code `[!tip: skipped]` and \\[!note: escaped]'
         ];
@@ -240,15 +240,15 @@ describe('Quoted-line Inline Pill fix (InlineCalloutEngine & InlineCalloutParser
         cmDecorations.push(...instance.decorations);
 
         assert.equal(cmDecorations.length, 2);
-        assert.equal(cmDecorations[0].value.spec.widget.match.type, 'verified-badge');
+        assert.equal(cmDecorations[0].value.spec.widget.match.type, 'status-verified');
         assert.equal(cmDecorations[0].value.spec.widget.match.label, 'Ready');
         assert.equal(cmDecorations[1].value.spec.widget.match.type, 'tip');
         assert.equal(cmDecorations[1].value.spec.widget.match.label, 'Nested quote pill');
 
         // Also confirm parser directly handles quoted lines and skips inline code / escaped tokens
-        const directMatches = findInlineCalloutMatches('> [!verified-badge: Ready] `[!x: y]` \\[!x: y]');
+        const directMatches = findInlineCalloutMatches('> [!status-verified: Ready] `[!x: y]` \\[!x: y]');
         assert.equal(directMatches.length, 1);
-        assert.equal(directMatches[0].type, 'verified-badge');
+        assert.equal(directMatches[0].type, 'status-verified');
         assert.equal(directMatches[0].label, 'Ready');
     });
 });

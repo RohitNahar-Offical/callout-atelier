@@ -364,7 +364,7 @@ export function createInitialDraftFromDefaultPreset(
     selectedText = ''
 ): CalloutDraft {
     const content = selectedText || 'Callout content goes here...';
-    const presetKey = (settings.defaultPreset ?? 'obsidian-glass').trim().toLowerCase();
+    const presetKey = (settings.defaultPreset ?? 'core-insight').trim().toLowerCase();
     const customPreset = presetKey
         ? (settings.customStyles || []).find(s => s.name.toLowerCase() === presetKey)
         : undefined;

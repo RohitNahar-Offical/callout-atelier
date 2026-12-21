@@ -125,14 +125,31 @@ function isStandardStyleModified(style, def) {
 }
 var STARTER_CALLOUT_STYLES = [
   {
-    name: "nordic-slate",
-    bg: "#1e293b",
-    border: "#64748b",
-    titleColor: "#e2e8f0",
-    text: "#cbd5e1",
+    name: "core-insight",
+    bg: "#1e1b4b",
+    border: "#818cf8",
+    titleColor: "#e0e7ff",
+    text: "#e2e8f0",
+    link: "#a5b4fc",
+    icon: "sparkles",
+    iconColor: "#c084fc",
+    gradient: "linear-gradient(135deg, rgba(99, 102, 241, 0.18) 0%, rgba(168, 85, 247, 0.10) 100%)",
+    fontSize: 3,
+    borderWidth: "3px",
+    borderStyle: "solid",
+    borderRadius: "12px",
+    titleCenter: true,
+    showInCommandPalette: false
+  },
+  {
+    name: "key-concept",
+    bg: "#172554",
+    border: "#60a5fa",
+    titleColor: "#dbeafe",
+    text: "#e2e8f0",
     link: "#93c5fd",
     icon: "layers",
-    iconColor: "#94a3b8",
+    iconColor: "#60a5fa",
     font: "sans",
     fontSize: 3,
     borderWidth: "3px",
@@ -142,114 +159,61 @@ var STARTER_CALLOUT_STYLES = [
     showInCommandPalette: false
   },
   {
-    name: "obsidian-glass",
-    bg: "#1e1b4b",
-    border: "#818cf8",
-    titleColor: "#c7d2fe",
-    text: "#e2e8f0",
-    link: "#a5b4fc",
-    icon: "sparkles",
-    iconColor: "#c084fc",
-    gradient: "linear-gradient(135deg, rgba(99, 102, 241, 0.16) 0%, rgba(168, 85, 247, 0.10) 100%)",
+    name: "literature-note",
+    bg: "#1c1917",
+    border: "#fb7185",
+    titleColor: "#fecdd3",
+    text: "#f5f5f4",
+    link: "#fda4af",
+    icon: "book-open",
+    iconColor: "#fb7185",
+    font: "serif",
+    fontSize: 3,
+    borderWidth: "3px",
+    borderStyle: "double",
+    borderRadius: "6px",
+    showInCommandPalette: false
+  },
+  {
+    name: "synthesis-hub",
+    bg: "#064e3b",
+    border: "#34d399",
+    titleColor: "#d1fae5",
+    text: "#ecfdf5",
+    link: "#6ee7b7",
+    icon: "git-branch",
+    iconColor: "#34d399",
+    gradient: "linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(52, 211, 153, 0.08) 100%)",
     fontSize: 3,
     borderWidth: "3px",
     borderStyle: "solid",
     borderRadius: "14px",
-    titleCenter: true,
     showInCommandPalette: false
   },
   {
-    name: "swiss-editorial",
-    bg: "#18181b",
-    border: "#f43f5e",
-    titleColor: "#fda4af",
-    text: "#f4f4f5",
-    link: "#fb7185",
-    icon: "book-open",
-    iconColor: "#f43f5e",
-    font: "serif",
-    fontSize: 4,
-    borderWidth: "3px",
-    borderStyle: "double",
-    borderRadius: "4px",
-    showInCommandPalette: false
-  },
-  {
-    name: "sage-botanical",
-    bg: "#064e3b",
-    border: "#34d399",
-    titleColor: "#a7f3d0",
-    text: "#d1fae5",
-    link: "#6ee7b7",
-    icon: "leaf",
-    iconColor: "#34d399",
-    gradient: "linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(52, 211, 153, 0.08) 100%)",
-    fontSize: 3,
-    borderWidth: "3px",
-    borderStyle: "solid",
-    borderRadius: "16px",
-    showInCommandPalette: false
-  },
-  {
-    name: "amber-warmth",
-    bg: "#451a03",
+    name: "open-question",
+    bg: "#422006",
     border: "#fbbf24",
-    titleColor: "#fde68a",
-    text: "#fef3c7",
+    titleColor: "#fef3c7",
+    text: "#fffbeb",
     link: "#fcd34d",
-    icon: "sun",
+    icon: "help-circle",
     iconColor: "#fbbf24",
     gradient: "linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(217, 119, 6, 0.08) 100%)",
     fontSize: 3,
     borderWidth: "3px",
     borderStyle: "solid",
     borderRadius: "12px",
-    center: true,
     showInCommandPalette: false
   },
   {
-    name: "cyan-telemetry",
-    bg: "#0b1320",
-    border: "#22d3ee",
-    titleColor: "#67e8f9",
-    text: "#cbd5e1",
-    link: "#38bdf8",
-    icon: "terminal",
-    iconColor: "#22d3ee",
-    font: "mono",
-    fontSize: 2,
-    neon: "#22d3ee",
-    borderWidth: "3px",
-    borderStyle: "solid",
-    borderRadius: "6px",
-    compact: true,
-    showInCommandPalette: false
-  },
-  {
-    name: "rose-quartz",
-    bg: "#4c0519",
-    border: "#f472b6",
-    titleColor: "#fbcfe8",
-    text: "#fce7f3",
-    link: "#f9a8d4",
-    icon: "feather",
-    iconColor: "#f472b6",
-    gradient: "radial-gradient(circle, rgba(244, 114, 182, 0.22) 0%, rgba(192, 132, 252, 0.14) 55%, rgba(129, 140, 248, 0.10) 100%)",
-    fontSize: 3,
-    borderWidth: "3px",
-    borderStyle: "solid",
-    borderRadius: "15px",
-    titleCenter: true,
-    showInCommandPalette: false
-  },
-  {
-    name: "cobalt-blueprint",
+    name: "action-plan",
     bg: "#0f172a",
     border: "#38bdf8",
-    titleColor: "#bae6fd",
-    text: "#e0f2fe",
+    titleColor: "#e0f2fe",
+    text: "#e2e8f0",
     link: "#7dd3fc",
-    icon: "compass",
+    icon: "list-todo",
     iconColor: "#38bdf8",
     font: "mono",
     fontSize: 2,
@@ -258,6 +222,41 @@ var STARTER_CALLOUT_STYLES = [
     borderRadius: "8px",
     compact: true,
     showInCommandPalette: false
+  },
+  {
+    name: "decision-log",
+    bg: "#0b1320",
+    border: "#22d3ee",
+    titleColor: "#cffafe",
+    text: "#e2e8f0",
+    link: "#67e8f9",
+    icon: "scale",
+    iconColor: "#22d3ee",
+    font: "mono",
+    fontSize: 2,
+    neon: "#22d3ee",
+    borderWidth: "3px",
+    borderStyle: "solid",
+    borderRadius: "8px",
+    compact: true,
+    showInCommandPalette: false
+  },
+  {
+    name: "reflection-box",
+    bg: "#4c0519",
+    border: "#f472b6",
+    titleColor: "#fce7f3",
+    text: "#fdf2f8",
+    link: "#f9a8d4",
+    icon: "feather",
+    iconColor: "#f472b6",
+    gradient: "radial-gradient(circle, rgba(244, 114, 182, 0.20) 0%, rgba(192, 132, 252, 0.12) 55%, rgba(129, 140, 248, 0.08) 100%)",
+    fontSize: 3,
+    borderWidth: "3px",
+    borderStyle: "solid",
+    borderRadius: "14px",
+    titleCenter: true,
+    showInCommandPalette: false
   }
 ];
 function buildStarterCalloutStyles() {
@@ -265,7 +264,7 @@ function buildStarterCalloutStyles() {
 }
 var STARTER_CUSTOM_LAYOUTS = [
   {
-    name: "editorial-bento",
+    name: "note-overview",
     cols: 2,
     rows: 2,
     gridAreas: '"area1 area1" "area2 area3"',
@@ -273,33 +272,33 @@ var STARTER_CUSTOM_LAYOUTS = [
     boxes: [
       {
         id: "area1",
-        label: "Spotlight",
+        label: "Core Thesis",
         type: "info",
-        title: "Overview Spotlight",
-        content: "Executive summary or primary callout spanning top row...",
+        title: "Core Thesis",
+        content: "Distill the single big idea of this note in 1\u20132 crisp sentences...",
         bgColor: "#1e1b4b",
         borderColor: "#818cf8",
         iconColor: "#c084fc",
         linkColor: "#a5b4fc",
-        gradient: "linear-gradient(135deg, rgba(99, 102, 241, 0.16) 0%, rgba(168, 85, 247, 0.10) 100%)",
+        gradient: "linear-gradient(135deg, rgba(99, 102, 241, 0.18) 0%, rgba(168, 85, 247, 0.10) 100%)",
         iconName: "sparkles",
         fontSize: 4,
         borderWidth: "3px",
         borderStyle: "solid",
-        borderRadius: "14px",
+        borderRadius: "12px",
         titleCenter: true,
         compact: true
       },
       {
         id: "area2",
-        label: "Key Insights",
+        label: "Key Takeaways",
         type: "tip",
-        title: "Key Insights",
-        content: "- Refined palette\n- Balanced spacing",
+        title: "Key Takeaways",
+        content: "- Atomic insight one\n- Supporting mental model",
         bgColor: "#064e3b",
         borderColor: "#34d399",
         iconColor: "#34d399",
-        iconName: "leaf",
+        iconName: "git-branch",
         borderWidth: "3px",
         borderStyle: "solid",
         borderRadius: "12px",
@@ -307,13 +306,13 @@ var STARTER_CUSTOM_LAYOUTS = [
       },
       {
         id: "area3",
-        label: "Architecture",
+        label: "Related Links",
         type: "note",
-        title: "Architecture",
-        content: "Supporting notes and structured references...",
-        bgColor: "#1e293b",
-        borderColor: "#64748b",
-        iconColor: "#94a3b8",
+        title: "Related Links",
+        content: "- [[Linked Concept]]\n- Open follow-up question...",
+        bgColor: "#172554",
+        borderColor: "#60a5fa",
+        iconColor: "#60a5fa",
         iconName: "layers",
         borderWidth: "3px",
         borderStyle: "solid",
@@ -323,7 +322,7 @@ var STARTER_CUSTOM_LAYOUTS = [
     ]
   },
   {
-    name: "studio-workspace",
+    name: "research-canvas",
     cols: 3,
     rows: 3,
     gridAreas: '"area1 area1 area1" "area2 area3 area3" "area2 area3 area3"',
@@ -331,10 +330,10 @@ var STARTER_CUSTOM_LAYOUTS = [
     boxes: [
       {
         id: "area1",
-        label: "Top Header",
+        label: "Research Question",
         type: "quote",
-        title: "Workspace Banner",
-        content: "Project status, milestone, and active sprint focus...",
+        title: "Research Question",
+        content: "What core problem, hypothesis, or topic are you investigating?",
         bgColor: "#0f172a",
         borderColor: "#38bdf8",
         iconColor: "#38bdf8",
@@ -348,16 +347,16 @@ var STARTER_CUSTOM_LAYOUTS = [
       },
       {
         id: "area2",
-        label: "Index",
+        label: "Sources",
         type: "example",
-        title: "Navigation",
-        content: "- Core Spec\n- API Routes\n- Benchmarks",
-        bgColor: "#18181b",
-        borderColor: "#71717a",
-        iconColor: "#a1a1aa",
+        title: "Sources",
+        content: "- Paper / Book\n- Primary Quote\n- Author / Year",
+        bgColor: "#1c1917",
+        borderColor: "#fb7185",
+        iconColor: "#fb7185",
         font: "mono",
         fontSize: 2,
-        iconName: "terminal",
+        iconName: "book-open",
         borderWidth: "3px",
         borderStyle: "dashed",
         borderRadius: "10px",
@@ -365,15 +364,15 @@ var STARTER_CUSTOM_LAYOUTS = [
       },
       {
         id: "area3",
-        label: "Primary Canvas",
+        label: "Synthesis",
         type: "note",
-        title: "Primary Canvas",
-        content: "Main technical breakdown and architectural notes...",
+        title: "Synthesis",
+        content: "Connect evidence in your own words to form durable evergreen notes...",
         bgColor: "#1e1b4b",
         borderColor: "#818cf8",
         iconColor: "#a5b4fc",
         linkColor: "#93c5fd",
-        iconName: "layers",
+        iconName: "sparkles",
         borderWidth: "3px",
         borderStyle: "solid",
         borderRadius: "12px"
@@ -381,7 +380,7 @@ var STARTER_CUSTOM_LAYOUTS = [
     ]
   },
   {
-    name: "telemetry-trio",
+    name: "sprint-snapshot",
     cols: 3,
     rows: 1,
     gridAreas: '"area1 area2 area3"',
@@ -389,65 +388,55 @@ var STARTER_CUSTOM_LAYOUTS = [
     boxes: [
       {
         id: "area1",
-        label: "Velocity",
+        label: "Top Priority",
         type: "info",
-        title: "Velocity",
-        content: "**98.4%**\nSprint efficiency",
-        bgColor: "#0b1320",
-        borderColor: "#22d3ee",
-        titleColor: "#67e8f9",
-        iconColor: "#22d3ee",
-        textColor: "#cbd5e1",
-        neon: "#22d3ee",
+        title: "Top Priority",
+        content: "- Core deliverable\n- Next milestone",
+        bgColor: "#0f172a",
+        borderColor: "#38bdf8",
+        iconColor: "#38bdf8",
         font: "mono",
         fontSize: 2,
-        iconName: "terminal",
+        iconName: "list-todo",
         borderWidth: "3px",
         borderStyle: "solid",
         borderRadius: "10px",
-        center: true,
         compact: true
       },
       {
         id: "area2",
-        label: "Reliability",
+        label: "Completed",
         type: "success",
-        title: "Reliability",
-        content: "**99.98%**\nSystem uptime",
+        title: "Completed",
+        content: "- Verified progress\n- Shipped notes",
         bgColor: "#064e3b",
         borderColor: "#34d399",
-        titleColor: "#a7f3d0",
         iconColor: "#34d399",
-        textColor: "#d1fae5",
-        iconName: "check-circle",
+        iconName: "check-circle-2",
         borderWidth: "3px",
         borderStyle: "solid",
         borderRadius: "10px",
-        center: true,
         compact: true
       },
       {
         id: "area3",
-        label: "Review Queue",
+        label: "Blockers",
         type: "warning",
-        title: "Review Queue",
-        content: "**2 Open**\nPending sign-off",
-        bgColor: "#451a03",
+        title: "Blockers",
+        content: "- Open decision\n- Waiting on input",
+        bgColor: "#422006",
         borderColor: "#fbbf24",
-        titleColor: "#fde68a",
         iconColor: "#fbbf24",
-        textColor: "#fef3c7",
-        iconName: "sun",
+        iconName: "alert-triangle",
         borderWidth: "3px",
         borderStyle: "solid",
         borderRadius: "10px",
-        center: true,
         compact: true
       }
     ]
   },
   {
-    name: "minimal-quad",
+    name: "weekly-review",
     cols: 2,
     rows: 2,
     gridAreas: '"area1 area2" "area3 area4"',
@@ -455,70 +444,64 @@ var STARTER_CUSTOM_LAYOUTS = [
     boxes: [
       {
         id: "area1",
-        label: "Objectives",
-        type: "note",
-        title: "Objectives",
-        content: "- Ship v2.1\n- Polish presets",
-        bgColor: "#1e293b",
-        borderColor: "#64748b",
-        titleColor: "#e2e8f0",
-        textColor: "#cbd5e1",
-        iconName: "layers",
-        col: 2,
+        label: "Wins",
+        type: "success",
+        title: "Wins & Progress",
+        content: "- Finished key draft\n- Cleared inbox",
+        bgColor: "#064e3b",
+        borderColor: "#34d399",
+        iconColor: "#34d399",
+        gradient: "linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(52, 211, 153, 0.08) 100%)",
+        iconName: "git-branch",
         borderWidth: "3px",
         borderStyle: "solid",
-        borderRadius: "14px",
+        borderRadius: "12px",
         compact: true
       },
       {
         id: "area2",
-        label: "Botanical",
+        label: "Lessons",
         type: "tip",
-        title: "Progress",
-        content: "Verified deliverables...",
-        bgColor: "#064e3b",
-        borderColor: "#34d399",
-        titleColor: "#a7f3d0",
-        textColor: "#d1fae5",
-        gradient: "linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(52, 211, 153, 0.08) 100%)",
-        iconName: "leaf",
+        title: "Lessons Learned",
+        content: "- What worked well?\n- What surprised me?",
+        bgColor: "#172554",
+        borderColor: "#60a5fa",
+        iconColor: "#60a5fa",
+        iconName: "lightbulb",
         borderWidth: "3px",
         borderStyle: "solid",
-        borderRadius: "14px",
+        borderRadius: "12px",
         compact: true
       },
       {
         id: "area3",
-        label: "Watchlist",
+        label: "Friction",
         type: "warning",
-        title: "Watchlist",
-        content: "Dependencies & risks...",
-        bgColor: "#18181b",
-        borderColor: "#f43f5e",
-        titleColor: "#fda4af",
-        textColor: "#f4f4f5",
-        font: "serif",
-        iconName: "book-open",
+        title: "Friction & Risks",
+        content: "- Stalled notes or tasks\n- Bottlenecks to clear",
+        bgColor: "#422006",
+        borderColor: "#fbbf24",
+        iconColor: "#fbbf24",
+        iconName: "help-circle",
         borderWidth: "3px",
-        borderStyle: "double",
-        borderRadius: "8px",
+        borderStyle: "solid",
+        borderRadius: "12px",
         compact: true
       },
       {
         id: "area4",
-        label: "Quartz",
+        label: "Next Focus",
         type: "quote",
-        title: "Retrospective",
-        content: "Team reflections & notes...",
+        title: "Next Week Focus",
+        content: "Choose the 1\u20133 outcomes that matter most next week...",
         bgColor: "#4c0519",
         borderColor: "#f472b6",
-        titleColor: "#fbcfe8",
-        textColor: "#fce7f3",
-        gradient: "radial-gradient(circle, rgba(244, 114, 182, 0.22) 0%, rgba(192, 132, 252, 0.14) 100%)",
+        iconColor: "#f472b6",
+        gradient: "radial-gradient(circle, rgba(244, 114, 182, 0.18) 0%, rgba(192, 132, 252, 0.10) 100%)",
         iconName: "feather",
         borderWidth: "3px",
         borderStyle: "solid",
-        borderRadius: "14px",
+        borderRadius: "12px",
         titleCenter: true,
         compact: true
       }
@@ -533,7 +516,7 @@ function buildStarterCustomLayouts() {
 }
 var STARTER_INLINE_PRESETS = [
   {
-    name: "verified-badge",
+    name: "status-verified",
     bg: "#064e3b",
     border: "#10b981",
     titleColor: "#a7f3d0",
@@ -548,15 +531,15 @@ var STARTER_INLINE_PRESETS = [
     borderRadius: "999px"
   },
   {
-    name: "cyber-alert",
-    bg: "#090d16",
-    border: "#00f2ff",
-    titleColor: "#67e8f9",
-    text: "#ecfeff",
-    link: "#22d3ee",
-    icon: "zap",
-    iconColor: "#00f2ff",
-    neon: "#00f2ff",
+    name: "critical-risk",
+    bg: "#450a0a",
+    border: "#f87171",
+    titleColor: "#fecaca",
+    text: "#fef2f2",
+    link: "#fca5a5",
+    icon: "alert-triangle",
+    iconColor: "#f87171",
+    neon: "#ef4444",
     font: "mono",
     fontSize: 2,
     borderWidth: "1.5px",
@@ -564,7 +547,7 @@ var STARTER_INLINE_PRESETS = [
     borderRadius: "6px"
   },
   {
-    name: "glass-chip",
+    name: "insight-pill",
     bg: "#1e1b4b",
     border: "#818cf8",
     titleColor: "#e0e7ff",
@@ -573,43 +556,43 @@ var STARTER_INLINE_PRESETS = [
     icon: "sparkles",
     iconColor: "#c084fc",
     gradient: "linear-gradient(135deg, rgba(99, 102, 241, 0.24) 0%, rgba(168, 85, 247, 0.16) 100%)",
-    fontSize: 3,
+    fontSize: 2,
     borderWidth: "1.5px",
     borderStyle: "solid",
     borderRadius: "999px"
   },
   {
-    name: "draft-note",
+    name: "fleeting-note",
     bg: "#451a03",
     border: "#f59e0b",
     titleColor: "#fde68a",
     text: "#fef3c7",
     link: "#fcd34d",
-    icon: "pencil",
+    icon: "pencil-line",
     iconColor: "#fbbf24",
     font: "hand",
-    fontSize: 3,
+    fontSize: 2,
     borderWidth: "1.5px",
     borderStyle: "dashed",
     borderRadius: "8px"
   },
   {
-    name: "editorial-tag",
-    bg: "#1c1917",
-    border: "#a8a29e",
-    titleColor: "#f5f5f4",
-    text: "#e7e5e4",
-    link: "#d6d3d1",
-    icon: "bookmark",
-    iconColor: "#d6d3d1",
+    name: "evergreen-ref",
+    bg: "#14532d",
+    border: "#4ade80",
+    titleColor: "#dcfce7",
+    text: "#f0fdf4",
+    link: "#86efac",
+    icon: "sprout",
+    iconColor: "#4ade80",
     font: "serif",
-    fontSize: 3,
+    fontSize: 2,
     borderWidth: "3px",
     borderStyle: "double",
-    borderRadius: "4px"
+    borderRadius: "6px"
   },
   {
-    name: "hot-fix",
+    name: "priority-now",
     bg: "#4c0519",
     border: "#fb7185",
     titleColor: "#fecdd3",
@@ -625,28 +608,28 @@ var STARTER_INLINE_PRESETS = [
     compact: true
   },
   {
-    name: "aurora-pill",
+    name: "moc-link",
     bg: "#0f172a",
     border: "#2dd4bf",
     titleColor: "#ccfbf1",
     text: "#f0fdfa",
     link: "#5eead4",
-    icon: "wand-2",
+    icon: "compass",
     iconColor: "#5eead4",
     gradient: "linear-gradient(120deg, rgba(14, 165, 233, 0.24) 0%, rgba(45, 212, 191, 0.20) 50%, rgba(168, 85, 247, 0.22) 100%)",
-    fontSize: 3,
+    fontSize: 2,
     borderWidth: "1.5px",
     borderStyle: "solid",
     borderRadius: "999px"
   },
   {
-    name: "blueprint-ref",
+    name: "concept-axiom",
     bg: "#0f172a",
     border: "#38bdf8",
     titleColor: "#bae6fd",
     text: "#e0f2fe",
     link: "#7dd3fc",
-    icon: "compass",
+    icon: "cpu",
     iconColor: "#38bdf8",
     font: "mono",
     fontSize: 2,
@@ -754,11 +737,102 @@ var DEFAULT_SETTINGS = {
   inlinePresets: buildStarterInlinePresets(),
   standardStyles: { ...DEFAULT_STANDARD_STYLES },
   customLayouts: buildStarterCustomLayouts(),
-  defaultPreset: "obsidian-glass",
+  defaultPreset: "core-insight",
   lastVersion: "",
   continuousIconAnimation: false,
   enableInlineCallouts: true
 };
+
+// src/core/migration.ts
+var LEGACY_STYLE_ALIASES = {
+  "obsidian-glass": "core-insight",
+  "nordic-slate": "key-concept",
+  "swiss-editorial": "literature-note",
+  "sage-botanical": "synthesis-hub",
+  "amber-warmth": "open-question",
+  "cobalt-blueprint": "action-plan",
+  "cyan-telemetry": "decision-log",
+  "rose-quartz": "reflection-box"
+};
+var LEGACY_INLINE_ALIASES = {
+  "verified-badge": "status-verified",
+  "cyber-alert": "critical-risk",
+  "glass-chip": "insight-pill",
+  "draft-note": "fleeting-note",
+  "editorial-tag": "evergreen-ref",
+  "hot-fix": "priority-now",
+  "aurora-pill": "moc-link",
+  "blueprint-ref": "concept-axiom"
+};
+var LEGACY_LAYOUT_ALIASES = {
+  "editorial-bento": "note-overview",
+  "studio-workspace": "research-canvas",
+  "telemetry-trio": "sprint-snapshot",
+  "minimal-quad": "weekly-review"
+};
+function resolveLegacyAlias(name, aliasMap) {
+  if (!name) return null;
+  const key = name.trim().toLowerCase();
+  return aliasMap[key] || null;
+}
+function mergeMissingByName(existing, starters) {
+  const merged = existing.slice();
+  const seen = new Set(existing.map((item) => item.name.toLowerCase()));
+  let added = 0;
+  for (const starter of starters) {
+    const key = starter.name.toLowerCase();
+    if (!seen.has(key)) {
+      merged.push(starter);
+      seen.add(key);
+      added++;
+    }
+  }
+  return { merged, added };
+}
+function migrateSettings(saved, manifestVersion) {
+  const raw = saved || {};
+  const settings = Object.assign({}, DEFAULT_SETTINGS, raw);
+  const hasSavedStyles = Array.isArray(raw.customStyles);
+  const hasSavedInline = Array.isArray(raw.inlinePresets);
+  const hasSavedLayouts = Array.isArray(raw.customLayouts);
+  settings.customStyles = Array.isArray(raw.customStyles) ? raw.customStyles.slice() : buildStarterCalloutStyles();
+  settings.inlinePresets = Array.isArray(raw.inlinePresets) ? raw.inlinePresets.slice() : buildStarterInlinePresets();
+  settings.customColors = Array.isArray(raw.customColors) ? raw.customColors.slice() : [];
+  settings.customLayouts = Array.isArray(raw.customLayouts) ? raw.customLayouts.slice() : buildStarterCustomLayouts();
+  settings.standardStyles = Object.assign({}, DEFAULT_SETTINGS.standardStyles, raw.standardStyles);
+  settings.standardColors = Object.assign({}, DEFAULT_SETTINGS.standardColors, raw.standardColors);
+  if (typeof raw.defaultPreset !== "string") {
+    settings.defaultPreset = DEFAULT_SETTINGS.defaultPreset;
+  }
+  let addedStyles = 0;
+  let addedInlinePresets = 0;
+  let addedLayouts = 0;
+  const isVersionUpgrade = raw.lastVersion !== manifestVersion;
+  if (isVersionUpgrade) {
+    if (hasSavedStyles) {
+      const res = mergeMissingByName(settings.customStyles, buildStarterCalloutStyles());
+      settings.customStyles = res.merged;
+      addedStyles = res.added;
+    }
+    if (hasSavedInline) {
+      const res = mergeMissingByName(settings.inlinePresets, buildStarterInlinePresets());
+      settings.inlinePresets = res.merged;
+      addedInlinePresets = res.added;
+    }
+    if (hasSavedLayouts) {
+      const res = mergeMissingByName(settings.customLayouts, buildStarterCustomLayouts());
+      settings.customLayouts = res.merged;
+      addedLayouts = res.added;
+    }
+  }
+  return {
+    settings,
+    migrated: addedStyles > 0 || addedInlinePresets > 0 || addedLayouts > 0,
+    addedStyles,
+    addedInlinePresets,
+    addedLayouts
+  };
+}
 
 // src/utils.ts
 function debounce(func, wait) {
@@ -2559,7 +2633,7 @@ function applyPresetToDraft(draft, typeOrCustom, settings, opts) {
 function createInitialDraftFromDefaultPreset(settings, selectedText = "") {
   var _a, _b;
   const content = selectedText || "Callout content goes here...";
-  const presetKey = ((_a = settings.defaultPreset) != null ? _a : "obsidian-glass").trim().toLowerCase();
+  const presetKey = ((_a = settings.defaultPreset) != null ? _a : "core-insight").trim().toLowerCase();
   const customPreset = presetKey ? (settings.customStyles || []).find((s) => s.name.toLowerCase() === presetKey) : void 0;
   const canonical = presetKey ? resolveCalloutType(presetKey) : "";
   const stdPreset = !customPreset && canonical ? ((_b = settings.standardStyles) == null ? void 0 : _b[canonical]) || DEFAULT_STANDARD_STYLES[canonical] : void 0;
@@ -3048,7 +3122,22 @@ var StyleTokenEngine = class {
     }
     const savedLayoutNames = (settings.customLayouts || []).map((l) => l.name);
     const defaultLayoutNames = (DEFAULT_SETTINGS.customLayouts || []).map((l) => l.name);
-    this.customLayoutNames = Array.from(/* @__PURE__ */ new Set([...savedLayoutNames, ...defaultLayoutNames]));
+    const legacyLayoutNames = Object.keys(LEGACY_LAYOUT_ALIASES);
+    this.customLayoutNames = Array.from(/* @__PURE__ */ new Set([...savedLayoutNames, ...defaultLayoutNames, ...legacyLayoutNames]));
+  }
+  findCustomStyle(name) {
+    const lower = name.toLowerCase();
+    const direct = this.customStylesByKey.get(lower);
+    if (direct) return direct;
+    const legacyTarget = resolveLegacyAlias(lower, LEGACY_STYLE_ALIASES);
+    return legacyTarget ? this.customStylesByKey.get(legacyTarget) : void 0;
+  }
+  findInlinePreset(name) {
+    const lower = name.toLowerCase();
+    const direct = this.inlinePresetsByKey.get(lower);
+    if (direct) return direct;
+    const legacyTarget = resolveLegacyAlias(lower, LEGACY_INLINE_ALIASES);
+    return legacyTarget ? this.inlinePresetsByKey.get(legacyTarget) : void 0;
   }
   /**
    * Resolves a callout type / preset name to its base CalloutStyle if one exists.
@@ -3056,11 +3145,11 @@ var StyleTokenEngine = class {
   resolveBaseStyle(typeName) {
     var _a;
     const lower = (typeName || "note").trim().toLowerCase();
-    const inlineMatch = this.inlinePresetsByKey.get(lower);
+    const inlineMatch = this.findInlinePreset(lower);
     if (inlineMatch) {
       return { canonicalType: lower, baseStyle: inlineMatch };
     }
-    const customMatch = this.customStylesByKey.get(lower);
+    const customMatch = this.findCustomStyle(lower);
     if (customMatch) {
       return { canonicalType: lower, baseStyle: customMatch };
     }
@@ -3103,7 +3192,7 @@ var StyleTokenEngine = class {
       if (isStandardStyleModified(stdStyle, defStyle) && stdStyle) {
         mergeCalloutStyleIntoConfig(config, stdStyle, standardColors, customColors);
       }
-      const typeStyle = this.customStylesByKey.get(typeKey);
+      const typeStyle = this.findCustomStyle(typeKey);
       if (typeStyle) {
         mergeCalloutStyleIntoConfig(config, typeStyle, standardColors, customColors);
       }
@@ -3119,11 +3208,11 @@ var StyleTokenEngine = class {
     }
     let resolvedStyleName = styleParam;
     if (!resolvedStyleName && pipeKey) {
-      const pipeCustom = this.customStylesByKey.get(pipeKey.toLowerCase());
+      const pipeCustom = this.findCustomStyle(pipeKey);
       if (pipeCustom) resolvedStyleName = pipeCustom.name;
     }
     if (resolvedStyleName) {
-      const manualStyle = this.customStylesByKey.get(resolvedStyleName.toLowerCase());
+      const manualStyle = this.findCustomStyle(resolvedStyleName);
       if (manualStyle) {
         mergeCalloutStyleIntoConfig(config, manualStyle, standardColors, customColors);
       }
@@ -3199,7 +3288,7 @@ var StyleTokenEngine = class {
       );
       config = parsed.config;
       if (parsed.styleParam) {
-        const manual = this.customStylesByKey.get(parsed.styleParam.toLowerCase());
+        const manual = this.findCustomStyle(parsed.styleParam);
         if (manual) styleOverride = manual;
       }
     }
@@ -5113,7 +5202,8 @@ var CalloutProcessor = class {
   recomputeIndices() {
     const savedNames = (this.settings.customLayouts || []).map((l) => l.name);
     const defaultNames = (DEFAULT_SETTINGS.customLayouts || []).map((l) => l.name);
-    this.customLayoutNames = Array.from(/* @__PURE__ */ new Set([...savedNames, ...defaultNames]));
+    const legacyNames = Object.keys(LEGACY_LAYOUT_ALIASES);
+    this.customLayoutNames = Array.from(/* @__PURE__ */ new Set([...savedNames, ...defaultNames, ...legacyNames]));
   }
   /**
    * Updates the settings reference and clears element cache
@@ -5146,7 +5236,7 @@ var CalloutProcessor = class {
    * Main entry point for processing a callout element with fast paths and full stale-state reset.
    */
   processCallout(calloutEl) {
-    var _a;
+    var _a, _b;
     try {
       const calloutType = calloutEl.getAttribute("data-callout");
       if (calloutType === "multi-callout") {
@@ -5216,6 +5306,14 @@ var CalloutProcessor = class {
         combinedMetadata,
         { pipeMetadata }
       );
+      const parentEmbed = calloutEl.parentElement;
+      if (parentEmbed && ((_b = parentEmbed.classList) == null ? void 0 : _b.contains("cm-callout"))) {
+        if (calloutType === "multi-callout") {
+          parentEmbed.classList.add("sc-multi-callout-embed");
+        } else {
+          parentEmbed.classList.remove("sc-multi-callout-embed");
+        }
+      }
       if (!combinedMetadata && !layoutParam && !calloutEl.hasAttribute("data-sc-styled") && !hasConfigStyling(config)) {
         return;
       }
@@ -5251,11 +5349,10 @@ var CalloutProcessor = class {
         this.scheduleColumnRetry(calloutEl, config.col);
       }
       if (config.customLayout) {
-        const layout = (this.settings.customLayouts || []).find(
-          (l) => l.name.toLowerCase() === config.customLayout
-        ) || (DEFAULT_SETTINGS.customLayouts || []).find(
-          (l) => l.name.toLowerCase() === config.customLayout
-        );
+        const lookupName = config.customLayout.toLowerCase();
+        const legacyLayout = resolveLegacyAlias(lookupName, LEGACY_LAYOUT_ALIASES);
+        const findLayout = (name) => (this.settings.customLayouts || []).find((l) => l.name.toLowerCase() === name) || (DEFAULT_SETTINGS.customLayouts || []).find((l) => l.name.toLowerCase() === name);
+        const layout = findLayout(lookupName) || (legacyLayout ? findLayout(legacyLayout) : void 0);
         if (layout) {
           this.applyCustomLayoutAreas(calloutEl, layout);
           calloutEl.setAttribute("data-sc-styled", "true");
@@ -8215,10 +8312,10 @@ var InsertCalloutModal = class extends BaseScModal {
 
 // src/modals/MultiColumnBuilderModal.ts
 var SAVED_LAYOUT_DISPLAY_META = {
-  "editorial-bento": { name: "Editorial Bento", desc: "Spotlight banner & dual tiles", icon: "sparkles" },
-  "studio-workspace": { name: "Studio Workspace", desc: "Header, sidebar & canvas", icon: "layout-dashboard" },
-  "telemetry-trio": { name: "Telemetry Trio", desc: "3 balanced metric columns", icon: "columns" },
-  "minimal-quad": { name: "Minimalist Quad", desc: "2\xD72 harmonized Bento grid", icon: "grid" }
+  "note-overview": { name: "Note Overview", desc: "Core thesis, takeaways & links", icon: "sparkles" },
+  "research-canvas": { name: "Research Canvas", desc: "Question, sources & synthesis", icon: "layout-dashboard" },
+  "sprint-snapshot": { name: "Sprint Snapshot", desc: "Priority, completed & blockers", icon: "columns" },
+  "weekly-review": { name: "Weekly Review", desc: "Wins, lessons, friction & focus", icon: "grid" }
 };
 var MultiColumnBuilderModal = class extends BaseScModal {
   constructor(app, settings, editor, options) {
@@ -8299,11 +8396,11 @@ var MultiColumnBuilderModal = class extends BaseScModal {
   }
   createDefaultDashboardState() {
     const available = this.getAvailableLayouts();
-    const editorial = available.find((l) => l.name.toLowerCase() === "editorial-bento") || available[0];
-    if (editorial) {
-      this.activeLayoutKey = `custom-layout:${editorial.name}`;
-      this.sourceLayoutName = editorial.name;
-      return layoutToGridState(editorial, this.selectedText);
+    const defaultLayout = available.find((l) => l.name.toLowerCase() === "note-overview") || available[0];
+    if (defaultLayout) {
+      this.activeLayoutKey = `custom-layout:${defaultLayout.name}`;
+      this.sourceLayoutName = defaultLayout.name;
+      return layoutToGridState(defaultLayout, this.selectedText);
     }
     return initGridMatrix(2, 3, this.selectedText);
   }
@@ -9224,7 +9321,7 @@ var StyleEditorModal = class extends BaseScModal {
           cls: "sc-bento-input",
           type: "text",
           value: this.style.name,
-          attr: { placeholder: this.isInlinePreset ? "e.g. verified-badge" : "e.g. cyber-note" }
+          attr: { placeholder: this.isInlinePreset ? "e.g. status-verified" : "e.g. core-insight" }
         });
         nameInput.oninput = () => {
           this.style.name = nameInput.value.toLowerCase().replace(/\s+/g, "-");
@@ -9755,7 +9852,7 @@ var DefaultsBentoView = class extends BaseSettingsSection {
   }
   renderDefaultsCard(parent) {
     var _a;
-    const currentDefaultPreset = (_a = this.plugin.settings.defaultPreset) != null ? _a : "obsidian-glass";
+    const currentDefaultPreset = (_a = this.plugin.settings.defaultPreset) != null ? _a : "core-insight";
     const defaultsCard = this.createBentoSection(parent, {
       title: "Studio & Behavior Defaults",
       icon: "sparkles",
@@ -9763,9 +9860,9 @@ var DefaultsBentoView = class extends BaseSettingsSection {
       rightSlot: (head) => {
         new import_obsidian11.ButtonComponent(head).setButtonText("Reset").onClick(() => {
           void (async () => {
-            this.plugin.settings.defaultPreset = "obsidian-glass";
+            this.plugin.settings.defaultPreset = "core-insight";
             await this.plugin.saveSettings();
-            new import_obsidian11.Notice("Default preset reset to Obsidian Glass.");
+            new import_obsidian11.Notice("Default preset reset to Core Insight.");
             this.host.refresh();
           })();
         });
@@ -10021,7 +10118,7 @@ var DefaultsBentoView = class extends BaseSettingsSection {
     settings.standardStyles = Object.fromEntries(
       Object.entries(DEFAULT_STANDARD_STYLES).map(([k, v]) => [k, { ...v }])
     );
-    settings.defaultPreset = "obsidian-glass";
+    settings.defaultPreset = "core-insight";
     settings.continuousIconAnimation = false;
     settings.enableInlineCallouts = true;
   }
@@ -10540,20 +10637,20 @@ var SyntaxGuideView = class extends BaseSettingsSection {
       this.createGuideCodeCard(
         compareGrid,
         "Best: Save Once as a Preset",
-        "> [!obsidian-glass] Idea\n> Notes...",
+        "> [!core-insight] Idea\n> Notes...",
         "Short, clean Markdown. Edit the preset once and every note updates."
       );
       const tipsGrid = this.createBentoGrid(body, 2);
       this.createGuideCodeCard(
         tipsGrid,
         "Tweak Only One Option",
-        "> [!obsidian-glass] (compact) Quick Tip\n> [!obsidian-glass] (font:mono) Code Note",
+        "> [!core-insight] (compact) Quick Tip\n> [!core-insight] (font:mono) Code Note",
         "Start with a preset and add only what changes inside ( )."
       );
       this.createGuideCodeCard(
         tipsGrid,
         "Short Pills & Named Dashboards",
-        "Check [!key-term: OKLCH] by [!deadline-due: Fri]\n> [!multi-callout] (editorial-bento)",
+        "Check [!key-term: OKLCH] by [!deadline-due: Fri]\n> [!multi-callout] (note-overview)",
         "Reuse inline pills and saved layout names instead of raw coordinates."
       );
       this.createGuideTable(body, "Quick Habits", [
@@ -10606,7 +10703,7 @@ var SyntaxGuideView = class extends BaseSettingsSection {
       this.createGuideCodeCard(
         topGrid,
         "Inline Callout Pills & [! Autocomplete",
-        "Status [!verified-badge: Done] or [!tip (neon:cyan): Ready]",
+        "Status [!status-verified: Done] or [!tip (neon:cyan): Ready]",
         "Type [! mid-sentence to insert styled inline pills inside paragraphs, lists, tables, and blockquotes. Type ( before : for metadata autocomplete."
       );
       this.createCollapsibleGuideSection(syntaxBody, "Quick Switcher & Editor Commands", true, (body) => {
@@ -12236,25 +12333,8 @@ var SpecialCallouts = class extends import_obsidian19.Plugin {
    */
   async loadSettings() {
     const saved = await this.loadData() || {};
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
-    this.settings.customStyles = Array.isArray(saved.customStyles) ? saved.customStyles : DEFAULT_SETTINGS.customStyles || [];
-    this.settings.inlinePresets = Array.isArray(saved.inlinePresets) ? saved.inlinePresets : buildStarterInlinePresets();
-    this.settings.customColors = Array.isArray(saved.customColors) ? saved.customColors : DEFAULT_SETTINGS.customColors || [];
-    this.settings.customLayouts = Array.isArray(saved.customLayouts) ? saved.customLayouts : buildStarterCustomLayouts();
-    if (Array.isArray(saved.customLayouts) && saved.lastVersion !== this.manifest.version) {
-      const existingLayoutNames = new Set(this.settings.customLayouts.map((l) => l.name.toLowerCase()));
-      for (const starter of buildStarterCustomLayouts()) {
-        if (!existingLayoutNames.has(starter.name.toLowerCase())) {
-          this.settings.customLayouts.push(starter);
-          existingLayoutNames.add(starter.name.toLowerCase());
-        }
-      }
-    }
-    this.settings.standardStyles = Object.assign({}, DEFAULT_SETTINGS.standardStyles, saved.standardStyles);
-    this.settings.standardColors = Object.assign({}, DEFAULT_SETTINGS.standardColors, saved.standardColors);
-    if (typeof saved.defaultPreset !== "string") {
-      this.settings.defaultPreset = DEFAULT_SETTINGS.defaultPreset;
-    }
+    const { settings } = migrateSettings(saved, this.manifest.version);
+    this.settings = settings;
   }
   async saveSettings() {
     await this.saveData(this.settings);

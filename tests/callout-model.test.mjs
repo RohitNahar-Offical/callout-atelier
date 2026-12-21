@@ -69,16 +69,16 @@ describe('CalloutModel single callout parse/serialize & Smart Diff', () => {
         const serializedNote = serializeSingleCalloutMarkdown(defaultNote, DEFAULT_SETTINGS);
         assert.equal(serializedNote, '> [!note] Plain Note\n> Body');
 
-        const glassMd = '> [!obsidian-glass] Studio Note\n> Clean body';
+        const glassMd = '> [!core-insight] Studio Note\n> Clean body';
         const parsedGlass = parseSingleCalloutMarkdown(glassMd, DEFAULT_SETTINGS);
         assert.ok(parsedGlass);
         const serializedGlass = serializeSingleCalloutMarkdown(parsedGlass, DEFAULT_SETTINGS);
-        assert.equal(serializedGlass, '> [!obsidian-glass] Studio Note\n> Clean body');
+        assert.equal(serializedGlass, '> [!core-insight] Studio Note\n> Clean body');
     });
 
     it('round-trips inline pill serialization with overrides', () => {
         const draft = createDefaultDraft({
-            type: 'verified-badge',
+            type: 'status-verified',
             title: 'Shipped',
             bgColor: '#064e3b',
             borderColor: '#10b981',
@@ -94,11 +94,11 @@ describe('CalloutModel single callout parse/serialize & Smart Diff', () => {
             compact: true
         });
         const pillMd = serializeSingleCalloutMarkdown(draft, DEFAULT_SETTINGS, { inline: true });
-        assert.equal(pillMd, '[!verified-badge (compact): Shipped]');
+        assert.equal(pillMd, '[!status-verified (compact): Shipped]');
     });
 
     it('preserves explicit bg override and keeps inherited gradient cleared across Smart Diff round-trip', () => {
-        const input = '> [!obsidian-glass] (bg:#1e1b4b) Override\n> Body';
+        const input = '> [!core-insight] (bg:#1e1b4b) Override\n> Body';
         const firstPass = parseSingleCalloutMarkdown(input, DEFAULT_SETTINGS);
         assert.ok(firstPass);
         assert.equal(firstPass.bgColor, '#1e1b4b');
@@ -116,7 +116,7 @@ describe('CalloutModel single callout parse/serialize & Smart Diff', () => {
 
 describe('CalloutModel multi-callout & GridMatrix round-trips', () => {
     it('preserves (layoutName) without posTokens when dashboard still matches layout, and emits posTokens when grid diverges', () => {
-        const editorial = DEFAULT_SETTINGS.customLayouts.find(l => l.name === 'editorial-bento');
+        const editorial = DEFAULT_SETTINGS.customLayouts.find(l => l.name === 'note-overview');
         assert.ok(editorial);
 
         const state = layoutToGridState(editorial);
@@ -130,18 +130,18 @@ describe('CalloutModel multi-callout & GridMatrix round-trips', () => {
             settings: DEFAULT_SETTINGS
         });
 
-        assert.ok(matchingMd.startsWith('> [!multi-callout] (editorial-bento)\n'));
-        // Must NOT emit posTokens like 1-2:2:1 or 1:2:2 when preserving (editorial-bento)
+        assert.ok(matchingMd.startsWith('> [!multi-callout] (note-overview)\n'));
+        // Must NOT emit posTokens like 1-2:2:1 or 1:2:2 when preserving (note-overview)
         assert.equal(/\b\d+(?:-\d+)?:\d+:\d+(?:-\d+)?\b/.test(matchingMd), false);
 
         const parsedBack = parseMultiCalloutMarkdown(matchingMd, DEFAULT_SETTINGS);
         assert.ok(parsedBack);
-        assert.equal(parsedBack.layoutName, 'editorial-bento');
+        assert.equal(parsedBack.layoutName, 'note-overview');
         assert.equal(parsedBack.areas.length, 3);
         assert.equal(parsedBack.areas[0].minCol, 0);
         assert.equal(parsedBack.areas[0].maxCol, 1);
 
-        // Diverge grid by resizing to 3 columns -> must drop (editorial-bento) and emit posTokens
+        // Diverge grid by resizing to 3 columns -> must drop (note-overview) and emit posTokens
         const diverged = resizeGridMatrix(state, 2, 3);
         assert.equal(doesGridMatchLayout(diverged.cols, diverged.rows, diverged.areas, editorial), false);
 
@@ -154,7 +154,7 @@ describe('CalloutModel multi-callout & GridMatrix round-trips', () => {
         });
 
         assert.ok(divergedMd.startsWith('> [!multi-callout]\n'));
-        assert.equal(divergedMd.includes('(editorial-bento)'), false);
+        assert.equal(divergedMd.includes('(note-overview)'), false);
         assert.ok(/\b1-2:3:1\b/.test(divergedMd), 'diverged grid should emit explicit posTokens');
     });
 

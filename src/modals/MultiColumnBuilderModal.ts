@@ -32,10 +32,10 @@ import { SavePresetDialogModal } from './SavePresetDialogModal';
 export type { GridAreaBlock };
 
 const SAVED_LAYOUT_DISPLAY_META: Record<string, { name: string; desc: string; icon: string }> = {
-    'editorial-bento': { name: 'Editorial Bento', desc: 'Spotlight banner & dual tiles', icon: 'sparkles' },
-    'studio-workspace': { name: 'Studio Workspace', desc: 'Header, sidebar & canvas', icon: 'layout-dashboard' },
-    'telemetry-trio': { name: 'Telemetry Trio', desc: '3 balanced metric columns', icon: 'columns' },
-    'minimal-quad': { name: 'Minimalist Quad', desc: '2×2 harmonized Bento grid', icon: 'grid' }
+    'note-overview': { name: 'Note Overview', desc: 'Core thesis, takeaways & links', icon: 'sparkles' },
+    'research-canvas': { name: 'Research Canvas', desc: 'Question, sources & synthesis', icon: 'layout-dashboard' },
+    'sprint-snapshot': { name: 'Sprint Snapshot', desc: 'Priority, completed & blockers', icon: 'columns' },
+    'weekly-review': { name: 'Weekly Review', desc: 'Wins, lessons, friction & focus', icon: 'grid' }
 };
 
 export interface PluginSettingsSaver {
@@ -157,11 +157,11 @@ export class MultiColumnBuilderModal extends BaseScModal {
 
     private createDefaultDashboardState(): GridState {
         const available = this.getAvailableLayouts();
-        const editorial = available.find(l => l.name.toLowerCase() === 'editorial-bento') || available[0];
-        if (editorial) {
-            this.activeLayoutKey = `custom-layout:${editorial.name}`;
-            this.sourceLayoutName = editorial.name;
-            return layoutToGridState(editorial, this.selectedText);
+        const defaultLayout = available.find(l => l.name.toLowerCase() === 'note-overview') || available[0];
+        if (defaultLayout) {
+            this.activeLayoutKey = `custom-layout:${defaultLayout.name}`;
+            this.sourceLayoutName = defaultLayout.name;
+            return layoutToGridState(defaultLayout, this.selectedText);
         }
         return initGridMatrix(2, 3, this.selectedText);
     }

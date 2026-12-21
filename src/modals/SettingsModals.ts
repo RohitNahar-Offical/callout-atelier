@@ -503,7 +503,7 @@ export class StyleEditorModal extends BaseScModal {
                     cls: 'sc-bento-input',
                     type: 'text',
                     value: this.style.name,
-                    attr: { placeholder: this.isInlinePreset ? 'e.g. verified-badge' : 'e.g. cyber-note' }
+                    attr: { placeholder: this.isInlinePreset ? 'e.g. status-verified' : 'e.g. core-insight' }
                 });
                 nameInput.oninput = () => {
                     this.style.name = nameInput.value.toLowerCase().replace(/\s+/g, '-');

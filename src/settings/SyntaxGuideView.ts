@@ -23,7 +23,7 @@ export class SyntaxGuideView extends BaseSettingsSection {
             this.createGuideCodeCard(
                 compareGrid,
                 'Best: Save Once as a Preset',
-                '> [!obsidian-glass] Idea\n> Notes...',
+                '> [!core-insight] Idea\n> Notes...',
                 'Short, clean Markdown. Edit the preset once and every note updates.'
             );
 
@@ -32,14 +32,14 @@ export class SyntaxGuideView extends BaseSettingsSection {
             this.createGuideCodeCard(
                 tipsGrid,
                 'Tweak Only One Option',
-                '> [!obsidian-glass] (compact) Quick Tip\n> [!obsidian-glass] (font:mono) Code Note',
+                '> [!core-insight] (compact) Quick Tip\n> [!core-insight] (font:mono) Code Note',
                 'Start with a preset and add only what changes inside ( ).'
             );
 
             this.createGuideCodeCard(
                 tipsGrid,
                 'Short Pills & Named Dashboards',
-                'Check [!key-term: OKLCH] by [!deadline-due: Fri]\n> [!multi-callout] (editorial-bento)',
+                'Check [!key-term: OKLCH] by [!deadline-due: Fri]\n> [!multi-callout] (note-overview)',
                 'Reuse inline pills and saved layout names instead of raw coordinates.'
             );
 
@@ -102,7 +102,7 @@ export class SyntaxGuideView extends BaseSettingsSection {
             this.createGuideCodeCard(
                 topGrid,
                 'Inline Callout Pills & [! Autocomplete',
-                'Status [!verified-badge: Done] or [!tip (neon:cyan): Ready]',
+                'Status [!status-verified: Done] or [!tip (neon:cyan): Ready]',
                 'Type [! mid-sentence to insert styled inline pills inside paragraphs, lists, tables, and blockquotes. Type ( before : for metadata autocomplete.'
             );
 

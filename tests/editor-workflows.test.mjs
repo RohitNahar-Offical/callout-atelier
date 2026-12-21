@@ -73,7 +73,7 @@ describe('getCursorMetadataContext prose-safe metadata autocomplete', () => {
         assert.equal(trailingCommaFlag.source, 'block-trailing');
         assert.equal(trailingCommaFlag.kind, 'key');
 
-        const trailingSavedLayout = getCursorMetadataContext('> [!multi-callout] Title (editorial-bento, ', ['editorial-bento']);
+        const trailingSavedLayout = getCursorMetadataContext('> [!multi-callout] Title (note-overview, ', ['note-overview']);
         assert.equal(trailingSavedLayout.source, 'block-trailing');
         assert.equal(trailingSavedLayout.kind, 'key');
 
@@ -109,7 +109,7 @@ describe('toggleCalloutFoldInLines', () => {
 
     it('cycles nested >> [!info] and > > [!info] dashboard panels while skipping outer [!multi-callout]', () => {
         const dashboard = [
-            '> [!multi-callout] (editorial-bento)',
+            '> [!multi-callout] (note-overview)',
             '>',
             '>> [!info] (compact) Panel One',
             '>> Content one',
@@ -138,15 +138,15 @@ describe('toggleCalloutFoldInLines', () => {
 describe('Quick Callout Switcher 4x3 planQuickCalloutEdit & wrapSelectionWithCalloutText', () => {
     const items = buildQuickCalloutItems(DEFAULT_SETTINGS);
     const stdItem = items.find(i => i.kind === 'standard' && i.id === 'warning');
-    const customItem = items.find(i => i.kind === 'customStyle' && i.id === 'obsidian-glass');
-    const inlineItem = items.find(i => i.kind === 'inlinePreset' && i.id === 'verified-badge');
-    const layoutItem = items.find(i => i.kind === 'layout' && i.id === 'editorial-bento');
+    const customItem = items.find(i => i.kind === 'customStyle' && i.id === 'core-insight');
+    const inlineItem = items.find(i => i.kind === 'inlinePreset' && i.id === 'status-verified');
+    const layoutItem = items.find(i => i.kind === 'layout' && i.id === 'note-overview');
 
     assert.ok(stdItem && customItem && inlineItem && layoutItem);
 
     it('wrapSelectionWithCalloutText wraps multi-line and empty selections cleanly', () => {
-        assert.deepEqual(wrapSelectionWithCalloutText('Alpha\nBeta', 'obsidian-glass'), {
-            text: '> [!obsidian-glass]\n> Alpha\n> Beta',
+        assert.deepEqual(wrapSelectionWithCalloutText('Alpha\nBeta', 'core-insight'), {
+            text: '> [!core-insight]\n> Alpha\n> Beta',
             cursorLineOffset: 1,
             cursorCh: 2
         });
@@ -172,11 +172,11 @@ describe('Quick Callout Switcher 4x3 planQuickCalloutEdit & wrapSelectionWithCal
         assert.equal(planStd.from.line, 0);
 
         const planCustom = planQuickCalloutEdit(snapshotBody, customItem);
-        assert.equal(planCustom.text, '> [!obsidian-glass]+ (compact) Existing Title');
+        assert.equal(planCustom.text, '> [!core-insight]+ (compact) Existing Title');
 
         // inlinePreset on body line inserts pill at cursor with Label selected
         const planInlineBody = planQuickCalloutEdit(snapshotBody, inlineItem);
-        assert.equal(planInlineBody.text, '[!verified-badge: Label]');
+        assert.equal(planInlineBody.text, '[!status-verified: Label]');
         assert.deepEqual(planInlineBody.from, { line: 1, ch: 5 });
 
         // inlinePreset on header line appends pill after title
@@ -186,13 +186,13 @@ describe('Quick Callout Switcher 4x3 planQuickCalloutEdit & wrapSelectionWithCal
             selectionFrom: { line: 0, ch: 10 },
             selectionTo: { line: 0, ch: 10 }
         }, inlineItem);
-        assert.equal(planInlineHeader.text, ' [!verified-badge: Label]');
+        assert.equal(planInlineHeader.text, ' [!status-verified: Label]');
         assert.equal(planInlineHeader.from.line, 0);
 
         // layout appends after outer callout block without clobbering existing content
         const planLayout = planQuickCalloutEdit(snapshotBody, layoutItem);
         assert.deepEqual(planLayout.from, { line: 1, ch: '> Body text'.length });
-        assert.ok(planLayout.text.startsWith('\n\n> [!multi-callout] (editorial-bento)\n'));
+        assert.ok(planLayout.text.startsWith('\n\n> [!multi-callout] (note-overview)\n'));
     });
 
     it('Context B (non-empty selection): handles all 4 item kinds', () => {
@@ -205,9 +205,9 @@ describe('Quick Callout Switcher 4x3 planQuickCalloutEdit & wrapSelectionWithCal
         };
 
         assert.equal(planQuickCalloutEdit(singleLineSel, stdItem).text, '> [!warning]\n> Shipped v2.0');
-        assert.equal(planQuickCalloutEdit(singleLineSel, customItem).text, '> [!obsidian-glass]\n> Shipped v2.0');
-        assert.equal(planQuickCalloutEdit(singleLineSel, inlineItem).text, '[!verified-badge: Shipped v2.0]');
-        assert.ok(planQuickCalloutEdit(singleLineSel, layoutItem).text.startsWith('> [!multi-callout] (editorial-bento)\n'));
+        assert.equal(planQuickCalloutEdit(singleLineSel, customItem).text, '> [!core-insight]\n> Shipped v2.0');
+        assert.equal(planQuickCalloutEdit(singleLineSel, inlineItem).text, '[!status-verified: Shipped v2.0]');
+        assert.ok(planQuickCalloutEdit(singleLineSel, layoutItem).text.startsWith('> [!multi-callout] (note-overview)\n'));
 
         // Multi-line selection with inlinePreset falls back to wrapping as block callout
         const multiLineSel = {
@@ -217,7 +217,7 @@ describe('Quick Callout Switcher 4x3 planQuickCalloutEdit & wrapSelectionWithCal
             selectionTo: { line: 1, ch: 6 },
             cursor: { line: 1, ch: 6 }
         };
-        assert.equal(planQuickCalloutEdit(multiLineSel, inlineItem).text, '> [!verified-badge]\n> Line A\n> Line B');
+        assert.equal(planQuickCalloutEdit(multiLineSel, inlineItem).text, '> [!status-verified]\n> Line A\n> Line B');
     });
 
     it('Context C (bare cursor outside callout): handles all 4 item kinds', () => {
@@ -234,22 +234,22 @@ describe('Quick Callout Switcher 4x3 planQuickCalloutEdit & wrapSelectionWithCal
         assert.deepEqual(planStd.newCursor, { line: 1, ch: 2 });
 
         const planCustom = planQuickCalloutEdit(bare, customItem);
-        assert.equal(planCustom.text, '> [!obsidian-glass]\n> ');
+        assert.equal(planCustom.text, '> [!core-insight]\n> ');
 
         const planInline = planQuickCalloutEdit(bare, inlineItem);
-        assert.equal(planInline.text, '[!verified-badge: Label]');
+        assert.equal(planInline.text, '[!status-verified: Label]');
         assert.deepEqual(planInline.newSelection, {
-            from: { line: 0, ch: 6 + '[!verified-badge: '.length },
-            to: { line: 0, ch: 6 + '[!verified-badge: Label'.length }
+            from: { line: 0, ch: 6 + '[!status-verified: '.length },
+            to: { line: 0, ch: 6 + '[!status-verified: Label'.length }
         });
 
         const planLayout = planQuickCalloutEdit(bare, layoutItem);
-        assert.ok(planLayout.text.startsWith('> [!multi-callout] (editorial-bento)\n'));
+        assert.ok(planLayout.text.startsWith('> [!multi-callout] (note-overview)\n'));
     });
 
     it('inserts cleanly after outerEndLine when cursor is on line 0 ([!multi-callout]) or > separator line', () => {
         const multiLines = [
-            '> [!multi-callout] (editorial-bento)',
+            '> [!multi-callout] (note-overview)',
             '>',
             '>> [!info] Panel 1',
             '>> Body 1'
@@ -274,14 +274,14 @@ describe('Quick Callout Switcher 4x3 planQuickCalloutEdit & wrapSelectionWithCal
 
             const pCustom = planQuickCalloutEdit(snap, customItem);
             assert.deepEqual(pCustom.from, endPos);
-            assert.equal(pCustom.text, '\n\n> [!obsidian-glass]\n> ');
+            assert.equal(pCustom.text, '\n\n> [!core-insight]\n> ');
 
             const pInline = planQuickCalloutEdit(snap, inlineItem);
             assert.deepEqual(pInline.from, endPos);
-            assert.equal(pInline.text, '\n\n[!verified-badge: Label]');
+            assert.equal(pInline.text, '\n\n[!status-verified: Label]');
             assert.deepEqual(pInline.newSelection, {
-                from: { line: 5, ch: '[!verified-badge: '.length },
-                to: { line: 5, ch: '[!verified-badge: Label'.length }
+                from: { line: 5, ch: '[!status-verified: '.length },
+                to: { line: 5, ch: '[!status-verified: Label'.length }
             });
         }
     });

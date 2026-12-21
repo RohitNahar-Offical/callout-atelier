@@ -154,7 +154,7 @@ describe('CalloutProcessor contract & lifecycle', () => {
 
     test('updateSettings() refreshes customLayoutNames from settings', () => {
         assert.ok(
-            processorSource.includes('this.customLayoutNames = Array.from(new Set([...savedNames, ...defaultNames]))') &&
+            processorSource.includes('this.customLayoutNames = Array.from(new Set([...savedNames, ...defaultNames, ...legacyNames]))') &&
             processorSource.includes('(this.settings.customLayouts || []).map(l => l.name)'),
             'updateSettings() should keep customLayoutNames in sync with settings.customLayouts'
         );
@@ -314,7 +314,7 @@ describe('calloutDomApplier behavioral stale-state reset & style application', (
         }
     });
 
-    test('processCallout applies data-sc-custom-layout and grid areas on multi-callout with (studio-workspace)', () => {
+    test('processCallout applies data-sc-custom-layout and grid areas on multi-callout with (research-canvas)', () => {
         const hadNode = Object.prototype.hasOwnProperty.call(globalThis, 'Node');
         const prevNode = globalThis.Node;
         const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
@@ -333,7 +333,7 @@ describe('calloutDomApplier behavioral stale-state reset & style application', (
             outer.setAttribute('data-callout', 'multi-callout');
             const outerTitle = outer.createDiv({ cls: 'callout-title' });
             const outerTitleInner = outerTitle.createDiv({ cls: 'callout-title-inner' });
-            outerTitleInner.textContent = '(studio-workspace)';
+            outerTitleInner.textContent = '(research-canvas)';
             outerTitleInner.childNodes = [];
             const outerContent = outer.createDiv({ cls: 'callout-content' });
 

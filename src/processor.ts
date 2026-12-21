@@ -7,6 +7,7 @@ import { CalloutConfig, CustomLayout, GridConfig, SpecialCalloutsSettings } from
 import { DEFAULT_SETTINGS } from './constants';
 import { ThemeSurface } from './core/ColorEngine';
 import { StyleTokenEngine } from './core/StyleTokenEngine';
+import { LEGACY_LAYOUT_ALIASES, resolveLegacyAlias } from './core/migration';
 import { extractMetadata, parseGridLayout } from './parser';
 import { applyListColumns, applyResolvedCalloutStyle } from './rendering/calloutDomApplier';
 import { AnimatedIconController } from './services/AnimatedIconController';
@@ -83,7 +84,8 @@ export class CalloutProcessor {
     private recomputeIndices(): void {
         const savedNames = (this.settings.customLayouts || []).map(l => l.name);
         const defaultNames = (DEFAULT_SETTINGS.customLayouts || []).map(l => l.name);
-        this.customLayoutNames = Array.from(new Set([...savedNames, ...defaultNames]));
+        const legacyNames = Object.keys(LEGACY_LAYOUT_ALIASES);
+        this.customLayoutNames = Array.from(new Set([...savedNames, ...defaultNames, ...legacyNames]));
     }
 
     /**
@@ -213,6 +215,15 @@ export class CalloutProcessor {
             );
 
             // Never early-return before resetting if calloutEl previously carried Callout Atelier styling
+            const parentEmbed = calloutEl.parentElement;
+            if (parentEmbed && parentEmbed.classList?.contains('cm-callout')) {
+                if (calloutType === 'multi-callout') {
+                    parentEmbed.classList.add('sc-multi-callout-embed');
+                } else {
+                    parentEmbed.classList.remove('sc-multi-callout-embed');
+                }
+            }
+
             if (!combinedMetadata && !layoutParam && !calloutEl.hasAttribute('data-sc-styled') && !hasConfigStyling(config)) {
                 return;
             }
@@ -254,11 +265,12 @@ export class CalloutProcessor {
             }
 
             if (config.customLayout) {
-                const layout = (this.settings.customLayouts || []).find(
-                    l => l.name.toLowerCase() === config.customLayout
-                ) || (DEFAULT_SETTINGS.customLayouts || []).find(
-                    l => l.name.toLowerCase() === config.customLayout
-                );
+                const lookupName = config.customLayout.toLowerCase();
+                const legacyLayout = resolveLegacyAlias(lookupName, LEGACY_LAYOUT_ALIASES);
+                const findLayout = (name: string) =>
+                    (this.settings.customLayouts || []).find(l => l.name.toLowerCase() === name) ||
+                    (DEFAULT_SETTINGS.customLayouts || []).find(l => l.name.toLowerCase() === name);
+                const layout = findLayout(lookupName) || (legacyLayout ? findLayout(legacyLayout) : undefined);
                 if (layout) {
                     this.applyCustomLayoutAreas(calloutEl, layout);
                     calloutEl.setAttribute('data-sc-styled', 'true');

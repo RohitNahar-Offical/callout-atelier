@@ -100,7 +100,7 @@ export class DefaultsBentoView extends BaseSettingsSection {
     }
 
     private renderDefaultsCard(parent: HTMLElement): void {
-        const currentDefaultPreset = this.plugin.settings.defaultPreset ?? 'obsidian-glass';
+        const currentDefaultPreset = this.plugin.settings.defaultPreset ?? 'core-insight';
         const defaultsCard = this.createBentoSection(parent, {
             title: 'Studio & Behavior Defaults',
             icon: 'sparkles',
@@ -110,9 +110,9 @@ export class DefaultsBentoView extends BaseSettingsSection {
                     .setButtonText('Reset')
                     .onClick(() => {
                         void (async () => {
-                            this.plugin.settings.defaultPreset = 'obsidian-glass';
+                            this.plugin.settings.defaultPreset = 'core-insight';
                             await this.plugin.saveSettings();
-                            new Notice('Default preset reset to Obsidian Glass.');
+                            new Notice('Default preset reset to Core Insight.');
                             this.host.refresh();
                         })();
                     });
@@ -438,7 +438,7 @@ export class DefaultsBentoView extends BaseSettingsSection {
         settings.standardStyles = Object.fromEntries(
             Object.entries(DEFAULT_STANDARD_STYLES).map(([k, v]) => [k, { ...v }])
         );
-        settings.defaultPreset = 'obsidian-glass';
+        settings.defaultPreset = 'core-insight';
         settings.continuousIconAnimation = false;
         settings.enableInlineCallouts = true;
     }

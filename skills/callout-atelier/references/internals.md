@@ -1,6 +1,6 @@
 # Internals
 
-How the plugin actually works: the render pipeline, the DOM contract, the settings schema, and the places where documented behaviour and real behaviour part ways. Read this when debugging, when writing CSS snippets or a theme against the plugin, or when contributing. Accurate for Special Callouts **v2.1.0**.
+How the plugin actually works: the render pipeline, the DOM contract, the settings schema, and the places where documented behaviour and real behaviour part ways. Read this when debugging, when writing CSS snippets or a theme against the plugin, or when contributing. Accurate for **Callout Atelier v1.1.3**.
 
 ## Contents
 
@@ -31,7 +31,8 @@ src/parser.ts                  extractMetadata, parseMetadata (LRU cache 500),
                                serializeMetadata, parseGridLayout, findMetadataSpan,
                                isLikelyMetadata
 src/core/InlineCalloutParser.ts  mid-line [!type (meta): label] scanner (code/link-safe)
-src/core/StyleTokenEngine.ts   shared token & CSS prop resolver (LRU cache 200) for pills/previews
+src/core/layoutLookup.ts       pure CustomLayout & box preset lookup/adapter (zero Obsidian imports)
+src/core/StyleTokenEngine.ts   shared Layer 3-6 resolver (LRU cache 200) for blocks, pills & previews
 src/rendering/InlineCalloutEngine.ts  CM6 ViewPlugin + Reading View post-processor for inline pills
 src/processor.ts               CalloutProcessor: processCallout, applyConfig,
                                applyStyleObject, column layout, grid layout, custom layouts,
@@ -44,7 +45,6 @@ src/settings/SettingsTab.ts    Slim 3-tab orchestrator + StyleEditorModal, Stand
                                ImportSettingsModal, ConfirmResetModal
 src/settings/PresetSectionController.ts  Presets & Palettes (Single, Multi, Inline, Standard, Colors)
 src/settings/StandardAndDefaultsView.ts Standard Callouts & Defaults/Commands Bento views
-src/settings/SyntaxGuideView.ts Collapsible Syntax Guide view
 src/settings/SettingsContext.ts Shared BaseSettingsSection primitives & tab/sub-tab types
 src/modals/*.ts                BaseScModal, InsertCalloutModal (Single/Inline),
                                MultiColumnBuilderModal, IconPickerModal, ChangelogModal
@@ -61,7 +61,7 @@ Roughly 6,500 lines, of which `SettingsTab.ts` is about a third.
 
 The plugin registers a single markdown post-processor. For every rendered element it finds each `.callout` and runs `processCallout`:
 
-1. If `data-callout` is `multi-callout`, hide the title (add `sc-hidden`) and return — the wrapper itself is not styled.
+1. If `data-callout` is `multi-callout`, hide the title (add `sc-hidden`) — the wrapper continues processing so named layouts are extracted and applied.
 2. Locate `.callout-title`; abort if missing.
 3. Take `.callout-title-inner` (falling back to the title element), creating it if needed, and read its text.
 4. Build a cache key from `calloutType + pipeMetadata + fullText + storedMeta`. A `WeakMap` skips an element already processed with the same key.
@@ -73,7 +73,7 @@ The plugin registers a single markdown post-processor. For every rendered elemen
 10. `parseMetadata` parses into a `CalloutConfig` (LRU-cached, 500 entries).
 11. `style:` preset applied via `applyStyleObject`.
 12. `applyConfig` writes every parsed parameter as CSS custom properties + data attributes via `setCssProps`.
-13. Grid position (`N:M`) → `applyGridLayout` sets flex width on the wrapper.
+13. Grid position (`N:M`) → `applyGridLayout` sets CSS Grid placement on the wrapper (`--sc-grid-col-start/span`, `--sc-grid-row-start/span`).
 14. `col:` → column layout with `requestAnimationFrame`, 120 ms retry, and mutation observer.
 15. Custom layout name → `applyCustomLayoutAreas` sets CSS grid areas.
 
@@ -128,12 +128,13 @@ Everything below is set on the `.callout` element unless noted. This table is th
 | Link stroke | `data-link-border="dark-border"` \| `"light-border"` | — |
 | Text/title stroke | `data-sc-text-border` on the content or title element | `--sc-text-border-color` |
 | Columns | `data-col="N"` | `--smart-list-cols` |
-| Grid position | `data-grid-pos`, `data-grid-cols`, `data-grid-row` | **none — no CSS reads these** |
-| Grid span | `data-grid-span` | — |
+| Grid position | `data-grid-pos`, `data-grid-cols`, `data-grid-row` | `--sc-grid-col-start`, `--sc-grid-col-span`, `--sc-grid-row-start`, `--sc-grid-row-span` |
+| Grid span | `data-grid-span` | overrides col span via `Math.min(span, totalColumns)` |
 | Custom layout | `data-sc-custom-layout` | `--sc-grid-cols`, `--sc-grid-areas` |
+| Layout box binding | `data-sc-layout-box="<layout>:<areaId>"` | Resolved via Layer 4.5 (skipped when `style:none`) |
 | No icon | `data-sc-no-icon="true"` | — |
 
-`data-grid-pos`, `data-grid-row`, and `data-grid-span` are informational only. Actual grid sizing lives on the *wrapper* element, which is why CSS targeting `.callout[data-grid-cols]` for width has no effect.
+`data-grid-pos`, `data-grid-row`, and `data-grid-span` drive real CSS Grid placement on the `.sc-grid-item-wrapper` wrapper element; CSS targeting `.callout[data-grid-cols]` for width has no effect because sizing lives on the wrapper, not the outer callout.
 
 ---
 
@@ -141,9 +142,9 @@ Everything below is set on the `.callout` element unless noted. This table is th
 
 | Class | Applied to | Purpose / variables |
 |---|---|---|
-| `.sc-grid-item-wrapper` | the element directly under `.callout-content` | `flex: 0 0 var(--sc-flex-width)` |
+| `.sc-grid-item-wrapper` | the element directly under `.callout-content` | grid placement via `--sc-grid-col-start/span`, `--sc-grid-row-start/span` |
 | `.sc-wrapper-bq` / `.sc-wrapper-p` | that same wrapper | strips blockquote/paragraph border, margin, padding |
-| `.sc-area-inner` | the callout inside a wrapper | `flex: 1`, full width |
+| `.sc-area-inner` | the callout inside a wrapper | `--sc-callout-width: 100%`, fills grid cell |
 | `.sc-area-child` | children of a custom-layout wrapper | `grid-area: var(--sc-grid-area)` |
 | `.sc-multi-col-list` | each `ul`/`ol` under `col:` | grid with `--sc-list-cols` / `--sc-list-rows` |
 | `.sc-multi-col-item` | each `li` | `--sc-col` / `--sc-row` placement |
@@ -171,8 +172,10 @@ Stored in `.obsidian/plugins/special-callouts/data.json`:
     "gridAreas": "\"area1 area1 area2\" \"area3 area4 area2\"",
     "showInCommandPalette": false
   }],
-  "defaultPreset": "obsidian-glass",
-  "lastVersion": "2.1.0",
+  "defaultPreset": "core-insight",
+  "defaultLayoutPreset": "note-overview",
+  "defaultInlinePreset": "status-verified",
+  "lastVersion": "1.1.3",
   "continuousIconAnimation": false
 }
 ```
@@ -186,7 +189,6 @@ Stored in `.obsidian/plugins/special-callouts/data.json`:
 | `icon` | string | Lucide id |
 | `iconColor` | string? | overrides the colour inherited from `titleColor` |
 | `titleColor` | string? | |
-| `boldBorder` | bool? | legacy shorthand for a 4 px border |
 | `font` | string? | one of the five font keys |
 | `fontSize` | number? | 1–5 |
 | `borderWidth` | string? | `'4'` or `'4px'` — normalized via `toPx()` |
@@ -228,7 +230,7 @@ Registered in `main.ts`, all available from the command palette and assignable t
 | `insert-<style-name>` | Insert "<name>" Callout | One per saved custom style with `showInCommandPalette === true`. |
 | `insert-layout-<layout-name>` | Insert "<name>" Layout | One per saved custom layout with `showInCommandPalette === true`. |
 
-Older command IDs (`insert-special-callout-modal`, `insert-special-callout-single`, `multi-column-dashboard-builder`, `insert-custom-callout`, `insert-multi-column-layout`, `change-current-callout-icon`) do **not** exist in v2.1.0 — they were removed in the v2.0 rewrite in favor of the unified studio plus per-style and per-layout commands.
+Older command IDs (`insert-special-callout-modal`, `insert-special-callout-single`, `multi-column-dashboard-builder`, `insert-custom-callout`, `insert-multi-column-layout`, `change-current-callout-icon`) do **not** exist in v1.1.3 — they were superseded by the unified studio plus per-style and per-layout commands.
 
 ---
 
@@ -243,10 +245,10 @@ Older command IDs (`insert-special-callout-modal`, `insert-special-callout-singl
    - **Standard Callouts (`line-md-star-alt`)**: cards for Obsidian's 13 canonical callout types (`note`, `tip`, `warning`, `danger`, etc.).
    - **Color Palette (`line-md-paint-drop-filled`)**: full-width horizontal grids for standard hex overrides + custom named colors.
 2. **Defaults & Commands (`line-md-cog-loop`)** — Full-width horizontal Bento layout:
-   - **Studio & Behavior Defaults**: `Default Studio Preset` (`obsidian-glass`), `Continuous Icon Animation` toggle with **`i` info panel** (documenting Obsidian icon registry / Iconize / Colorful Folders animated icons), and `Inline Callout Pills` toggle (`enableInlineCallouts`).
+   - **Studio & Behavior Defaults**: `Default Studio Preset` (`core-insight`), `Continuous Icon Animation` toggle with **`i` info panel** (documenting Obsidian icon registry / Iconize / Colorful Folders animated icons). Inline callout pills are always enabled out of the box — there is no `enableInlineCallouts` toggle.
    - **Command Palette & Hotkeys**: tabbed (`Styles` | `Layouts` | `Inline Pills`) multi-column grid of `showInCommandPalette` toggles with Enable/Disable All.
    - **Backup & Data** + **Support Callout Atelier** side-by-side at the bottom.
-3. **Syntax Guide (`line-md-text-box-multiple`)** — Collapsible sections covering Block Callouts (`>[!`), Inline Callout Pills (`[!`), Colors & Gradients, Typography & Readability, Borders & Icons, and Multi-Callout Grids.
+3. **Plugin Guide (`line-md-text-box-multiple`)** — Collapsible sections covering Block Callouts (`>[!`), Inline Callout Pills (`[!`), Colors & Gradients, Typography & Readability, Borders & Icons, and Multi-Callout Grids.
 
 ---
 
@@ -266,8 +268,8 @@ Older command IDs (`insert-special-callout-modal`, `insert-special-callout-singl
 
 ### Open
 
-1. **`data-grid-pos`, `data-grid-row`, `data-grid-span` are dead attributes.** The row and span components have no visual effect; rows happen through flex wrapping. Making them real means moving the `multi-callout` container from flex to grid, which would change how every existing dashboard lays out — deliberately deferred. The attributes are left as hooks for user CSS snippets.
-2. **A deleted preset keeps its command** until Obsidian is reloaded. Creating one registers its command straight away, but Obsidian offers no reliable way to withdraw a registration.
+1. **Grid position/row/span now drive real CSS Grid.** `data-grid-pos`, `data-grid-row`, and `data-grid-span` control `--sc-grid-col-start/span` and `--sc-grid-row-start/span` on the `.sc-grid-item-wrapper`. Earlier versions treated only `M` as meaningful; row and span are now honored.
+2. **A deleted preset loses its command** on the next `refreshStyleCommands()` call (triggered on save/delete/disable). Creating one registers its command straight away.
 3. **Presets have no `dense` toggle** in the settings UI, though the inline parameter exists.
 4. **`gradient:` splits on `-`**, so a custom color name containing a hyphen cannot be used as a gradient stop. Inline shorthand only; a preset stores the finished CSS function and is passed through untouched.
 5. **The settings preview card assumes `bg` is a hex.** It builds its swatch by appending an alpha suffix to the value, so a gradient preset previews as an empty card even though it renders correctly in a note.

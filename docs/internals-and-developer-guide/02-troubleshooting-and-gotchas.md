@@ -46,7 +46,9 @@ Because the outer container's title was hidden, `querySelector('.callout-title')
    if (calloutType === 'multi-callout') {
        const titleEl = calloutEl.querySelector<HTMLElement>(':scope > .callout-title');
        if (titleEl) titleEl.addClass('sc-hidden');
-       return; // Do not touch child titles!
+       // No early return: processing continues so named layouts like
+       // `> [!multi-callout] (research-canvas)` are extracted and applied
+       // via `applyCustomLayoutAreas()`.
    }
    ```
 2. All title queries are strictly scoped to `:scope > .callout-title`.
@@ -162,7 +164,7 @@ The custom icon appeared correctly in Reading View, but in Editing Mode (Live Pr
 
 | Issue | Root Cause | Architectural Fix | Files Involved |
 | :--- | :--- | :--- | :--- |
-| **Missing Dashboard Icons** | Outer `multi-callout` querySelector matched child headers | Scoped queries to `:scope > .callout-title` + multi-callout early return | `src/processor.ts` |
+| **Missing Dashboard Icons** | Outer `multi-callout` querySelector matched child headers | Scoped queries to `:scope > .callout-title` (title hidden, processing continues) | `src/processor.ts` |
 | **Erased Icon DOM Element** | `titleEl.textContent = ...` wiped all child elements | Isolated text inside `.callout-title-inner` span | `src/processor.ts` |
 | **1ms Icon Flash & Vanish** | Title mutation triggered Pass 2 where `fullText` had no `(...)` | Stored metadata in `data-sc-meta` attribute for state retention | `src/processor.ts` |
 | **Live Preview Icon Mismatch** | CM6 Live Preview widget reads `--callout-icon` variable | Bound `cssProps['--callout-icon'] = config.icon` + 3-layer `forceApplyIcon` | `src/processor.ts`, `styles.css` |

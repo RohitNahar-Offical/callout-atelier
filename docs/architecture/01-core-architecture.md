@@ -73,11 +73,12 @@ When `processCallout(calloutEl)` receives a `.callout` element, it executes a st
    - Isolates title text inside `.callout-title-inner` without wiping sibling nodes (`.callout-icon`, `.callout-fold`). Creates the inner span if missing and moves text nodes into it.
 
 4. **Zero-Allocation Cache Check**:
-   - Computes `cacheKey = `${type}_${pipeMeta}_${fullText}_${storedMeta}``.
+   - Computes `cacheKey = `${type}_${pipeMeta}_${fullText}_${storedMeta}_${layoutBoxRef}``.
    - If `processedElements.get(calloutEl) === cacheKey`, execution returns in $O(1)$ without redundant work (stored in a `WeakMap<HTMLElement, string>`).
 
-5. **$O(1)$ Hash Map Style Lookups**:
-   - Checks precomputed `modifiedStandardStyles` and `customStylesMap` HashMaps (recomputed on settings save via `recomputeIndices()`).
+5. **Layered Style Resolution (`StyleTokenEngine` + `layoutLookup`)**:
+   - Resolves layers in order: **Layer 3** (modified `standardStyles`) → **Layer 4** (`customStyles` matching callout type) → **Layer 4.5** (parent `multi-callout` layout box preset via `data-sc-layout-box`, skipped when `style:none` is set) → **Layer 5** (`style:<name>` or `style:<layout>.<boxId>`) → **Layer 6** (inline metadata overrides).
+   - `findCustomLayout()` and `findLayoutBox()` in `src/core/layoutLookup.ts` serve as the single runtime lookup source across `CalloutProcessor`, `StyleTokenEngine`, and `CalloutModel`.
 
 6. **Metadata Extraction & Sanitization**:
    - Calls `extractMetadata()` using an LRU-bounded token cache (500 entries).
@@ -95,7 +96,7 @@ When `processCallout(calloutEl)` receives a `.callout` element, it executes a st
 
 ## 4. Settings & Command Registration
 
-`main.ts` loads settings (`loadSettings`), constructs `CalloutProcessor` and `InlineCalloutEngine`, registers the settings tab, registers static commands (`Create / Edit Callout (Single & Multi)...`, `Quick insert / apply callout style...`, `Toggle callout fold state`, `Wrap selection in default callout`), dynamically syncs per-preset commands via `refreshStyleCommands()` (removing disabled/deleted ones), and registers a right-click `editor-menu` item (**`Callout Atelier (Create / Edit)...`**).
+`main.ts` loads settings (`loadSettings`), constructs `CalloutProcessor` and `InlineCalloutEngine`, registers the settings tab, registers static commands (`Create / Edit Callout (Single & Multi)...`, `Quick insert / apply callout style...`, `Toggle callout fold state (none / open / closed)`, `Wrap selection in default callout`, `View What's New / Changelog`), dynamically syncs per-preset commands via `refreshStyleCommands()` (removing disabled/deleted ones — dynamic entries like `Insert "<name>" Callout` / `Insert "<name>" Layout` / `Insert "<name>" Inline Pill`), and registers a right-click `editor-menu` hover submenu (**`Callout Atelier (Create / Edit)... ▸`**) containing icon shortcuts for **Callout**, **Dashboard**, **Pill**, and **Edit** (auto-detecting the callout type at the cursor).
 
 For side-by-side compatibility with third-party callout plugins (e.g., **Callout Studio**), Callout Atelier scopes `!important` overrides strictly to `[data-sc-*]` attributes in `styles.css`, gives inline pills `Prec.highest` / sort order `-100`, and discovers live external callout types via `src/services/externalCallouts.ts`.
 

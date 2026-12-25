@@ -1,11 +1,11 @@
 ---
 name: callout-atelier
-description: Deterministic markdown generation, styling, and debugging guide for AI coding and authoring agents using the Special Callouts plugin in Obsidian (v2.1.0). Covers inline metadata syntax, parameter matrices, multi-column list reflow (col:N), custom dashboard layouts (multi-callout), grid spans, and DOM/CSS contract.
+description: Deterministic markdown generation, styling, and debugging guide for AI coding and authoring agents using the Callout Atelier plugin in Obsidian (v1.1.3). Covers inline metadata syntax, parameter matrices, multi-column list reflow (col:N), short-syntax custom dashboard layouts (multi-callout with Layer 4.5 box preset inheritance, style:none, and style:<layout>.<boxId>), inline callout pills, and DOM/CSS contract.
 ---
 
-# Special Callouts — AI Agent Operational Guide (v2.1.0)
+# Callout Atelier — AI Agent Operational Guide (v1.1.3)
 
-This skill instructs AI agents on emitting, transforming, and debugging Obsidian callouts styled with the Special Callouts plugin. All styling is driven by plain markdown metadata embedded directly in note files.
+This skill instructs AI agents on emitting, transforming, and debugging Obsidian callouts styled with the **Callout Atelier** plugin (`callout-atelier`). All styling is driven by plain markdown metadata embedded directly in note files (or inherited from saved dashboard layouts).
 
 ---
 
@@ -23,15 +23,16 @@ This skill instructs AI agents on emitting, transforming, and debugging Obsidian
 Mid-sentence styled pills work inside paragraphs, lists, and tables in both Reading View and Live Preview:
 
 ```markdown
-Release status: [!verified-badge: Ready] — see [!tip (neon:cyan): Migration Notes].
+Release status: [!status-verified: Ready] — see [!tip (neon:cyan): Migration Notes].
 ```
 
-- Starter inline pill presets: `verified-badge`, `cyber-alert`, `glass-chip`, `draft-note`, `editorial-tag`, `hot-fix`, `aurora-pill`, `blueprint-ref`.
+- Starter inline pill presets: `status-verified`, `critical-risk`, `insight-pill`, `fleeting-note`, `evergreen-ref`, `priority-now`, `moc-link`, `concept-axiom`, `key-term`, `action-item`, `question-open`, `source-cite`, `idea-spark`, `deadline-due` (legacy names like `verified-badge` still resolve via aliases).
+- Inline pills are always enabled in both Reading View and Live Preview.
 - Tokens inside inline code (`` `[!note: x]` ``), fenced code blocks, and Markdown links are skipped.
 
 ### Grammar Rules for Generation
 
-1. **Metadata Position**: The parenthesized block `(...)` may appear **immediately after `]`** (leading) OR at the **end of the title text** (trailing). The v2.1.0 parser (`extractMetadata`) accepts both:
+1. **Metadata Position**: The parenthesized block `(...)` may appear **immediately after `]`** (leading) OR at the **end of the title text** (trailing). The parser (`extractMetadata`) accepts both:
    - `> [!note] (bg:red) Title`  (VALID — leading, recommended)
    - `> [!note] Title (bg:red)`  (VALID — trailing, supported since v2.0.x)
    - `> [!note|bg:red] Title`   (INVALID — pipe syntax is never rendered by the renderer)
@@ -56,12 +57,12 @@ Release status: [!verified-badge: Ready] — see [!tip (neon:cyan): Migration No
 
 Each step overwrites the same CSS custom properties, so later writes win:
 
-1. **Inline Metadata Parameters** — `(bg:red, compact)` — applied last, always wins per-property
-2. **`style:` Preset** — `(style:ocean-deep)` — applied before inline params, overridden by them
-3. **Custom Preset matching Callout Type** — `> [!my-preset]` where a saved custom style has that name
-4. **Modified Standard Style** — user-edited `note`/`tip`/etc. in settings (only when `bg`, `text`, `titleColor`, or `link` differ from built-in defaults)
-5. **Built-in Plugin Defaults** — `DEFAULT_STANDARD_STYLES` in `src/constants.ts`
-6. **Obsidian Native Theme Styles** — fallback for anything unset
+1. **Inline Metadata Parameters** — `(bg:red, compact)` — applied last (Layer 6), always wins per-property
+2. **`style:` Preset or Layout Box** — `(style:ocean-deep)` or `(style:<layout>.<boxId>)` — Layer 5 (`style:none` opts out of Layer 4.5 and Layer 5)
+3. **Parent Layout Box Preset** — `data-sc-layout-box="<layout>:<areaId>"` inside `> [!multi-callout] (<layout>)` (Layer 4.5, direct from `customLayouts[].boxes[]`)
+4. **Custom Preset matching Callout Type** — `> [!core-insight]` where a saved custom style has that name (Layer 4)
+5. **Modified Standard Style** — user-edited `note`/`tip`/etc. in settings (Layer 3, only when dirty vs built-in defaults)
+6. **Obsidian Native Theme Styles** — fallback for anything unset (unmodified standard callouts never inject plugin defaults)
 
 Two flag pairs resolve by branch rather than by order: `no-icon` beats `icon:`; `center` beats `title:center`.
 
@@ -90,9 +91,9 @@ Two flag pairs resolve by branch rather than by order: `no-icon` beats `icon:`; 
 | `span:` | — | Integer ≥ 1 | None | Grid colSpan inside a `multi-callout` container; clamped to column count. |
 | `compact` | `padding:0` | Flag | `false` | Reduces padding. Essential for dashboard tiles. `padding:0` is an alias. |
 | `dense` | — | Flag | `false` | `compact` + tighter line-height (`1.3`) and reduced list/paragraph margins. Superset of compact. |
-| `center` | — | Flag | `false` | Centers title, content, and flex alignment. Beats `title:center`. |
+| `center` | — | Flag | `false` | Centers title, content, and alignment. Beats `title:center`. |
 | `title:center` | — | Flag | `false` | Centers title only; content stays left-aligned. Ignored if `center` also present. |
-| `style:` | — | Preset name | None | Applies a saved custom style before inline params; inline overrides per-property. |
+| `style:` | — | Preset name, `<layout>.<boxId>`, or `none` | None | Layer 5: applies a saved custom style or saved layout box preset before inline params. `style:none` opts a dashboard panel out of Layer 4.5/5 inheritance so type changes, cleared fields, and turned-off flags stick. |
 | *(layout name)* | — | Bare word | None | On `multi-callout` wrapper: applies a saved Visual Layout Builder grid. Reserved flag names (`no-icon`, `noicon`, `center`, `compact`, `dense`) cannot be layout names. |
 
 ---
@@ -116,18 +117,18 @@ Two flag pairs resolve by branch rather than by order: `no-icon` beats `icon:`; 
 ### Critical Generation Rules
 
 1. **Separator Line**: A single `>` line MUST separate consecutive nested panels. Omitting it merges children into one blockquote.
-2. **Width `(N:M)`**: Panel width is `flex: 0 0 calc((100% - (M-1) × 10px) / M)`. **Only `M` matters** — `N` (position) and optional `R` (row) are written to data attributes that no stylesheet reads. Panels appear in document order and wrap onto new lines when the row is full.
+2. **Position `(N:M)` / Row `R`**: `M` sets the grid column count; `N` selects the starting column; `R` selects the grid row. `span:N` overrides how many columns a panel occupies (clamped to `M`). Row and span are honored — panels do not merely wrap in source order.
    - `(1:2)` + `(2:2)` = two 50% columns
    - `(1:3)` + `(2:3)` + `(3:3)` = three 33% columns
-   - 2×2 grid: emit four `(…:2)` panels in document order; they auto-wrap into 2 rows.
+   - Use `(N:M:R)` to place a panel in a specific row; use `span:N` to span multiple columns.
 3. **Span `(span:N)`**: Makes a panel span N grid columns inside a multi-callout container; clamped to column count.
 4. **Flags on Children**: Never put `compact`/`center` on the `[!multi-callout]` header — always on each child panel.
 5. **Saved Layout**: Apply a custom Visual Layout Builder layout as a bare word on the wrapper: `> [!multi-callout] (my_dashboard)`. Children map to `area1`, `area2`, … in document order.
-6. **Responsive**: Below 600px viewport, the wrapper switches to a vertical column and panels go full width.
+6. **Responsive**: Below 600px viewport, panels collapse into full-width stacked cards.
 
 ### Dataview in Dashboards
 
-Always add `LIMIT` to Dataview queries inside panels — an unbounded query makes one panel much taller and the flex row stretches all neighbours to match. `TABLE` queries are unaffected by `col:`.
+Always add `LIMIT` to Dataview queries inside panels — an unbounded query makes one panel much taller and the grid stretches its neighbours to match. `TABLE` queries are unaffected by `col:`.
 
 ---
 
@@ -211,7 +212,7 @@ Always add `LIMIT` to Dataview queries inside panels — an unbounded query make
 | `insert-<style-name>` | Insert "<name>" Callout | One per saved custom style whose `showInCommandPalette` is true. |
 | `insert-layout-<layout-name>` | Insert "<name>" Layout | One per saved custom layout whose `showInCommandPalette` is true. |
 
-Older command IDs (`insert-special-callout-modal`, `multi-column-dashboard-builder`, `change-current-callout-icon`, etc.) do not exist in v2.1.0 — they were removed in the v2.0 rewrite.
+Older command IDs (`insert-special-callout-modal`, `multi-column-dashboard-builder`, `change-current-callout-icon`, etc.) do not exist in v1.1.3 — they were superseded by the unified studio plus per-style and per-layout commands.
 
 ### Settings Schema (`.obsidian/plugins/callout-atelier/data.json`)
 
@@ -222,8 +223,10 @@ Older command IDs (`insert-special-callout-modal`, `multi-column-dashboard-build
   "customStyles": [ { "name": "...", "bg": "...", "border": "...", "text": "...", "link": "...", "icon": "...", "iconColor": "...", "titleColor": "...", "font": "...", "fontSize": 3, "borderWidth": "1px", "borderStyle": "solid", "borderRadius": "8px", "neon": "...", "gradient": "...", "noIcon": false, "compact": false, "center": false, "titleCenter": false, "showInCommandPalette": false } ],
   "standardStyles": { "note": { /* CalloutStyle */ }, "...": {} },
   "customLayouts": [{ "name": "my_dashboard", "cols": 3, "rows": 2, "gridAreas": "\"area1 area1 area2\" \"area3 area4 area2\"", "showInCommandPalette": false }],
-  "defaultPreset": "obsidian-glass",
-  "lastVersion": "2.1.0",
+  "defaultPreset": "core-insight",
+  "defaultLayoutPreset": "note-overview",
+  "defaultInlinePreset": "status-verified",
+  "lastVersion": "1.1.3",
   "continuousIconAnimation": false
 }
 ```

@@ -14,7 +14,7 @@ Standard markdown lists in callouts can take up unnecessary vertical space. Spec
 > - Deploy release
 ```
 
-The `col` value is stored on the element as `data-col` and `--smart-list-cols`, and the container is processed by `applyColumnsToContainer()` in [src/processor.ts:588].
+The `col` value is stored on the element as `data-col` and `--smart-list-cols`, and the container is processed by `applyColumnsToContainer()` in [src/processor.ts:499].
 
 ---
 

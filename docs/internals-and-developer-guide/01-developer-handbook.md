@@ -44,19 +44,26 @@ Tests use Node's built-in `node:test` runner with `node:assert/strict`, executed
 
 | File | Coverage |
 | :--- | :--- |
-| `tests/parser.test.mjs` | Metadata extraction, parsing, flags, grouped values, grid tokens, serialize roundtrip property test, edge cases |
-| `tests/utils.test.mjs` | `toPx`, `neonStyles`, `smartSplit`, `resolveColor`, hex helpers, `createTransparentBg`, gradient resolution |
+| `tests/callout-model.test.mjs` | `CalloutModel` — style layering, preset/layout resolution, defaults |
+| `tests/color-engine.test.mjs` | `ColorEngine` — palette resolution, neon/gradient/tint math, contrast |
 | `tests/constants.test.mjs` | Callout type aliases (resolution, case-insensitivity, no shadowing) |
-| `tests/settings-roundtrip.test.mjs` | Settings serialization roundtrips |
-| `tests/styles.test.mjs` | CSS styling contracts |
+| `tests/editor-workflows.test.mjs` | Editor insertion, wrap, fold toggle, command palette flows |
 | `tests/helpers.mjs` | Test helpers: `loadModule()`, `PALETTE` |
+| `tests/inline.test.mjs` | Inline callout pill parsing, engine, reading & live preview |
+| `tests/migration.test.mjs` | Settings migration, legacy alias resolution, preset content migration |
+| `tests/parser.test.mjs` | Metadata extraction, parsing, flags, grouped values, grid tokens, serialize roundtrip property test, edge cases |
+| `tests/preset-content-migrator.test.mjs` | Preset/content migration between schema versions |
+| `tests/processor.test.mjs` | `CalloutProcessor` — multi-callout, grid, icon, CSS var injection, caching |
+| `tests/settings-roundtrip.test.mjs` | Settings serialization roundtrips |
+| `tests/style-engine.test.mjs` | `StyleTokenEngine` — layer resolution, caching, performance |
+| `tests/styles.test.mjs` | CSS styling contracts |
 
 Run the full suite:
 ```bash
 npm test
 ```
 
-> The docs previously cited a fixed "125 tests / 35 suites" figure and `tests/modal.test.mjs`, neither of which exists in the repository. Test counts change as cases are added; run `npm test` to see the current tally. There is no `modal.test.mjs` file.
+> Test counts change as cases are added; run `npm test` to see the current tally. There is no `modal.test.mjs` file.
 
 ---
 
@@ -99,7 +106,7 @@ Caching layers across the plugin:
 | `transparentBgCache` | `src/utils.ts` | 200 | `color-mix` tint results |
 | `neonCache` | `src/utils.ts` | 100 | Neon border + shadow CSS |
 | `processedElements` | `src/processor.ts` | WeakMap | Skip-identical re-processing of callout elements |
-| `svgTemplates` | `src/processor.ts` | WeakMap | Animated SVG template clones |
+| `svgTemplates` | `src/services/AnimatedIconController.ts` | WeakMap | Animated SVG template clones |
 
 Combined with `requestAnimationFrame` batching in the Live Preview observer and fast-path node rejection (skipping tree-item, nav-folder, ribbon, status-bar, menu, tooltip, suggestion nodes), the processor avoids main-thread blocking during note editing or vault reloading.
 

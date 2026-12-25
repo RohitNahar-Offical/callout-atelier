@@ -169,8 +169,7 @@ title with the callout, so the number leads.
 
 ### Six-panel dashboard
 
-Six panels all marked `:3` wrap into two rows on their own — there is no row parameter to
-set, and writing `(4:3:2)` for the fourth panel changes nothing about where it lands.
+Six panels marked `(1:3)` through `(6:3)` flow left-to-right then top-to-bottom in a 3-column grid; the row parameter (`R` in `(N:M:R)`) controls which grid row a panel lands in, and `span:N` overrides how many columns it occupies.
 
 ```markdown
 > [!multi-callout]
@@ -194,8 +193,8 @@ set, and writing `(4:3:2)` for the fourth panel changes nothing about where it l
 ```
 
 For anything that is not equal columns — a wide header over two cells, a sidebar spanning
-rows — build a named layout in Settings → Visual Layout Builder and apply it to the wrapper:
-`> [!multi-callout] (my_dashboard)`. See [layouts.md](layouts.md#custom-visual-layouts).
+rows — build a named layout in Settings → Presets & Palettes → Multi-Callout Layouts and
+apply it to the wrapper: `> [!multi-callout] (my_dashboard)`. See [layouts.md](layouts.md#custom-visual-layouts).
 
 ## Lists and trackers
 
@@ -241,9 +240,7 @@ and the right holds 4–6.
 > > ```
 ````
 
-Always set `LIMIT`. An unbounded query makes one panel much taller and the flex row
-stretches its neighbours to match. `TABLE` queries render a table, which `col:` does not
-affect — style those with `bg:` and `compact` only.
+Always set `LIMIT`. An unbounded query makes one panel much taller and the grid stretches its neighbours to match. `TABLE` queries render a table, which `col:` does not affect — style those with `bg:` and `compact` only.
 
 ## Color combinations that hold up
 
@@ -260,9 +257,7 @@ for solid panels, or take the first value as `bg:` for a tint.
 | Warm paper | `#fdf2e9` → `#f8e8d8` | `#6c3483` | `#b9770e` |
 | Terminal | `#0f0e17` → `#12121c` | `#00ff41` | `#00ff41` |
 
-The first four are also available as one-click presets in Settings → Custom Callouts
-(Ocean Deep, Neon Glow, Forest, Sunset), which is worth mentioning when the user wants a
-reusable style rather than one-off metadata.
+The first four are also available as one-click starter presets in Settings → Presets & Palettes → Single Styles (`core-insight`, `key-concept`, `literature-note`, `synthesis-hub`, `open-question`, `action-plan`, `decision-log`, `reflection-box`), which is worth mentioning when the user wants a reusable style rather than one-off metadata.
 
 ## Adapting a recipe
 

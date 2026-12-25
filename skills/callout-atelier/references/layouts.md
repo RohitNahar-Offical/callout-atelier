@@ -1,6 +1,6 @@
 # Layouts
 
-Everything about arranging things: columns inside one callout, panels side by side, and designed grids. Three independent systems that combine freely. Accurate for Special Callouts **v2.1.0**.
+Everything about arranging things: columns inside one callout, panels side by side, and designed grids. Three independent systems that combine freely. Accurate for **Callout Atelier v1.1.3**.
 
 ## Contents
 
@@ -55,7 +55,7 @@ Any positive integer parses, but 2–4 is what the layout is built for. Beyond t
 
 ## Dashboard grids (`multi-callout`)
 
-A `multi-callout` callout is a wrapper: its own background, border, padding and title are hidden, and its content becomes a horizontal flex row that panels sit inside.
+A `multi-callout` callout is a wrapper: its own background, border, padding and title are hidden, and its content becomes a **CSS Grid** panel matrix that child callouts sit inside.
 
 ```markdown
 > [!multi-callout]
@@ -81,13 +81,13 @@ Up to v1.0.8 they were not ignored, and the results were confusing rather than m
 
 ### What `(N:M)` actually does
 
-Each panel's wrapper gets `flex: 0 0 calc((100% - (M-1) × 10px) / M)` — that is, an equal share of the row minus the 10 px gaps.
+Each panel's wrapper gets CSS Grid placement via `--sc-grid-col-start`, `--sc-grid-col-span`, `--sc-grid-row-start`, `--sc-grid-row-span`. The column count `M` sizes the grid; `N` selects the starting column; the optional `R` selects the grid row; and `span:N` overrides how many columns the panel occupies (clamped to `M`).
 
-**Only `M` matters.** The position `N` and the optional row `R` in `(N:M:R)` are written to data attributes that no stylesheet reads. Panels appear in document order and wrap onto a new line when the row is full. Consequences:
+**`M` sets the grid width; `N` and `R` select position; `span` overrides width.** Panels respect both row placement and column span within the CSS Grid matrix — they do not merely wrap in source order. Consequences:
 
-- To build a 3×2 dashboard, write six panels all marked `(…:3)` in reading order; they wrap into two rows by themselves.
-- Mixed widths in one row work by giving panels different `M` values — `(1:3)` then `(2:3)` then `(3:3)` is three thirds, while `(1:2)` then `(2:2)` is two halves. Mixing `(1:3)` and `(1:2)` in the same row gives a third plus a half and leaves a gap.
-- Numbering panels correctly costs nothing and makes the source readable, so keep doing it. Just don't rely on it to reorder anything.
+- To build a 3×2 dashboard, place panels in rows 1 and 2 explicitly with `(N:M:R)` or let them flow; row matters.
+- Mixed widths in one row work via `span` — `(1:3, span:2)` then `(3:3)` gives a two-thirds panel plus a one-third panel.
+- Numbering panels correctly costs nothing and makes the source readable, and the row number actually controls placement, so keep doing it.
 
 ### `span:N`
 
@@ -107,7 +107,7 @@ Ignored if non-numeric or less than 1.
 
 ### The nested-blockquote detail
 
-Markdown wraps a nested callout in an extra `blockquote` (sometimes a `p`). The plugin walks up from the callout to the element directly under `.callout-content`, strips that wrapper's border, margin and padding, and applies the flex width to it. This is what prevents the stray vertical line that a raw nested blockquote would otherwise draw down the left edge of every panel.
+Markdown wraps a nested callout in an extra `blockquote` (sometimes a `p`). The plugin walks up from the callout to the element directly under `.callout-content`, strips that wrapper's border, margin and padding, and applies the grid width to it. This is what prevents the stray vertical line that a raw nested blockquote would otherwise draw down the left edge of every panel.
 
 Nothing is required from the author — but it explains why hand-written CSS targeting `.callout .callout` often misses: the width lives on the wrapper, not the callout.
 
@@ -117,7 +117,7 @@ A panel is sized to an exact share of the row, but the text inside still has a m
 
 ### Responsive behaviour
 
-Below 600 px viewport width, the wrapper switches to a vertical column and every panel goes full width. Nothing else in the plugin is responsive.
+Below 600 px viewport width, the wrapper collapses and every panel goes full width, stacked vertically. Nothing else in the plugin is responsive.
 
 ### Making panels look right
 
@@ -127,17 +127,33 @@ Below 600 px viewport width, the wrapper switches to a vertical column and every
 
 ## Custom visual layouts
 
-For anything the equal-columns model cannot express — a wide header over two narrow cells, an L-shape, a sidebar spanning two rows — the **Visual Layout Builder** in Settings → Special Callouts produces a named CSS grid.
+For anything the equal-columns model cannot express — a wide header over two narrow cells, an L-shape, a sidebar spanning two rows — the **Visual Layout Builder** in Settings produces a named CSS grid.
 
 ### Creating one (user-side steps)
 
-1. Set **Columns** and **Rows** (1–8 each).
+1. Set **Columns** and **Rows** (1–6 each).
 2. Drag across cells to select them, then **Merge** to fuse them into one area, or **Split** to break a merged area back apart.
 3. Type a **Layout Name** and click **Save Layout**.
 
 The name is normalised on save: lowercased, with runs of whitespace replaced by underscores. "My Dashboard" is stored as `my_dashboard`. Reference it exactly as shown in the saved list.
 
 Saved layouts can be exported and imported as JSON via the buttons in the same section, and each saved layout can be reopened for editing or deleted from its card.
+
+### Short Syntax & Direct Box Preset Inheritance
+
+When emitting a `> [!multi-callout] (<layoutName>)` dashboard that matches a saved layout preset, **omit duplicated inline style props** on child panels — each panel inherits its style directly from `customLayouts[].boxes[]` (Layer 4.5, bound via `data-sc-layout-box="<layout>:<areaId>"`):
+
+```markdown
+> [!multi-callout] (note-overview)
+>
+>> [!info] Core Thesis
+>> Distill the single big idea...
+```
+
+- **Single-property override:** Add only the changed token, e.g. `>> [!info] (title:#ff0000) Core Thesis`.
+- **Opt out of box preset:** Add `(style:none)` when changing a panel's callout type, turning off an inherited flag (`compact`, `center`, `titleCenter`, `noIcon`), or clearing an inherited field.
+- **Explicit box reuse:** Use `(style:<layout>.<boxId>)` on any callout to reuse a specific box preset directly.
+- **Portable export:** Pass `{ portable: true }` to `buildLayoutMarkdown()` or `serializeMultiCalloutMarkdown()` to emit full self-contained inline metadata.
 
 ### Using one
 
@@ -176,8 +192,8 @@ Use inline `(N:M)` when every panel in a row is the same width; it needs no setu
 
 In the **Multi-Column Dashboard Studio** (`MultiColumnBuilderModal.ts`):
 
-- **Built-in Presets**: Quick starters including `⚡ Hero + 2 Cards`, `📊 Workspace`, `📰 3 Columns`, and `🔲 2×2 Quad`.
-- **Saved Custom Layouts Integration**: Any custom layout designed and saved in **Settings → Layout Builder** automatically populates the preset gallery cards (`📐 [Name] (Cols×Rows)`) and the *Custom Grid Matrix* dropdown.
+- **Built-in Presets**: Quick starters including `hero_2` (Hero + 2 Cards), `header_sidebar` (Header + Sidebar), `cols_3` (3 Equal Columns), and `quad_2x2` (2×2 Quad).
+- **Saved Custom Layouts Integration**: Any custom layout designed and saved in **Settings → Presets & Palettes → Multi-Callout Layouts** automatically populates the preset gallery cards (`📐 [Name] (Cols×Rows)`) and the *Custom Grid Matrix* dropdown.
 - **Instant Reconstruction**: Selecting a custom layout parses its `gridAreas` string, calculates bounding boxes for merged and split areas, applies default visual accents (colors, icons, badges), and seamlessly loads the full-space content editor.
 - **Smart 4-Tab Architecture**:
   1. **Tab 1: Box Editor & Grid Canvas** — Toggles between the layout preset gallery / matrix and the full-space box Markdown editor.
@@ -216,7 +232,7 @@ A dashboard combining both systems, which is the pattern most users are actually
 > > > ```
 ````
 
-Always add `LIMIT` to queries inside panels — an unbounded query makes one panel far taller than its neighbours, and the flex row stretches all of them to match.
+Always add `LIMIT` to queries inside panels — an unbounded query makes one panel far taller than its neighbours, and the grid stretches all of them to match.
 
 ## Combining the three systems
 

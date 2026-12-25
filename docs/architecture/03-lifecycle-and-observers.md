@@ -12,11 +12,11 @@ When rendering custom callout icons, Obsidian's native callout renderer often tr
 
 ### The 3-Layer Defense
 
-In [src/processor.ts:723](file:///r:/Obsidian/Testsub1/.obsidian/plugins/special-callouts/src/processor.ts), `forceApplyIcon()` implements three distinct synchronization layers:
+In [src/services/AnimatedIconController.ts](file:///r:/Obsidian/Testsub1/.obsidian/plugins/special-callouts/src/services/AnimatedIconController.ts), `forceApplyIcon()` implements three distinct synchronization layers:
 
 ```mermaid
 sequenceDiagram
-    participant P as Processor
+    participant P as AnimatedIconController
     participant DOM as DOM .callout-icon
     participant Core as Obsidian Core Renderer
     
@@ -89,6 +89,10 @@ private forceApplyIcon(iconEl: HTMLElement, iconName: string): void {
 
 All timers and observers are tracked in `allPendingTimeouts` / `activeObservers` and cleaned up in `cleanup()` to prevent memory leaks.
 
+### Layered Rate-Limiting & Retries
+
+`forceApplyIcon()` is rate-limited to ~5 mutation bursts per 500ms. Icon retries back off at `400ms → 1200ms → 2500ms → 5000ms → 8000ms`, avoiding cascading re-renders when the DOM stabilizes. The `svgTemplates` WeakMap lives in `AnimatedIconController.ts` and stores the original SVG template node so cloned replacements can restart SMIL animations cleanly.
+
 ---
 
 ## 2. Animated Icons Across Reading & Editing Views (SMIL Lifecycle)
@@ -108,10 +112,10 @@ All timers and observers are tracked in `allPendingTimeouts` / `activeObservers`
 - **Smooth Speed & Continuous Loop Pacemaker (`normalizeSmilAnimation` in `src/utils.ts`)**:
   - Scales SMIL (`dur`, `begin`) and inline `<style>` durations (`0.3×` speed) for smooth playback.
   - When **Settings → Defaults & Commands → Continuous Icon Animation** (`continuousIconAnimation`) is enabled, single-shot SMIL icons are paced by a unique per-SVG syncbase driver (`sc_loop_*` with a breathing pause) so multi-stroke animations loop non-stop without document-wide ID collisions.
-- **State-Tracked `IntersectionObserver` (`trackAnimatedSvg` in `src/processor.ts`)**:
+- **State-Tracked `IntersectionObserver` (`trackAnimatedSvg` in `src/services/AnimatedIconController.ts`)**:
   - Tracks each SVG in `svgVisibilityState: WeakMap<SVGElement, 'initial-detached' | 'initial-connected' | 'visible' | 'offscreen'>`.
   - Clones and replaces from `svgTemplates` **only** on `'offscreen' → 'visible'` or `'initial-detached' → 'visible'` transitions (pre-seeding `'visible'` on the clone before `observe(fresh)`), avoiding infinite re-cloning loops while ensuring Reading View nodes start cleanly once attached.
-- **View-Switch Sync & Startup Retries (`main.ts` & `src/processor.ts`)**:
+- **View-Switch Sync & Startup Retries (`main.ts` & `src/services/AnimatedIconController.ts`)**:
   - `layout-change` is debounced (`80ms`) and scoped to the active `MarkdownView` container (`reprocessContainer` + `restartAnimatedIcons`, guarded by `hasTrackedAnimatedIcons` and skipping `width === 0` hidden panes) so switching between Editing and Reading views replays animations cleanly.
   - `schedulePendingIconRetry()` retries unresolved startup icons (`400ms` → `8000ms`) and avoids caching incomplete callouts in `processedElements` until their SVG mounts.
 

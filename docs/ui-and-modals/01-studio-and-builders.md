@@ -103,6 +103,6 @@ Inside modal text editing areas, [UIComponents.ts](file:///r:/Obsidian/Testsub1/
 - **Auto-Suggestions**:
   - Typing `[[` pops up vault note suggestions (cached at session level).
   - Typing `#` pops up tag suggestions (from `app.metadataCache`).
-- **Keyboard Shortcuts**: `Ctrl+B` (Bold), `Ctrl+I` (Italic), `Ctrl+K` (Wikilink), Arrow/Enter/Tab navigation in suggester, `Escape` to close.
+- **Keyboard Shortcuts**: `Ctrl+B` (Bold), `Ctrl+I` (Italic), `Ctrl+K` (Insert Markdown Link), Arrow/Enter/Tab navigation in suggester, `Escape` to close.
 
 Native copy/cut/paste are blocked on the textarea to keep editing inside the studio.

@@ -57,9 +57,10 @@ Release status: [!status-verified: Done] — see [!tip (neon:cyan): Migration No
 ```
 
 - **Mid-line `[!` autocomplete**: Type `[!` mid-sentence to insert an inline pill preset, custom style, or standard callout type.
-- **Click-to-edit**: Click any rendered pill in Live Preview to reveal its raw Markdown, or right-click → **Callout Atelier (Create / Edit)...** to edit it in **Inline Pill** mode.
+- **Click-to-edit**: Click any rendered pill in Live Preview to reveal its raw Markdown, or right-click → **`Callout Atelier (Create / Edit)...`** → **`Edit`** (or **`Pill`** to insert a new one).
 - **Code-safe**: Tokens inside inline code (`` `[!note: x]` ``), fenced code blocks, and Markdown links are automatically skipped.
-- **14 Starter Inline Pill Presets**: `status-verified`, `critical-risk`, `insight-pill`, `fleeting-note`, `evergreen-ref`, `priority-now`, `moc-link`, `concept-axiom`, `key-term`, `action-item`, `question-open`, `source-cite`, `idea-spark`, `deadline-due` — manage them in **Settings → Presets & Palettes → Inline Pills**, or toggle inline pills globally in **Settings → Defaults & Commands**. (Legacy names like `verified-badge` still resolve via fallback aliases in `src/core/migration.ts`.)
+- **Always Enabled**: Inline callout pills work out of the box in both Live Preview and Reading View—no toggle required.
+- **14 Starter Inline Pill Presets**: `status-verified`, `critical-risk`, `insight-pill`, `fleeting-note`, `evergreen-ref`, `priority-now`, `moc-link`, `concept-axiom`, `key-term`, `action-item`, `question-open`, `source-cite`, `idea-spark`, `deadline-due` — manage them in **Settings → Presets & Palettes → Inline Pills**. (Legacy names like `verified-badge` still resolve via fallback aliases in `src/core/migration.ts`.)
 
 ### Animated & Custom Icon Packs
 
@@ -432,7 +433,7 @@ Pull lists from multiple sources:
 ### How It Works Technically
 
 - The column engine uses **CSS Grid** for reliable distribution
-- A **retry mechanism** (100ms → 2s, 5 attempts) ensures columns work even when Dataview loads content asynchronously
+- A **retry mechanism** (single 120ms fallback timer, cleared on disconnect or re-trigger) catches delayed async renders from Dataview and similar plugins
 - A **MutationObserver** watches for dynamically added content and re-applies the column layout
 - Works with: `ul`, `ol`, `.dataview`, `.block-language-dataview`, grouped Dataview lists
 
@@ -476,12 +477,9 @@ Create side-by-side callout layouts using the `[!multi-callout]` wrapper.
 | `(1:2)` | Position 1 of 2 columns (left half) |
 | `(2:2)` | Position 2 of 2 columns (right half) |
 | `(1:3)` | Position 1 of 3 columns (left third) |
-| `(2:3:2)` | Position 2, 3 columns, row 2 |
+| `(2:3:2)` | Position 2 of 3 columns, placed in Row 2 |
 
-> **How placement actually works:** only the column count sizes a panel — `(1:3)`, `(2:3)`
-> and `(3:3)` are all one third wide. Panels appear in the order you write them and wrap to
-> a new row when the current one is full, so the row number is descriptive rather than
-> something that moves a panel. Number them anyway; it keeps the source readable.
+> **How placement actually works:** The column count (`M`) sizes each panel to one column's width. Panels respect both **row** (`R`) placement and **column span** (`span:N`) within the CSS Grid matrix — they are not merely wrapped in source order. A panel's effective span is `Math.min(span, totalColumns)`, so `(1:3, span:2)` occupies two columns in a 3-column grid.
 
 ### Multi-Row Dashboard
 
@@ -507,7 +505,7 @@ On screens smaller than 600px, grid columns automatically stack vertically.
 
 ### Creating Presets
 
-1. Open **Settings → Special Callouts**
+1. Open **Settings → Callout Atelier**
 2. In the **Custom Callouts** section, configure your style:
    - Set name, icon, colors, fonts, borders, effects
    - Use the **Live Preview** to see changes in real-time
@@ -539,11 +537,10 @@ On screens smaller than 600px, grid columns automatically stack vertically.
 The plugin settings panel has four main sections:
 
 ### 1. Visual Layout Builder
-Design complex dashboard grids visually by dragging and merging cells — no code required. Access from **Settings → Special Callouts → Visual Layout Builder**. It generates the exact `> [!multi-callout]` markdown code for you to paste into your notes.
+Design complex dashboard grids visually by dragging and merging cells — no code required. Access from **Settings → Callout Atelier → Visual Layout Builder**. It generates the exact `> [!multi-callout]` markdown code for you to paste into your notes.
 
 ### 2. Custom Callouts
-- **Quick Start Presets:** One-click templates (Ocean Deep, Neon Glow, Forest, Sunset)
-- **Random:** Generate a random unique style instantly
+- **Quick Start Presets:** One-click templates (`core-insight`, `key-concept`, `literature-note`, `synthesis-hub`, `open-question`, `action-plan`, `decision-log`, `reflection-box`)
 - **Live Preview:** See your callout in real-time as you edit
 - **Identity:** Style name + icon picker (with fuzzy search)
 - **Palette:** Background, border, title, icon, text, and link colors with hex inputs and color pickers. The icon swatch follows the title color until you set it; the reset button next to it hands the icon back to the title.
@@ -577,17 +574,20 @@ Press `Ctrl/Cmd + P` and search for:
 
 | Command | Description |
 |---------|-------------|
-| `Insert Custom Style...` | Browse all saved custom styles and insert one |
-| `Insert "[style-name]" Callout` | Directly insert a specific custom style |
-| `Wrap Selection in Callout...` | Wrap the selected text in a chosen style |
-| `Insert Multi-Column Layout...` | Scaffold a `multi-callout` grid with 2-4 panels |
-| `Change Icon of Callout at Cursor` | Pick a Lucide icon for the callout on the current line |
-| `Advanced Callout Builder...` | Open the interactive layout/grid builder |
+| `Create / Edit Callout (Single & Multi)...` | Open Callout Studio to design and insert a single callout |
+| `Quick insert / apply callout style...` | Fast-apply a saved preset or standard callout type |
+| `Toggle callout fold state (none / open / closed)` | Cycle the fold state of the callout at the cursor |
+| `Wrap selection in default callout` | Wrap the selected text in the default callout preset |
+| `View What's New / Changelog` | Open the changelog modal for the current version |
+| `Insert "<name>" Callout` | Directly insert a specific saved custom style (dynamic, per-preset) |
+| `Insert "<name>" Layout` | Insert a saved multi-callout dashboard layout (dynamic, per-layout) |
+| `Insert "<name>" Inline Pill` | Insert a saved inline pill preset (dynamic, per-pill) |
 
 > Commands for individual styles are registered when the plugin loads, so a newly created
-> style gets its own command after the next Obsidian reload.
-
-> You can assign **hotkeys** to any of these commands in Settings → Hotkeys → Special Callouts.
+> style gets its own command after the next Obsidian reload. Disabled or deleted presets
+> have their commands removed automatically.
+>
+> You can assign **hotkeys** to any of these commands in Settings → Hotkeys → Callout Atelier.
 
 ---
 

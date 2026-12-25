@@ -1,6 +1,6 @@
 # Callout Atelier — Comprehensive Technical Documentation
 
-Welcome to the comprehensive architecture and operational guide for the **Callout Atelier** Obsidian plugin (v1.1.1). This documentation explains **how the plugin works, why it was engineered this way, and how all its subsystems interact**.
+Welcome to the comprehensive architecture and operational guide for the **Callout Atelier** Obsidian plugin (v1.1.3). This documentation explains **how the plugin works, why it was engineered this way, and how all its subsystems interact**.
 
 ---
 
@@ -17,7 +17,7 @@ docs/
 │
 ├── features/                                  # Feature Deep Dives & Algorithms
 │   ├── 01-syntax-and-metadata-parsing.md      # Metadata grammar, parser state machine, LRU cache
-│   ├── 02-multi-callout-dashboards.md         # Grid math, matrix generator, flex layout, nested callouts
+│   ├── 02-multi-callout-dashboards.md         # Grid math, matrix generator, CSS Grid layout, nested callouts
 │   ├── 03-list-multicolumn-reflow.md          # Multi-column lists (`col:N`), height balance, Dataview
 │   └── 04-visual-styling-and-effects.md       # Neon glow algorithm, gradients, borders, font typography
 │
@@ -48,7 +48,7 @@ callout-atelier/
 ├── skills/callout-atelier/ # AI Agent skill & reference docs
 ├── src/                     # Plugin TypeScript source
 │   ├── modals/              # Callout Studio (Single/Dashboard/Inline), QuickCalloutModal, SavePresetDialogModal, SettingsModals, Icon Picker & Changelog
-│   ├── core/                # CalloutModel, ColorEngine, GridMatrix, InlineCalloutParser, PresetContentMigrator, StyleTokenEngine & migration (shared pure core)
+│   ├── core/                # CalloutModel, ColorEngine, GridMatrix, InlineCalloutParser, layoutLookup, PresetContentMigrator, StyleTokenEngine & migration (shared pure core)
 │   ├── rendering/           # calloutDomApplier & InlineCalloutEngine (CM6 live preview & Reading View inline pills)
 │   ├── services/            # Animated icon controller, changelog service, editorActions & externalCallouts (Callout Studio discovery)
 │   ├── settings/            # Modular Bento Settings UI (SettingsTab, PresetSectionController, StandardAndDefaultsView, SyntaxGuideView, SettingsContext)
@@ -93,7 +93,7 @@ Explore the mathematics of CSS `color-mix` neon glows (2px border, 25%/12% glow)
 A tour of the Callout Studio modal, visual matrix drag/click selection, Save as Preset workflows, and Markdown Editor toolbar with real-time autocompletion.
 
 ### 9. [Settings & Palette Management](ui-and-modals/02-settings-and-management.md)
-How the 3-tab Bento interface (*Presets & Palettes*, *Defaults & Commands*, *Syntax Guide*) manages single styles, multi-callout layouts, inline pill presets, standard callouts, horizontal color palettes, universal vault defaults, command palette toggles, and JSON export/import.
+How the 3-tab Bento interface (*Presets & Palettes*, *Defaults & Commands*, *Plugin Guide*) manages single styles, multi-callout layouts, inline pill presets, standard callouts, horizontal color palettes, unified defaults (**Callout**, **Dashboard**, **Pill**) with a shared tabbed live preview, command palette toggles, and JSON export/import.
 
 ### 10. [Developer Handbook & Testing](internals-and-developer-guide/01-developer-handbook.md)
 Full guide on building with `esbuild`, running the test suite in Node.js (`node:test`), and maintaining strict type safety via `tsc --noEmit`.

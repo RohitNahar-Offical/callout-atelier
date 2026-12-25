@@ -16,7 +16,7 @@ A multi-callout dashboard groups multiple sub-callouts inside an invisible outer
 >> Details for feature B...
 ```
 
-The outer `[!multi-callout]` acts as a CSS Grid layout wrapper (`display: flex; flex-wrap: wrap`), while each inner sub-callout defines its placement using the **Position Token**. The outer container's own title is hidden (`display: none`) so it never competes with child titles.
+The outer `[!multi-callout]` acts as a CSS Grid layout wrapper (`display: grid`), while each inner sub-callout defines its placement using the **Position Token**. The outer container's own title is hidden (`display: none`) so it never competes with child titles.
 
 ---
 
@@ -26,7 +26,7 @@ The position token follows the structure `Position:Columns[:Row]`:
 
 $$\text{Format: } \text{colStart}[-\text{colEnd}] : \text{totalColumns} [: \text{rowStart}[-\text{rowEnd}]]$$
 
-Parsed by `parseGridLayout()` in [src/parser.ts:419] via `GRID_REGEX`.
+Parsed by `parseGridLayout()` in [src/parser.ts:449] via `GRID_REGEX`.
 
 ### Examples & Breakdown
 
@@ -38,11 +38,11 @@ Parsed by `parseGridLayout()` in [src/parser.ts:419] via `GRID_REGEX`.
 
 ### Layout Computation
 
-`applyGridLayout()` in [src/processor.ts:438] computes:
+`applyGridLayout()` in [src/processor.ts:346] computes:
 
 - `colSpan = colEnd - colStart + 1` (defaults to 1).
 - `rowSpan = rowEnd - rowStart + 1` (defaults to 1).
-- Effective span is clamped by `config.span` if provided, bounded by `totalColumns`.
+- Effective span is `Math.min(config.span ?? colSpan, totalColumns)`, bounded by `totalColumns`.
 
 CSS custom properties injected on the wrapper:
 - `--sc-grid-col-start`, `--sc-grid-col-span`, `--sc-grid-row-start`, `--sc-grid-row-span`
@@ -51,6 +51,8 @@ CSS custom properties injected on the wrapper:
 The wrapper receives class `sc-grid-item-wrapper`; the inner callout receives `sc-area-inner` and `--sc-callout-width: 100%`.
 
 The outer multi-callout content container receives `--sc-multi-cols` equal to the grid's total column count.
+
+Position matters: `row` (`R`) selects which grid row a panel lands in, and `span` overrides how many columns it occupies. Unlike a pure flex wrap, panels respect both row placement and column span within the CSS Grid matrix.
 
 ---
 
@@ -69,8 +71,25 @@ Users can also save custom layouts to `customLayouts` via the Studio, each stori
 
 Custom layouts are inserted via `> [!multi-callout] (layoutName)` — the bare layout name is resolved by `parseMetadata` against `customLayoutNames`.
 
+### Short Syntax & Direct Layout Box Resolution
+
+When a `multi-callout` matches a saved layout preset, each child panel automatically inherits its colors, border, icon, gradient, typography, `col`, and flags directly from `customLayouts[].boxes[]` via **Layer 4.5** (`data-sc-layout-box="<layout>:<areaId>"` stamped by `CalloutProcessor`):
+
+```markdown
+> [!multi-callout] (note-overview)
+>
+>> [!info] Core Thesis
+>> Distill the single big idea...
+```
+
+- **Zero hidden presets / zero orphans:** Styles live only inside `customLayouts[].boxes[]`; deleting a layout automatically stops applying them.
+- **Smart Diff single-panel overrides:** Editing one property (e.g., title color) emits only that inline override: `>> [!info] (title:#ff0000) Core Thesis`.
+- **`style:none` opt-out:** When editing a panel changes its callout type, turns off an inherited boolean flag (`compact`, `center`, `titleCenter`, `noIcon`), or clears an inherited field, `serializeMultiCalloutMarkdown()` emits `style:none` so Layer 4.5 does not resurrect the old layout box properties.
+- **Explicit box reuse:** Any callout can reference a saved layout box directly via `style:<layout>.<boxId>` (using `lastIndexOf('.')` so layout names containing dots work cleanly).
+- **Portable mode:** `buildLayoutMarkdown(layout, { portable: true })` and `serializeMultiCalloutMarkdown({ ..., portable: true })` embed full self-contained inline metadata for sharing notes outside the vault.
+
 ---
 
 ## 4. Mobile Responsiveness
 
-On narrow viewports, `styles.css` collapses the multi-callout container so sub-callouts stack as full-width cards without horizontal overflow.
+On narrow viewports (`max-width: 600px`), `styles.css` collapses the multi-callout grid so sub-callouts stack as full-width cards without horizontal overflow.

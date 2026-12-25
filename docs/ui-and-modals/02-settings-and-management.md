@@ -2,10 +2,10 @@
 
 ## 1. Tabbed Interface Architecture
 
-In [src/settings/SettingsTab.ts](file:///r:/Obsidian/Testsub1/.obsidian/plugins/special-callouts/src/settings/SettingsTab.ts) (orchestrating `PresetSectionController.ts`, `StandardAndDefaultsView.ts`, `SyntaxGuideView.ts`, and `SettingsContext.ts`), the configuration interface is organized into **3 primary panels** stretched across the top navigation bar:
+In [src/settings/SettingsTab.ts](file:///r:/Obsidian/Testsub1/.obsidian/plugins/special-callouts/src/settings/SettingsTab.ts) (orchestrating `PresetSectionController.ts`, `StandardAndDefaultsView.ts`, and `SettingsContext.ts`), the configuration interface is organized into **3 primary panels** stretched across the top navigation bar:
 
 ```
-[🎨 Presets & Palettes]   [⚙️ Defaults & Commands]   [📖 Syntax Guide]
+[🎨 Presets & Palettes]   [⚙️ Defaults & Commands]   [📖 Plugin Guide]
 ```
 
 Inside **Presets & Palettes**, a centered secondary pill navigation switches between **5 sub-tabs**:
@@ -22,7 +22,7 @@ Inside **Presets & Palettes**, a centered secondary pill navigation switches bet
 - Actions per style: **Edit** (opens `StyleEditorModal`), **Duplicate** (appends `-copy`), **Copy JSON**, **Reset to default** (for starter presets), **Delete**.
 - Card footer uses a stacked full-width layout (`.sc-card-meta-bar`) so preset names and syntax snippets never truncate behind action buttons.
 - Animated UI icons in Settings and Studio replay on **click** only (not hover).
-- **Starter Presets** button: bulk-imports `QUICK_START_PRESETS` (Ocean Deep, Neon Glow, Forest, Sunset) into `customStyles`.
+- **Starter Presets** button: bulk-imports `QUICK_START_PRESETS` (`core-insight`, `key-concept`, `literature-note`, `synthesis-hub`, `open-question`, `action-plan`, `decision-log`, `reflection-box`) into `customStyles`.
 - Empty state: offers "+ Create First Style".
 
 ### 2. Multi-Column Layouts (Presets & Palettes → Multi)
@@ -54,26 +54,29 @@ Aliases (`summary`→`abstract`, `tldr`→`abstract`, `hint`→`tip`, `important
 ### 6. Defaults & Commands
 
 - Full-width horizontal Bento layout (`DefaultsBentoView`):
-  - **Studio & Behavior Defaults**: live-preview box + **Default Studio Preset** selector (defaults to `'core-insight'`), **Continuous Icon Animation** toggle (`continuousIconAnimation`) with an **`i` info button** explaining how to use animated/external icon packs (**Iconize**, **Colorful Folders**, or any Obsidian-registered icons), and **Inline Callout Pills** toggle (`enableInlineCallouts`).
+  - **Studio & Behavior Defaults**: one shared preview box with **`Callout | Dashboard | Pill`** tabs (auto-switching when focusing/changing any selector), a compact 3-column row of vertical dropdowns (**Default Callout**, **Default Dashboard**, **Default Pill**), a **Reset** button that restores all 3 defaults, and the **Continuous Icon Animation** toggle (`continuousIconAnimation`). Inline callout pills are always enabled out of the box.
   - **Command Palette & Hotkeys**: tabbed (`Styles` | `Layouts` | `Inline Pills`) responsive multi-column grid of per-item `showInCommandPalette` toggles with **Enable All / Disable All** actions.
   - **Backup & Data** + **Support Callout Atelier**: side-by-side bottom row with **Export JSON**, **Import JSON...**, **Reset All Settings**, and GitHub Sponsors link.
 
-### 7. Syntax Guide
+### 7. Plugin Guide
 
 Collapsible sections covering: Core Syntax, Colors & Gradients, Typography & Readability, Borders & Icons, Layouts/Lists/Multi-Callout Grids — each with example code blocks.
 
 ---
 
-## 2. Default Studio Preset & Playback (`defaultPreset` / `continuousIconAnimation`)
+## 2. Default Studio Presets & Playback (`defaultPreset` / `defaultLayoutPreset` / `defaultInlinePreset`)
 
 Settings stored at the top level of `SpecialCalloutsSettings` (`DEFAULT_SETTINGS` in `src/constants.ts`):
 
 | Setting | Options / Values | Default | Purpose |
 | :--- | :--- | :--- | :--- |
-| `defaultPreset` | Any saved `customStyles` name, standard callout key, or `''` | `'core-insight'` | Preset pre-loaded when opening Callout Atelier for a new callout |
+| `defaultPreset` | Any saved `customStyles` name, standard callout key, or `''` | `'core-insight'` | Preset pre-loaded when opening Callout Atelier for a new single callout |
+| `defaultLayoutPreset` | Any saved `customLayouts` name | `'note-overview'` | Layout pre-loaded when opening Callout Atelier in Dashboard mode |
+| `defaultInlinePreset` | Any saved `inlinePresets` name or standard callout key | `'status-verified'` | Preset pre-loaded when opening Callout Atelier in Inline Pill mode |
 | `continuousIconAnimation` | Boolean | `false` | Loops single-shot animated icons (e.g. `line-md`) continuously in Editing & Reading views |
-| `enableInlineCallouts` | Boolean | `true` | Enables mid-sentence `[!type: label]` inline pill rendering in Reading View & Live Preview |
 | `lastVersion` | Semver string | `''` | Tracks last seen version to show `ChangelogModal` once after update |
+
+> Note: `enableInlineCallouts` remains accepted in JSON imports for backward compatibility, while inline pills are always rendered in Reading View and Live Preview. The Corner Radius slider in Studio clamps its display readout to `30px` for capsule presets (`999px`) without altering saved preset values unless dragged.
 
 ---
 
@@ -133,7 +136,9 @@ Settings are serialized to Obsidian's `data.json` via `saveData()` / `loadData()
     }
   ],
   "defaultPreset": "core-insight",
-  "lastVersion": "2.1.0",
+  "defaultLayoutPreset": "note-overview",
+  "defaultInlinePreset": "status-verified",
+  "lastVersion": "1.1.3",
   "continuousIconAnimation": false
 }
 ```

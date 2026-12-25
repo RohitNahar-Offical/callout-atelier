@@ -16,18 +16,18 @@ Metadata may appear **immediately after `]`** (native pipe style) or **anywhere 
 | :--- | :--- | :--- | :--- |
 | `bg:` | `background:` | Hex (`#ff0000`), Palette name (`red`, `purple`, `brand`) | `bg:#7c4dff`, `bg:red` |
 | `text:` | — | Hex, Palette name, Stroke shorthand | `text:white`, `text:(white, dark-border)` |
-| `title:` | `titleColor:`, `title-color:` | Hex, Palette name, Stroke shorthand, `center` | `title:cyan`, `title:(center, red)` |
+| `title:` | — | Hex, Palette name, Stroke shorthand, `center` | `title:cyan`, `title:(center, red)` |
 | `link:` | — | Hex, Palette name, Stroke shorthand | `link:orange`, `link:(blue, light-border)` |
-| `iconColor:` | `icon-color:`, `iconcolor:` | Hex, Palette name | `iconColor:#00e5ff` |
+| `icon-color:` | `icon-color:`, `iconcolor:` | Hex, Palette name | `icon-color:#00e5ff` |
 | `icon:` | — | Lucide icon name | `icon:sparkles`, `icon:flame` |
 | `border:` | — | `none`, Hex, Palette name | `border:none`, `border:#00e676` |
-| `borderWidth:` | `border-width:`, `bw:` | Number or Px (unitless at parse) | `bw:2`, `borderWidth:3px` |
-| `borderStyle:` | `border-style:`, `bs:` | `solid`, `dashed`, `dotted`, `double`, `groove`, `ridge`, `inset`, `outset` | `bs:dashed` |
+| `border-width:` | `border-width:`, `bw:` | Number or Px (unitless at parse) | `bw:2`, `border-width:3px` |
+| `border-style:` | `border-style:`, `bs:` | `solid`, `dashed`, `dotted`, `double`, `groove`, `ridge`, `inset`, `outset` | `bs:dashed` |
 | `radius:` | — | Number or Px (unitless at parse) | `radius:12` |
 | `gradient:` | — | 2-stop shorthand (`c1-c2`), Full CSS gradient | `gradient:red-blue`, `gradient:linear-gradient(90deg,…)` |
 | `neon:` | — | Palette name or Hex | `neon:cyan` |
 | `font:` | — | `mono`, `serif`, `sans`, `hand`, `marker` | `font:mono` |
-| `fontSize:` | `font-size:` | `1` to `5` | `fontSize:3` |
+| `font-size:` | `font-size:` | `1` to `5` | `font-size:3` |
 | `col:` | `column:` | Integer ≥ 1 | `col:3` |
 | `span:` | — | Integer ≥ 1 | `span:2` |
 | `style:` | — | Custom Style Name | `style:MyCustomStyle` |

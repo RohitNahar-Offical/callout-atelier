@@ -25,8 +25,8 @@ Obsidian plugins must follow strict guidelines regarding DOM manipulation and CS
 | :--- | :--- | :--- | :--- |
 | `bg:#7c4dff` | `--sc-bg-color: color-mix(in srgb, #7c4dff 15%, transparent)` | `data-sc-bg` | `.callout[data-sc-bg] { background-color: var(--sc-bg-color); }` |
 | `text:white` | `--sc-text-color: #ffffff` | `data-sc-text` | `.callout[data-sc-text] > .callout-content { color: var(--sc-text-color); }` |
-| `titleColor:red` | `--sc-title-color: #e74c3c` | `data-sc-title-color` | `.callout[data-sc-title-color] > .callout-title { color: var(--sc-title-color); }` |
-| `iconColor:cyan` | `--sc-icon-color: #00e5ff` | `data-sc-icon-color` | `.callout[data-sc-icon-color] > .callout-title .callout-icon { color: var(--sc-icon-color); }` |
+| `title:red` | `--sc-title-color: #e74c3c` | `data-sc-title-color` | `.callout[data-sc-title-color] > .callout-title { color: var(--sc-title-color); }` |
+| `icon-color:cyan` | `--sc-icon-color: #00e5ff` | `data-sc-icon-color` | `.callout[data-sc-icon-color] > .callout-title .callout-icon { color: var(--sc-icon-color); }` |
 | `border:#00e676` | `--sc-border: 2px solid #00e676` | `data-sc-border` | `.callout[data-sc-border] { border: var(--sc-border); }` |
 | `radius:12` | `--sc-radius: 12px` | `data-sc-radius` | `.callout[data-sc-radius] { border-radius: var(--sc-radius); overflow: hidden; }` |
 | `font:mono` | `--sc-font-family: var(--font-monospace)` | `data-sc-font` | `.callout[data-sc-font] { font-family: var(--sc-font-family); }` |
@@ -38,7 +38,7 @@ Obsidian plugins must follow strict guidelines regarding DOM manipulation and CS
 
 - **`bg:`** is a **15% transparent tint**, not a solid fill: `color-mix(in srgb, <color> 15%, transparent)` (`BG_TINT_OPACITY = 15` in `src/constants.ts`). Use `gradient:` for an opaque fill.
 - **`border:`** accepts `none` to remove the border; otherwise `${width} ${style} ${color}` where width defaults to `1px` and style to `solid`.
-- **`radius:` / `borderWidth:`** are stored unitless at parse time and converted to `px` via `toPx()` at apply time (avoids the `4pxpx` bug).
+- **`radius:` / `bw:` (`border-width:`)** are stored unitless at parse time and converted to `px` via `toPx()` at apply time (avoids the `4pxpx` bug).
 - **`font:`** maps friendly names to theme-aware stacks: `mono`, `serif`, `sans`, `hand`, `marker` (see `FONT_FAMILIES` in `src/constants.ts`).
 
 ---
@@ -60,7 +60,7 @@ Earlier builds attempted to globally set `mask: none !important; background: non
    - Custom icons set `cssProps['--callout-icon'] = config.icon`. Obsidian's CodeMirror 6 engine consumes this native variable directly and displays the custom icon mask cleanly.
 
 2. **Reading View SVG Injection**:
-   - `this.forceApplyIcon(iconEl, config.icon)` injects a Lucide SVG into `.callout-icon`.
+   - `forceApplyIcon()` (delegated to `src/services/AnimatedIconController.ts`) injects a Lucide SVG into `.callout-icon`.
 
 3. **Targeted Modal Preview Isolation**:
    - `.sc-live-callout .callout-icon` defines flex alignment and 16px dimensions specifically for Studio dialog previews without touching native editor stylesheets.

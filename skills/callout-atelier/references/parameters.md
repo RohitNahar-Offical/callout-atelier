@@ -1,6 +1,6 @@
 # Parameter reference
 
-Complete, behaviour-accurate reference for every metadata parameter in Special Callouts **v2.1.0**. Where the plugin's own docs and its code disagree, the code wins and the disagreement is called out.
+Complete, behaviour-accurate reference for every metadata parameter in **Callout Atelier v1.1.3**. Where the plugin's own docs and its code disagree, the code wins and the disagreement is called out.
 
 ## Contents
 
@@ -29,7 +29,7 @@ The processor takes the rendered callout title's text and passes it to `extractM
 
 Consequences worth internalising:
 
-- Metadata **can** be the first thing after `]` (recommended, what the insert command emits) **or** at the end of the title. `> [!note] Title (bg:red)` is **not** inert in v2.1.0 — it is parsed.
+- Metadata **can** be the first thing after `]` (recommended, what the insert command emits) **or** at the end of the title. `> [!note] Title (bg:red)` is **not** inert — it is parsed.
 - The parens must balance, or the entire block is ignored.
 - Nesting works, which is what makes `text:(white, dark-border)` possible.
 - Splitting into parameters is parenthesis-aware: commas inside `( )` do not split.
@@ -279,7 +279,7 @@ A standalone flag; hides the icon.
 
 ### `center`
 
-Standalone flag. Centers the title, the content, and the flex alignment of the callout.
+Standalone flag. Centers the title, the content, and the alignment of the callout.
 
 ### `title:center`
 

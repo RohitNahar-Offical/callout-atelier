@@ -20,6 +20,8 @@ export interface ValidatedImportPayload {
     standardColors?: Record<string, string>;
     standardStyles?: Record<string, CalloutStyle>;
     defaultPreset?: string;
+    defaultLayoutPreset?: string;
+    defaultInlinePreset?: string;
     continuousIconAnimation?: boolean;
     enableInlineCallouts?: boolean;
 }
@@ -261,6 +263,20 @@ export function validateImportPayload(raw: unknown): ImportValidationResult {
         payload.defaultPreset = parsed.defaultPreset;
     }
 
+    if (parsed.defaultLayoutPreset !== undefined) {
+        if (typeof parsed.defaultLayoutPreset !== 'string') {
+            return { ok: false, error: '"defaultLayoutPreset" must be a string.' };
+        }
+        payload.defaultLayoutPreset = parsed.defaultLayoutPreset;
+    }
+
+    if (parsed.defaultInlinePreset !== undefined) {
+        if (typeof parsed.defaultInlinePreset !== 'string') {
+            return { ok: false, error: '"defaultInlinePreset" must be a string.' };
+        }
+        payload.defaultInlinePreset = parsed.defaultInlinePreset;
+    }
+
     if (parsed.continuousIconAnimation !== undefined) {
         if (typeof parsed.continuousIconAnimation !== 'boolean') {
             return { ok: false, error: '"continuousIconAnimation" must be a boolean.' };
@@ -283,6 +299,8 @@ export function validateImportPayload(raw: unknown): ImportValidationResult {
         payload.standardColors !== undefined ||
         payload.standardStyles !== undefined ||
         payload.defaultPreset !== undefined ||
+        payload.defaultLayoutPreset !== undefined ||
+        payload.defaultInlinePreset !== undefined ||
         payload.continuousIconAnimation !== undefined ||
         payload.enableInlineCallouts !== undefined;
 
@@ -388,6 +406,12 @@ export function applyImportPayload(
 
     if (payload.defaultPreset !== undefined) {
         settings.defaultPreset = payload.defaultPreset;
+    }
+    if (payload.defaultLayoutPreset !== undefined) {
+        settings.defaultLayoutPreset = payload.defaultLayoutPreset;
+    }
+    if (payload.defaultInlinePreset !== undefined) {
+        settings.defaultInlinePreset = payload.defaultInlinePreset;
     }
     if (payload.continuousIconAnimation !== undefined) {
         settings.continuousIconAnimation = payload.continuousIconAnimation;

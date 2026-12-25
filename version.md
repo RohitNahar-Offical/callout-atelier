@@ -38,13 +38,3 @@
 - **New Plugin Guide**: Renamed **Syntax Guide** to **Plugin Guide** with easy tips, a Theme Generator guide, and a collapsible reference.
 - **Faster Startup & 41% Smaller File**: Plugin file size reduced by **41.2%** (`503 KB` → `296 KB`) and startup work deferred so Obsidian opens faster.
 
-
----
-
-## Version 1.1.0
-
-- **Inline Callout Pills (`[!type: label]`)**: Add colorful mini badges right inside sentences, lists, and tables. Click to edit them anytime.
-- **3-Mode Callout Atelier**: Switch easily between **Single**, **Dashboard**, and **Inline Pill** modes with live preview.
-- **Mid-Line `[!` Suggestions**: Type `[!` inside any line to quickly drop in a badge.
-- **Outer Neon Glow & Cleaner Settings**: Improved neon glow effects, searchable callout picker, command palette toggle for presets, and a streamlined 3-tab settings layout.
-

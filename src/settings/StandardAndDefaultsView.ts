@@ -567,6 +567,8 @@ export class DefaultsBentoView extends BaseSettingsSection {
             Object.entries(DEFAULT_STANDARD_STYLES).map(([k, v]) => [k, { ...v }])
         );
         settings.defaultPreset = 'core-insight';
+        settings.defaultLayoutPreset = 'note-overview';
+        settings.defaultInlinePreset = 'status-verified';
         settings.continuousIconAnimation = false;
         settings.enableInlineCallouts = true;
     }

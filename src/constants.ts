@@ -794,6 +794,8 @@ export const DEFAULT_SETTINGS: SpecialCalloutsSettings = {
     standardStyles: { ...DEFAULT_STANDARD_STYLES },
     customLayouts: buildStarterCustomLayouts(),
     defaultPreset: 'core-insight',
+    defaultLayoutPreset: 'note-overview',
+    defaultInlinePreset: 'status-verified',
     lastVersion: '',
     continuousIconAnimation: false,
     enableInlineCallouts: true

@@ -385,28 +385,35 @@ export function applyPresetToDraft(
 }
 
 /**
- * Builds an initial `CalloutDraft` using `settings.defaultPreset` (falling back to classic `note`).
+ * Builds an initial `CalloutDraft` using `settings.defaultPreset` (or `settings.defaultInlinePreset`
+ * when `opts.inline` is true), falling back to classic `note`.
  */
 export function createInitialDraftFromDefaultPreset(
     settings: SpecialCalloutsSettings,
-    selectedText = ''
+    selectedText = '',
+    opts?: { inline?: boolean }
 ): CalloutDraft {
     const content = selectedText || 'Callout content goes here...';
-    const presetKey = (settings.defaultPreset ?? 'core-insight').trim().toLowerCase();
-    const customPreset = presetKey
+    const isInline = Boolean(opts?.inline);
+    const fallbackKey = isInline ? 'status-verified' : 'core-insight';
+    const presetKey = ((isInline ? settings.defaultInlinePreset : settings.defaultPreset) ?? fallbackKey).trim().toLowerCase();
+    const inlinePreset = isInline && presetKey
+        ? (settings.inlinePresets || []).find(s => s.name.toLowerCase() === presetKey)
+        : undefined;
+    const customPreset = !inlinePreset && presetKey
         ? (settings.customStyles || []).find(s => s.name.toLowerCase() === presetKey)
         : undefined;
     const canonical = presetKey ? resolveCalloutType(presetKey) : '';
-    const stdPreset = !customPreset && canonical
+    const stdPreset = !inlinePreset && !customPreset && canonical
         ? (settings.standardStyles?.[canonical] || DEFAULT_STANDARD_STYLES[canonical])
         : undefined;
-    const preset = customPreset || stdPreset;
+    const preset = inlinePreset || customPreset || stdPreset;
 
     if (preset) {
-        const rawName = customPreset ? customPreset.name : presetKey;
+        const rawName = inlinePreset ? inlinePreset.name : (customPreset ? customPreset.name : presetKey);
         return draftFromStyle(preset, {
             type: rawName,
-            title: capitalizeType(rawName),
+            title: isInline ? (selectedText || capitalizeType(rawName)) : capitalizeType(rawName),
             content,
             bgColor: preset.bg || '',
             borderColor: preset.border || ''
@@ -415,7 +422,7 @@ export function createInitialDraftFromDefaultPreset(
 
     return createDefaultDraft({
         type: 'note',
-        title: 'Note',
+        title: isInline ? (selectedText || 'Label') : 'Note',
         content
     });
 }

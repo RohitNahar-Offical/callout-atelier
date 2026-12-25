@@ -2611,6 +2611,100 @@ body .callout.callout[data-sc-custom-layout]>.callout-content,
     border-radius: 10px;
 }
 
+.sc-defaults-preview-tabs {
+    display: inline-flex;
+    gap: 4px;
+    margin-bottom: 8px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+}
+
+.sc-defaults-preview-tab {
+    height: 24px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.sc-defaults-preview-tab.is-active {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+}
+
+.sc-defaults-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.sc-default-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sc-default-field-label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-normal);
+    white-space: nowrap;
+}
+
+.sc-default-field-select {
+    width: 100%;
+    min-width: 0;
+}
+
+.sc-defaults-mini-grid {
+    display: grid;
+    grid-template-columns: var(--sc-grid-cols, repeat(2, 1fr));
+    grid-template-areas: var(--sc-grid-areas, "area1 area2");
+    gap: 8px;
+}
+
+.sc-defaults-mini-box {
+    grid-area: var(--sc-grid-area, auto);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-normal);
+    background: color-mix(in srgb, var(--sc-mini-bg, var(--background-primary)) 22%, var(--background-primary));
+    border: 1.5px solid var(--sc-mini-border, var(--background-modifier-border));
+}
+
+.sc-defaults-pill-preview {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-height: 36px;
+    color: var(--text-normal);
+}
+
+.sc-defaults-empty {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+@media (max-width: 600px) {
+    .sc-defaults-row {
+        grid-template-columns: 1fr;
+    }
+}
+
 .sc-sponsor-card {
     display: flex;
     align-items: center;

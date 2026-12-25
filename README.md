@@ -100,6 +100,7 @@ Project update: [!status-verified: Ready] — review [!key-term: Key Notes] befo
 You can always use the visual editor, or type short options right inside parentheses:
 
 - **Block callout:** `> [!core-insight] Title` or `> [!note] (border:blue, icon:sparkles) Title`
+- **Dashboard (short syntax):** `> [!multi-callout] (note-overview)` — panels automatically inherit their styles from the saved layout preset, so you don't need to repeat inline metadata. Add inline overrides only when tweaking a single panel (e.g. `>> [!info] (title:#ff0000) Core Thesis`), use `style:<layout>.<boxId>` to reuse any box's style directly, or use `style:none` to opt a panel out of the layout preset.
 - **Inline pill:** `[!status-verified: Done]` or `[!tip (neon:cyan): Helpful Hint]`
 
 ### Starter Presets Included

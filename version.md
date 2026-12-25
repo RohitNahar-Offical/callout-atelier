@@ -1,8 +1,21 @@
-# Callout Atelier 1.1.2 — What's New
+# Callout Atelier 1.1.3 — What's New
+
+## Version 1.1.3
+
+### New
+- **One Place for Default Presets**: Pick your favorite default **Callout**, **Dashboard**, and **Pill** side by side in Settings, with a single live preview tab to check each one instantly.
+- **Quick Right-Click Menu**: Hovering over **`Callout Atelier (Create / Edit)...`** in a note now shows quick shortcuts with icons for **Callout**, **Dashboard**, **Pill**, and **Edit**.
+
+### Changed & Fixed
+- **Cleaner, Shorter Dashboard Notes**: Saved dashboard layouts now remember each card's look automatically, keeping your notes short and tidy instead of repeating extra styling text.
+- **Better Dashboard Card Editing**: Changing a card's type, colors, or toggles inside a saved dashboard now saves properly without reverting back to the layout default.
+- **Inline Pills Always On**: Inline callout pills are now always ready to use out of the box (removed the extra toggle from Settings).
+
+---
 
 ## Version 1.1.2
 
-- **Verified Release Builds**: Added CSS lint dependencies and clean CI test fallbacks so automated builds and cryptographic asset attestations run smoothly.
+- **Verified Release Builds**: Added CSS lint dependencies and clean CI test fallbacks so automated builds and release checks run smoothly.
 
 ---
 

@@ -125,6 +125,8 @@ export interface SpecialCalloutsSettings {
     standardStyles: Record<string, CalloutStyle>;
     customLayouts: Array<CustomLayout>;
     defaultPreset?: string;
+    defaultLayoutPreset?: string;
+    defaultInlinePreset?: string;
     lastVersion?: string;
     continuousIconAnimation?: boolean;
     enableInlineCallouts?: boolean;

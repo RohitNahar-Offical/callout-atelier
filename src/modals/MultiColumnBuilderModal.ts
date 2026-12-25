@@ -161,7 +161,11 @@ export class MultiColumnBuilderModal extends BaseScModal {
 
     private createDefaultDashboardState(): GridState {
         const available = this.getAvailableLayouts();
-        const defaultLayout = available.find(l => l.name.toLowerCase() === 'note-overview') || available[0];
+        const preferred = (this.settings.defaultLayoutPreset ?? 'note-overview').trim().toLowerCase();
+        const defaultLayout =
+            (preferred ? available.find(l => l.name.toLowerCase() === preferred) : undefined) ||
+            available.find(l => l.name.toLowerCase() === 'note-overview') ||
+            available[0];
         if (defaultLayout) {
             this.activeLayoutKey = `custom-layout:${defaultLayout.name}`;
             this.sourceLayoutName = defaultLayout.name;

@@ -77,7 +77,9 @@ export class InsertCalloutModal extends BaseScModal {
             applyPresetToDraft(this.draft, inlineDetected.match.type, settings);
             applyMetadataToDraft(this.draft, inlineDetected.match.metadata, settings);
         } else {
-            this.draft = createInitialDraftFromDefaultPreset(settings, this.selectedText);
+            this.draft = createInitialDraftFromDefaultPreset(settings, this.selectedText, {
+                inline: initialInlineMode
+            });
             if (!this.selectedText) {
                 this.contentTracker.capture('single', {
                     title: this.draft.title,

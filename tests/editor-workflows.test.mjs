@@ -5,7 +5,12 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadModule } from './helpers.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
 
 const { getCursorMetadataContext } = await loadModule('src/parser.ts');
 const { DEFAULT_SETTINGS } = await loadModule('src/constants.ts');
@@ -284,5 +289,22 @@ describe('Quick Callout Switcher 4x3 planQuickCalloutEdit & wrapSelectionWithCal
                 to: { line: 5, ch: '[!status-verified: Label'.length }
             });
         }
+    });
+});
+
+describe('editor-menu Callout Atelier submenu', () => {
+    it('keeps Callout Atelier (Create / Edit)... label and registers Callout, Dashboard, Pill, and Edit submenu items with icons', () => {
+        const mainSource = readFileSync(join(here, '..', 'main.ts'), 'utf8');
+        assert.ok(mainSource.includes(".setTitle('Callout Atelier (Create / Edit)...')"));
+        assert.ok(mainSource.includes('typeof submenuItem.setSubmenu === \'function\''));
+        assert.ok(mainSource.includes(".setTitle('Callout')") && mainSource.includes(".setIcon('message-square')"));
+        assert.ok(mainSource.includes(".setTitle('Dashboard')") && mainSource.includes(".setIcon('layout-grid')"));
+        assert.ok(mainSource.includes(".setTitle('Pill')") && mainSource.includes(".setIcon('tag')"));
+        assert.ok(mainSource.includes('submenu.addSeparator();'));
+        assert.ok(mainSource.includes(".setTitle('Edit')") && mainSource.includes(".setIcon('pencil')"));
+        assert.ok(mainSource.includes('.onClick(() => this.openStudioForEditor(editor))'));
+        // Inline mode is passed specifically for Pill, block mode for Callout
+        assert.ok(mainSource.includes('new InsertCalloutModal(this.app, this.settings, editor, undefined, this, false).open()'));
+        assert.ok(mainSource.includes('new InsertCalloutModal(this.app, this.settings, editor, undefined, this, true).open()'));
     });
 });

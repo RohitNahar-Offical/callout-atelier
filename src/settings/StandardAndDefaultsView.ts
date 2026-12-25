@@ -6,6 +6,9 @@ import {
     buildStarterCustomLayouts,
     buildStarterInlinePresets
 } from '../constants';
+import { findCustomLayout } from '../core/layoutLookup';
+import { StyleTokenEngine } from '../core/StyleTokenEngine';
+import { buildInlineCalloutPill } from '../rendering/InlineCalloutEngine';
 import { renderUiIcon } from '../ui/iconUtils';
 import { renderUnifiedCalloutNode } from '../ui/UIComponents';
 import { BaseSettingsSection, PluginWithSettings, SettingsHostCallbacks } from './SettingsContext';
@@ -67,6 +70,7 @@ export class StandardCalloutsView extends BaseSettingsSection {
  */
 export class DefaultsBentoView extends BaseSettingsSection {
     private previewComponent: Component | null = null;
+    private activeDefaultPreviewTab: 'callout' | 'dashboard' | 'pill' = 'callout';
     private activeCmdGroup: 'styles' | 'layouts' | 'inline' = 'styles';
     private readonly onOpenImport: () => void;
     private readonly onOpenResetConfirm: () => void;
@@ -101,18 +105,28 @@ export class DefaultsBentoView extends BaseSettingsSection {
 
     private renderDefaultsCard(parent: HTMLElement): void {
         const currentDefaultPreset = this.plugin.settings.defaultPreset ?? 'core-insight';
+        const currentDefaultLayout = this.plugin.settings.defaultLayoutPreset ?? 'note-overview';
+        const currentDefaultInline = this.plugin.settings.defaultInlinePreset ?? 'status-verified';
+        const formatLabel = (name: string) => name
+            .split(/[-_\s]+/)
+            .filter(Boolean)
+            .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(' ');
+
         const defaultsCard = this.createBentoSection(parent, {
             title: 'Studio & Behavior Defaults',
             icon: 'sparkles',
-            desc: 'Default preset and rendering options across Reading View and Live Preview.',
+            desc: 'Default presets pre-loaded for new Callouts, Dashboards, and Pills.',
             rightSlot: (head) => {
                 new ButtonComponent(head)
                     .setButtonText('Reset')
                     .onClick(() => {
                         void (async () => {
                             this.plugin.settings.defaultPreset = 'core-insight';
+                            this.plugin.settings.defaultLayoutPreset = 'note-overview';
+                            this.plugin.settings.defaultInlinePreset = 'status-verified';
                             await this.plugin.saveSettings();
-                            new Notice('Default preset reset to Core Insight.');
+                            new Notice('Default presets reset.');
                             this.host.refresh();
                         })();
                     });
@@ -120,73 +134,199 @@ export class DefaultsBentoView extends BaseSettingsSection {
         });
 
         const previewSection = defaultsCard.createDiv({ cls: 'sc-settings-preview-section' });
+        const tabBar = previewSection.createDiv({ cls: 'sc-defaults-preview-tabs' });
+        const tabButtons = new Map<'callout' | 'dashboard' | 'pill', HTMLButtonElement>();
         const livePreviewWrapper = previewSection.createDiv({ cls: 'sc-settings-preview-box' });
 
-        const updateLivePreview = (presetName: string) => {
+        const updateLivePreview = (mode?: 'callout' | 'dashboard' | 'pill') => {
+            if (mode) this.activeDefaultPreviewTab = mode;
+            const active = this.activeDefaultPreviewTab;
+            tabButtons.forEach((btn, key) => {
+                btn.classList.toggle('is-active', key === active);
+            });
+
             livePreviewWrapper.empty();
             if (this.previewComponent) this.previewComponent.unload();
             this.previewComponent = new Component();
             this.previewComponent.load();
 
-            const key = presetName.trim().toLowerCase();
-            const custom = key ? (this.plugin.settings.customStyles || []).find(s => s.name.toLowerCase() === key) : undefined;
-            const std = !custom && key ? (this.plugin.settings.standardStyles?.[key] || DEFAULT_STANDARD_STYLES[key]) : undefined;
-            const preset = custom || std || DEFAULT_STANDARD_STYLES.note;
-            const rawName = custom ? custom.name : (std ? key : 'note');
-            const displayTitle = rawName
-                .split(/[-_\s]+/)
-                .filter(Boolean)
-                .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-                .join(' ');
+            if (active === 'callout') {
+                const presetName = this.plugin.settings.defaultPreset ?? 'core-insight';
+                const key = presetName.trim().toLowerCase();
+                const custom = key ? (this.plugin.settings.customStyles || []).find(s => s.name.toLowerCase() === key) : undefined;
+                const std = !custom && key ? (this.plugin.settings.standardStyles?.[key] || DEFAULT_STANDARD_STYLES[key]) : undefined;
+                const preset = custom || std || DEFAULT_STANDARD_STYLES.note;
+                const rawName = custom ? custom.name : (std ? key : 'note');
 
-            renderUnifiedCalloutNode({
-                app: this.app,
-                component: this.previewComponent,
-                container: livePreviewWrapper,
-                style: preset,
-                type: rawName,
-                title: displayTitle,
-                content: 'Preview of your default Studio preset...'
-            });
+                renderUnifiedCalloutNode({
+                    app: this.app,
+                    component: this.previewComponent,
+                    container: livePreviewWrapper,
+                    style: preset,
+                    type: rawName,
+                    title: formatLabel(rawName),
+                    content: 'Preview of your default Callout preset...'
+                });
+                return;
+            }
+
+            if (active === 'dashboard') {
+                const layoutName = this.plugin.settings.defaultLayoutPreset ?? 'note-overview';
+                const layout = findCustomLayout(layoutName, this.plugin.settings);
+                if (!layout) {
+                    livePreviewWrapper.createDiv({ cls: 'sc-defaults-empty', text: 'Select a dashboard layout to preview.' });
+                    return;
+                }
+                const miniGrid = livePreviewWrapper.createDiv({ cls: 'sc-defaults-mini-grid' });
+                miniGrid.setCssProps({
+                    '--sc-grid-cols': `repeat(${layout.cols}, 1fr)`,
+                    '--sc-grid-areas': layout.gridAreas
+                });
+                const boxes = layout.boxes && layout.boxes.length > 0
+                    ? layout.boxes
+                    : Array.from({ length: layout.cols }, (_, i) => ({
+                        id: `area${i + 1}`,
+                        label: `Panel ${i + 1}`,
+                        title: `Panel ${i + 1}`,
+                        bgColor: '#448aff',
+                        borderColor: '#448aff'
+                    }));
+                boxes.forEach((box, idx) => {
+                    const cell = miniGrid.createDiv({
+                        cls: 'sc-defaults-mini-box',
+                        text: box.title || box.label || `Panel ${idx + 1}`
+                    });
+                    cell.setCssProps({
+                        '--sc-grid-area': box.id || `area${idx + 1}`,
+                        '--sc-mini-bg': box.bgColor || 'var(--background-primary)',
+                        '--sc-mini-border': box.borderColor || 'var(--background-modifier-border)'
+                    });
+                });
+                return;
+            }
+
+            const pillType = (this.plugin.settings.defaultInlinePreset ?? 'status-verified').trim() || 'status-verified';
+            const engine = new StyleTokenEngine(this.plugin.settings);
+            const pillRow = livePreviewWrapper.createDiv({ cls: 'sc-defaults-pill-preview' });
+            pillRow.createSpan({ text: 'Inline status: ' });
+            const pill = buildInlineCalloutPill(
+                { from: 0, to: 0, type: pillType, metadata: '', label: formatLabel(pillType) },
+                engine,
+                Boolean(this.plugin.settings.continuousIconAnimation)
+            );
+            pillRow.appendChild(pill);
+            pillRow.createSpan({ text: ' inside a sentence.' });
         };
 
-        updateLivePreview(currentDefaultPreset);
+        (['callout', 'dashboard', 'pill'] as const).forEach((tab) => {
+            const labels: Record<typeof tab, string> = {
+                callout: 'Callout',
+                dashboard: 'Dashboard',
+                pill: 'Pill'
+            };
+            const btn = tabBar.createEl('button', {
+                type: 'button',
+                text: labels[tab],
+                cls: `sc-defaults-preview-tab${tab === this.activeDefaultPreviewTab ? ' is-active' : ''}`
+            });
+            btn.addEventListener('click', () => updateLivePreview(tab));
+            tabButtons.set(tab, btn);
+        });
 
-        new Setting(defaultsCard)
-            .setName('Default Studio Preset')
-            .setDesc('Preset pre-loaded when opening Callout Atelier on a new callout')
-            .addDropdown(drop => {
+        updateLivePreview();
+
+        const defaultsRow = defaultsCard.createDiv({ cls: 'sc-defaults-row' });
+
+        const createCompactSelectField = (
+            labelText: string,
+            populate: (select: HTMLSelectElement) => void,
+            value: string,
+            onPick: (val: string) => void,
+            previewMode: 'callout' | 'dashboard' | 'pill'
+        ) => {
+            const field = defaultsRow.createDiv({ cls: 'sc-default-field' });
+            field.createDiv({ cls: 'sc-default-field-label', text: labelText });
+            const select = field.createEl('select', { cls: 'dropdown sc-default-field-select' });
+            populate(select);
+            select.value = value;
+            select.addEventListener('focus', () => updateLivePreview(previewMode));
+            select.addEventListener('change', () => onPick(select.value));
+        };
+
+        // 1. Default Single Callout
+        createCompactSelectField(
+            'Default Callout',
+            (select) => {
                 const customStyles = this.plugin.settings.customStyles || [];
                 if (customStyles.length > 0) {
-                    const customOptGroup = drop.selectEl.createEl('optgroup', { attr: { label: 'Saved Styles & Presets' } });
+                    const customOptGroup = select.createEl('optgroup', { attr: { label: 'Saved Presets' } });
                     customStyles.forEach(s => {
-                        const label = s.name
-                            .split(/[-_\s]+/)
-                            .filter(Boolean)
-                            .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-                            .join(' ');
-                        customOptGroup.createEl('option', { value: s.name, text: label });
+                        customOptGroup.createEl('option', { value: s.name, text: formatLabel(s.name) });
                     });
                 }
-
-                const stdOptGroup = drop.selectEl.createEl('optgroup', { attr: { label: 'Standard Callouts' } });
+                const stdOptGroup = select.createEl('optgroup', { attr: { label: 'Standard Callouts' } });
                 Object.keys(DEFAULT_STANDARD_STYLES).forEach(t => {
-                    stdOptGroup.createEl('option', {
-                        value: t,
-                        text: t.charAt(0).toUpperCase() + t.slice(1)
-                    });
+                    stdOptGroup.createEl('option', { value: t, text: formatLabel(t) });
                 });
+                select.createEl('option', { value: '', text: 'Classic Note' });
+            },
+            currentDefaultPreset,
+            (val) => {
+                void (async () => {
+                    this.plugin.settings.defaultPreset = val;
+                    await this.plugin.saveSettings();
+                    updateLivePreview('callout');
+                })();
+            },
+            'callout'
+        );
 
-                drop.addOption('', 'None (Classic Note)');
-                drop.setValue(currentDefaultPreset);
-                drop.onChange((val) => {
-                    void (async () => {
-                        this.plugin.settings.defaultPreset = val;
-                        await this.plugin.saveSettings();
-                        updateLivePreview(val);
-                    })();
+        // 2. Default Multi-Callout Dashboard
+        createCompactSelectField(
+            'Default Dashboard',
+            (select) => {
+                const layouts = this.plugin.settings.customLayouts || [];
+                layouts.forEach(l => {
+                    select.createEl('option', { value: l.name, text: formatLabel(l.name) });
                 });
-            });
+            },
+            currentDefaultLayout,
+            (val) => {
+                void (async () => {
+                    this.plugin.settings.defaultLayoutPreset = val;
+                    await this.plugin.saveSettings();
+                    updateLivePreview('dashboard');
+                })();
+            },
+            'dashboard'
+        );
+
+        // 3. Default Inline Pill
+        createCompactSelectField(
+            'Default Pill',
+            (select) => {
+                const pills = this.plugin.settings.inlinePresets || [];
+                if (pills.length > 0) {
+                    const pillGroup = select.createEl('optgroup', { attr: { label: 'Inline Pills' } });
+                    pills.forEach(p => {
+                        pillGroup.createEl('option', { value: p.name, text: formatLabel(p.name) });
+                    });
+                }
+                const stdGroup = select.createEl('optgroup', { attr: { label: 'Standard Types' } });
+                Object.keys(DEFAULT_STANDARD_STYLES).forEach(t => {
+                    stdGroup.createEl('option', { value: t, text: formatLabel(t) });
+                });
+            },
+            currentDefaultInline,
+            (val) => {
+                void (async () => {
+                    this.plugin.settings.defaultInlinePreset = val;
+                    await this.plugin.saveSettings();
+                    updateLivePreview('pill');
+                })();
+            },
+            'pill'
+        );
 
         new Setting(defaultsCard)
             .setName('Continuous Icon Animation')
@@ -196,18 +336,6 @@ export class DefaultsBentoView extends BaseSettingsSection {
                 .onChange((val) => {
                     void (async () => {
                         this.plugin.settings.continuousIconAnimation = val;
-                        await this.plugin.saveSettings();
-                    })();
-                }));
-
-        new Setting(defaultsCard)
-            .setName('Inline Callout Pills')
-            .setDesc('Render mid-sentence [!type: label] tokens as styled inline pills in Reading View and Live Preview.')
-            .addToggle(t => t
-                .setValue(this.plugin.settings.enableInlineCallouts !== false)
-                .onChange((val) => {
-                    void (async () => {
-                        this.plugin.settings.enableInlineCallouts = val;
                         await this.plugin.saveSettings();
                     })();
                 }));

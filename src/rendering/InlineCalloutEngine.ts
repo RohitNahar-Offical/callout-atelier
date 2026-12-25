@@ -160,7 +160,6 @@ export class InlineCalloutEngine {
      * Reading View post-processor: walks text nodes once, skipping code/link elements.
      */
     processReadingView(rootEl: HTMLElement): void {
-        if (this.settings.enableInlineCallouts === false) return;
         if (!rootEl.textContent || !rootEl.textContent.includes('[!')) return;
 
         this.coalesceHexTagLinks(rootEl);
@@ -247,7 +246,7 @@ export class InlineCalloutEngine {
 
                 private buildDecorations(view: EditorView): DecorationSet {
                     const snap = getSnapshot();
-                    if (snap.settings.enableInlineCallouts === false || view.composing) {
+                    if (view.composing) {
                         this.hasVisibleInlineTokens = false;
                         return Decoration.none;
                     }

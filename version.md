@@ -1,7 +1,5 @@
 # Callout Atelier 1.1.3 — Unified Defaults & Shorter Dashboards
 
-## Version 1.1.3
-
 ### New
 - **One Place for Default Presets**: Pick your favorite default **Callout**, **Dashboard**, and **Pill** side by side in Settings, with a single live preview tab to check each one instantly.
 - **Quick Right-Click Menu**: Hovering over **`Callout Atelier (Create / Edit)...`** in a note now shows quick shortcuts with icons for **Callout**, **Dashboard**, **Pill**, and **Edit**.

@@ -1,4 +1,4 @@
-# Callout Atelier 1.1.3 — What's New
+# Callout Atelier 1.1.3 — Unified Defaults & Shorter Dashboards
 
 ## Version 1.1.3
 

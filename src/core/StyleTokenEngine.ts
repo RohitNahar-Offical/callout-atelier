@@ -1,7 +1,6 @@
 import {
     BG_TINT_OPACITY,
     DEFAULT_CALLOUT_CONFIG,
-    DEFAULT_SETTINGS,
     DEFAULT_STANDARD_STYLES,
     isStandardStyleModified,
     resolveCalloutType
@@ -11,8 +10,12 @@ import { parseMetadata } from '../parser';
 import { createTransparentBg, neonStyles, resolveColor, resolveGradientCss, toPx } from '../utils';
 import { mergeCalloutStyleIntoConfig } from './CalloutModel';
 import {
+    calloutStyleFromBoxPreset,
+    getAllCustomLayoutNames,
+    resolveLayoutBoxPreset
+} from './layoutLookup';
+import {
     LEGACY_INLINE_ALIASES,
-    LEGACY_LAYOUT_ALIASES,
     LEGACY_STYLE_ALIASES,
     resolveLegacyAlias
 } from './migration';
@@ -86,10 +89,7 @@ export class StyleTokenEngine {
                 this.inlinePresetsByKey.set(style.name.toLowerCase(), style);
             }
         }
-        const savedLayoutNames = (settings.customLayouts || []).map(l => l.name);
-        const defaultLayoutNames = (DEFAULT_SETTINGS.customLayouts || []).map(l => l.name);
-        const legacyLayoutNames = Object.keys(LEGACY_LAYOUT_ALIASES);
-        this.customLayoutNames = Array.from(new Set([...savedLayoutNames, ...defaultLayoutNames, ...legacyLayoutNames]));
+        this.customLayoutNames = getAllCustomLayoutNames(settings);
     }
 
     private findCustomStyle(name: string): CalloutStyle | undefined {
@@ -133,7 +133,8 @@ export class StyleTokenEngine {
      * Single Source of Truth for resolving block callout styling across Layers 3-6:
      *   Layer 3: Modified settings.standardStyles[canonical] (only when dirty vs DEFAULT_STANDARD_STYLES)
      *   Layer 4: settings.customStyles matching calloutType
-     *   Layer 5: style:<name> preset (or bare pipe custom style name)
+     *   Layer 4.5: Parent multi-callout layout box preset (direct from customLayouts[].boxes[])
+     *   Layer 5: style:<name> preset, style:<layout>.<boxId>, or bare pipe custom style name
      *   Layer 6: inline metadata parameters
      *
      * Never unconditionally merges DEFAULT_STANDARD_STYLES so Obsidian's native theme remains intact.
@@ -141,12 +142,13 @@ export class StyleTokenEngine {
     resolveCalloutConfig(
         calloutType: string | null | undefined,
         combinedMetadata = '',
-        opts?: { pipeMetadata?: string }
+        opts?: { pipeMetadata?: string; layoutBoxRef?: string }
     ): ResolvedBlockCalloutConfig {
         const typeKey = (calloutType || '').trim().toLowerCase();
         const metaKey = (combinedMetadata || '').trim();
         const pipeKey = (opts?.pipeMetadata || '').trim();
-        const cacheKey = `${typeKey}\0${metaKey}\0${pipeKey}`;
+        const boxKey = (opts?.layoutBoxRef || '').trim().toLowerCase();
+        const cacheKey = `${typeKey}\0${metaKey}\0${pipeKey}\0${boxKey}`;
 
         const cached = this.blockConfigCache.get(cacheKey);
         if (cached) {
@@ -191,9 +193,28 @@ export class StyleTokenEngine {
             styleParam = parsed.styleParam;
         }
 
-        // Layer 5: style:<name> preset (or bare pipe custom style name)
-        let resolvedStyleName = styleParam;
-        if (!resolvedStyleName && pipeKey) {
+        const disableLayoutBox = styleParam === 'none';
+
+        // Layer 4.5: Implicit parent multi-callout layout box preset (direct from customLayouts[].boxes[])
+        // Skipped when explicit `style:none` opts this panel out (e.g. type changed or box flag cleared).
+        if (boxKey && !disableLayoutBox) {
+            const boxMatch = resolveLayoutBoxPreset(opts?.layoutBoxRef, this.settings, ':');
+            if (boxMatch) {
+                mergeCalloutStyleIntoConfig(
+                    config,
+                    calloutStyleFromBoxPreset(boxMatch.box),
+                    standardColors,
+                    customColors
+                );
+                if (typeof boxMatch.box.col === 'number' && boxMatch.box.col > 1) {
+                    config.col = boxMatch.box.col;
+                }
+            }
+        }
+
+        // Layer 5: style:<name> preset, style:<layout>.<boxId>, or bare pipe custom style name
+        let resolvedStyleName = disableLayoutBox ? null : styleParam;
+        if (!resolvedStyleName && !disableLayoutBox && pipeKey) {
             const pipeCustom = this.findCustomStyle(pipeKey);
             if (pipeCustom) resolvedStyleName = pipeCustom.name;
         }
@@ -201,6 +222,19 @@ export class StyleTokenEngine {
             const manualStyle = this.findCustomStyle(resolvedStyleName);
             if (manualStyle) {
                 mergeCalloutStyleIntoConfig(config, manualStyle, standardColors, customColors);
+            } else if (resolvedStyleName.includes('.')) {
+                const boxMatch = resolveLayoutBoxPreset(resolvedStyleName, this.settings, '.');
+                if (boxMatch) {
+                    mergeCalloutStyleIntoConfig(
+                        config,
+                        calloutStyleFromBoxPreset(boxMatch.box),
+                        standardColors,
+                        customColors
+                    );
+                    if (typeof boxMatch.box.col === 'number' && boxMatch.box.col > 1) {
+                        config.col = boxMatch.box.col;
+                    }
+                }
             }
         }
 

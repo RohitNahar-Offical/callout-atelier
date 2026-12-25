@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { loadModule } from './helpers.mjs';
 
 const {
+    buildLayoutMarkdown,
     createDefaultDraft,
     parseSingleCalloutMarkdown,
     serializeSingleCalloutMarkdown,
@@ -352,5 +353,220 @@ describe('colorMath pure WCAG contrast & gradient helpers', () => {
         assert.equal(conic.mode, 'conic');
         assert.equal(conic.angle, 45);
         assert.equal(serializeGradientValue(conic), 'conic-gradient(from 45deg, #111111, #eeeeee)');
+    });
+});
+
+describe('Short-syntax multi-callout build/parse/Smart Diff round-trips', () => {
+    it('buildLayoutMarkdown emits short syntax by default and full inline metadata when portable: true', () => {
+        const overview = DEFAULT_SETTINGS.customLayouts.find(l => l.name === 'note-overview');
+        assert.ok(overview);
+
+        const shortMd = buildLayoutMarkdown(overview);
+        assert.ok(shortMd.startsWith('> [!multi-callout] (note-overview)'));
+        assert.ok(shortMd.includes('>> [!info] Core Thesis'));
+        assert.equal(shortMd.includes('bg:#1e1b4b'), false, 'short syntax must omit duplicated box style props');
+
+        const portableMd = buildLayoutMarkdown(overview, { portable: true });
+        assert.ok(portableMd.includes('gradient:linear-gradient'), 'portable syntax must embed full inline metadata');
+        assert.ok(portableMd.includes('border:#818cf8'));
+        assert.ok(portableMd.includes('bg:#064e3b'));
+    });
+
+    it('parseMultiCalloutMarkdown hydrates short syntax from layout.boxes[] and Smart Diff emits only single-field edits', () => {
+        const overview = DEFAULT_SETTINGS.customLayouts.find(l => l.name === 'note-overview');
+        assert.ok(overview);
+
+        const shortMd = buildLayoutMarkdown(overview);
+        const parsed = parseMultiCalloutMarkdown(shortMd, DEFAULT_SETTINGS);
+        assert.ok(parsed);
+        assert.equal(parsed.layoutName, 'note-overview');
+        assert.equal(parsed.areas.length, 3);
+        assert.equal(parsed.areas[0].bgColor, '#1e1b4b');
+        assert.equal(parsed.areas[0].borderColor, '#818cf8');
+        assert.equal(parsed.areas[0].iconName, 'sparkles');
+        assert.equal(parsed.areas[0].compact, true);
+        assert.ok(parsed.areas[0].gradient?.includes('linear-gradient'));
+
+        // Edit just ONE field on area1 -> only that override is emitted inline
+        parsed.areas[0].titleColor = '#ff0000';
+        const reserialized = serializeMultiCalloutMarkdown({
+            areas: parsed.areas,
+            cols: parsed.cols,
+            rows: parsed.rows,
+            layoutName: parsed.layoutName,
+            settings: DEFAULT_SETTINGS
+        });
+        assert.ok(reserialized.includes('>> [!info] (title:#ff0000) Core Thesis'));
+        assert.ok(reserialized.includes('>> [!tip] Key Takeaways'));
+        assert.ok(reserialized.includes('>> [!note] Related Links'));
+
+        // Portable serialization embeds full style metadata
+        const portable = serializeMultiCalloutMarkdown({
+            areas: parsed.areas,
+            cols: parsed.cols,
+            rows: parsed.rows,
+            layoutName: parsed.layoutName,
+            settings: DEFAULT_SETTINGS,
+            portable: true
+        });
+        assert.ok(portable.includes('gradient:linear-gradient'));
+        assert.ok(portable.includes('bg:#064e3b'));
+
+        // Clearing inherited gradient with solid bg survives round-trip
+        parsed.areas[0].gradient = '';
+        parsed.areas[0].titleColor = '';
+        const solidMd = serializeMultiCalloutMarkdown({
+            areas: parsed.areas,
+            cols: parsed.cols,
+            rows: parsed.rows,
+            layoutName: parsed.layoutName,
+            settings: DEFAULT_SETTINGS
+        });
+        const reparsedSolid = parseMultiCalloutMarkdown(solidMd, DEFAULT_SETTINGS);
+        assert.ok(reparsedSolid);
+        assert.equal(reparsedSolid.areas[0].bgColor, '#1e1b4b');
+        assert.equal(reparsedSolid.areas[0].gradient, '');
+    });
+
+    it('handles explicit style:<layout>.<boxId>, legacy alias, and extra 4th panel gracefully', () => {
+        const md = [
+            '> [!multi-callout] (editorial-bento)',
+            '>',
+            '>> [!tip] (style:note-overview.area3) Reordered Panel',
+            '>> Body',
+            '>',
+            '>> [!note] Panel 2',
+            '>> Body',
+            '>',
+            '>> [!note] Panel 3',
+            '>> Body',
+            '>',
+            '>> [!warning] Extra Panel 4',
+            '>> Extra body'
+        ].join('\n');
+
+        const parsed = parseMultiCalloutMarkdown(md, DEFAULT_SETTINGS);
+        assert.ok(parsed);
+        assert.equal(parsed.areas[0].bgColor, '#172554', 'explicit style:note-overview.area3 must win over position');
+        assert.equal(parsed.areas[1].bgColor, '#064e3b', 'legacy alias editorial-bento resolves note-overview area2');
+        assert.equal(parsed.areas[3].type, 'warning', 'extra 4th panel parses cleanly without crashing');
+    });
+
+    it('does not emit false bg:#448aff/border:#448aff diffs when a layout box omits bgColor and borderColor', () => {
+        const settings = structuredClone(DEFAULT_SETTINGS);
+        settings.customLayouts.push({
+            name: 'plain-grid',
+            cols: 2,
+            rows: 1,
+            gridAreas: '"area1 area2"',
+            boxes: [
+                { id: 'area1', type: 'note', title: 'Plain 1', content: 'A' },
+                { id: 'area2', type: 'tip', title: 'Plain 2', content: 'B' }
+            ]
+        });
+        const layout = settings.customLayouts[settings.customLayouts.length - 1];
+        const shortMd = buildLayoutMarkdown(layout);
+        const parsed = parseMultiCalloutMarkdown(shortMd, settings);
+        assert.ok(parsed);
+
+        const reserialized = serializeMultiCalloutMarkdown({
+            areas: parsed.areas,
+            cols: parsed.cols,
+            rows: parsed.rows,
+            layoutName: parsed.layoutName,
+            settings
+        });
+        assert.equal(reserialized.includes('bg:#448aff'), false, 'must not emit false default bg diff');
+        assert.equal(reserialized.includes('border:#448aff'), false, 'must not emit false default border diff');
+        assert.ok(reserialized.includes('>> [!note] Plain 1'));
+        assert.ok(reserialized.includes('>> [!tip] Plain 2'));
+    });
+
+    it('emits style:none when editing a panel changes its type, turns off a box flag, or clears an inherited color', () => {
+        const overview = DEFAULT_SETTINGS.customLayouts.find(l => l.name === 'note-overview');
+        assert.ok(overview);
+
+        // 1. Change panel 1 type from info -> warning (reset to warning defaults)
+        const parsedTypeChange = parseMultiCalloutMarkdown(buildLayoutMarkdown(overview), DEFAULT_SETTINGS);
+        assert.ok(parsedTypeChange);
+        parsedTypeChange.areas[0].type = 'warning';
+        parsedTypeChange.areas[0].bgColor = '#ff9100';
+        parsedTypeChange.areas[0].borderColor = '#ff9100';
+        parsedTypeChange.areas[0].iconColor = '';
+        parsedTypeChange.areas[0].linkColor = '';
+        parsedTypeChange.areas[0].gradient = '';
+        parsedTypeChange.areas[0].iconName = 'alert-triangle';
+        parsedTypeChange.areas[0].fontSize = 3;
+        parsedTypeChange.areas[0].borderWidth = '1px';
+        parsedTypeChange.areas[0].borderRadius = '8px';
+        parsedTypeChange.areas[0].compact = false;
+        parsedTypeChange.areas[0].titleCenter = false;
+
+        const mdTypeChange = serializeMultiCalloutMarkdown({
+            areas: parsedTypeChange.areas,
+            cols: parsedTypeChange.cols,
+            rows: parsedTypeChange.rows,
+            layoutName: parsedTypeChange.layoutName,
+            settings: DEFAULT_SETTINGS
+        });
+        assert.ok(mdTypeChange.includes('>> [!warning] (style:none) Core Thesis'), `expected style:none, got:\n${mdTypeChange}`);
+        // Other untouched panels stay pure short syntax!
+        assert.ok(mdTypeChange.includes('>> [!tip] Key Takeaways'));
+        assert.ok(mdTypeChange.includes('>> [!note] Related Links'));
+
+        const reparsedType = parseMultiCalloutMarkdown(mdTypeChange, DEFAULT_SETTINGS);
+        assert.ok(reparsedType);
+        assert.equal(reparsedType.areas[0].type, 'warning');
+        assert.equal(reparsedType.areas[0].compact, false);
+        assert.equal(reparsedType.areas[0].titleCenter, false);
+        assert.equal(reparsedType.areas[0].iconColor, '');
+        assert.equal(reparsedType.areas[0].gradient, undefined);
+
+        // 2. Switch panel 1 to a custom preset (core-insight)
+        const parsedPreset = parseMultiCalloutMarkdown(buildLayoutMarkdown(overview), DEFAULT_SETTINGS);
+        assert.ok(parsedPreset);
+        parsedPreset.areas[0].type = 'core-insight';
+        parsedPreset.areas[0].bgColor = '#1e1b4b';
+        parsedPreset.areas[0].borderColor = '#818cf8';
+        parsedPreset.areas[0].textColor = '#e2e8f0';
+        parsedPreset.areas[0].titleColor = '#e0e7ff';
+        parsedPreset.areas[0].linkColor = '#a5b4fc';
+        parsedPreset.areas[0].iconColor = '#c084fc';
+        parsedPreset.areas[0].iconName = 'sparkles';
+        parsedPreset.areas[0].fontSize = 3;
+        parsedPreset.areas[0].compact = false;
+        parsedPreset.areas[0].titleCenter = true;
+
+        const mdPreset = serializeMultiCalloutMarkdown({
+            areas: parsedPreset.areas,
+            cols: parsedPreset.cols,
+            rows: parsedPreset.rows,
+            layoutName: parsedPreset.layoutName,
+            settings: DEFAULT_SETTINGS
+        });
+        assert.ok(mdPreset.includes('style:none'));
+        const reparsedPreset = parseMultiCalloutMarkdown(mdPreset, DEFAULT_SETTINGS);
+        assert.ok(reparsedPreset);
+        assert.equal(reparsedPreset.areas[0].type, 'core-insight');
+        assert.equal(reparsedPreset.areas[0].compact, false);
+        assert.equal(reparsedPreset.areas[0].textColor, '#e2e8f0');
+
+        // 3. Turn off compact on panel 1 while keeping type=info -> compact stays false
+        const parsedFlagOff = parseMultiCalloutMarkdown(buildLayoutMarkdown(overview), DEFAULT_SETTINGS);
+        assert.ok(parsedFlagOff);
+        parsedFlagOff.areas[0].compact = false;
+        const mdFlagOff = serializeMultiCalloutMarkdown({
+            areas: parsedFlagOff.areas,
+            cols: parsedFlagOff.cols,
+            rows: parsedFlagOff.rows,
+            layoutName: parsedFlagOff.layoutName,
+            settings: DEFAULT_SETTINGS
+        });
+        assert.ok(mdFlagOff.includes('style:none'));
+        const reparsedFlagOff = parseMultiCalloutMarkdown(mdFlagOff, DEFAULT_SETTINGS);
+        assert.ok(reparsedFlagOff);
+        assert.equal(reparsedFlagOff.areas[0].compact, false);
+        assert.equal(reparsedFlagOff.areas[0].titleCenter, true);
+        assert.equal(reparsedFlagOff.areas[0].borderColor, '#818cf8');
     });
 });

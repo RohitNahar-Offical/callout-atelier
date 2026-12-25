@@ -154,9 +154,9 @@ describe('CalloutProcessor contract & lifecycle', () => {
 
     test('updateSettings() refreshes customLayoutNames from settings', () => {
         assert.ok(
-            processorSource.includes('this.customLayoutNames = Array.from(new Set([...savedNames, ...defaultNames, ...legacyNames]))') &&
-            processorSource.includes('(this.settings.customLayouts || []).map(l => l.name)'),
-            'updateSettings() should keep customLayoutNames in sync with settings.customLayouts'
+            processorSource.includes('this.customLayoutNames = getAllCustomLayoutNames(this.settings)') &&
+            processorSource.includes('this.recomputeIndices()'),
+            'updateSettings() should keep customLayoutNames in sync via getAllCustomLayoutNames(this.settings)'
         );
     });
 
@@ -397,6 +397,90 @@ describe('calloutDomApplier behavioral stale-state reset & style application', (
             assert.equal(mixedContent.children[0].getCssProp('--sc-grid-area'), '');
 
             mixedProcessor.cleanup();
+            processor.cleanup();
+        } finally {
+            if (!hadNode) delete globalThis.Node;
+            else globalThis.Node = prevNode;
+            if (!hadWindow) delete globalThis.window;
+            else globalThis.window = prevWindow;
+        }
+    });
+
+    test('stamps data-sc-layout-box, applies box preset styles without inline metadata, respects inline overrides, avoids loops, and clears on layout removal', () => {
+        const prevNode = globalThis.Node;
+        const hadNode = 'Node' in globalThis;
+        const prevWindow = globalThis.window;
+        const hadWindow = 'window' in globalThis;
+        globalThis.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
+        globalThis.window = {
+            requestAnimationFrame: (cb) => { cb(); return 1; },
+            setTimeout: () => 1,
+            clearTimeout: () => {}
+        };
+
+        try {
+            const processor = new CalloutProcessor(structuredClone(DEFAULT_SETTINGS));
+            const outer = createMockEl('DIV', ['callout']);
+            outer.setAttribute('data-callout', 'multi-callout');
+            const outerTitleInner = outer.createDiv({ cls: 'callout-title' }).createDiv({ cls: 'callout-title-inner' });
+            outerTitleInner.textContent = '(note-overview)';
+            outerTitleInner.childNodes = [];
+            const content = outer.createDiv({ cls: 'callout-content' });
+
+            // Child 1: NO inline metadata -> should inherit note-overview area1 (#1e1b4b bg, #818cf8 border)
+            const child1 = content.createDiv({ cls: 'callout' });
+            child1.setAttribute('data-callout', 'info');
+            const c1Title = child1.createDiv({ cls: 'callout-title' });
+            const c1Inner = c1Title.createDiv({ cls: 'callout-title-inner' });
+            c1Inner.textContent = 'Core Thesis';
+            c1Inner.childNodes = [];
+            child1.createDiv({ cls: 'callout-content' });
+
+            // Child 2: Inline bg override -> Layer 6 (#ff0000) must win over area2 (#064e3b)
+            const child2 = content.createDiv({ cls: 'callout' });
+            child2.setAttribute('data-callout', 'tip');
+            const c2Title = child2.createDiv({ cls: 'callout-title' });
+            const c2Inner = c2Title.createDiv({ cls: 'callout-title-inner' });
+            c2Inner.textContent = '(bg:#ff0000) Overridden';
+            c2Inner.childNodes = [];
+            child2.createDiv({ cls: 'callout-content' });
+
+            processor.processCallout(outer);
+            assert.equal(child1.getAttribute('data-sc-layout-box'), 'note-overview:area1');
+            assert.equal(child1.hasAttribute('data-sc-bg'), true);
+            assert.equal(child1.getCssProp('--sc-border'), '3px solid #818cf8');
+
+            assert.equal(child2.getAttribute('data-sc-layout-box'), 'note-overview:area2');
+            assert.ok(String(child2.getCssProp('--sc-bg-color')).includes('#ff0000'), 'inline bg override must win');
+
+            // Re-running processCallout with unchanged layout keeps binding stable (no loop / no error)
+            processor.processCallout(outer);
+            assert.equal(child1.getAttribute('data-sc-layout-box'), 'note-overview:area1');
+
+            // Removing layout name strips data-sc-layout-box and clears inherited box style
+            outer.removeAttribute('data-sc-meta');
+            outerTitleInner.textContent = '';
+            processor.processCallout(outer);
+            assert.equal(child1.getAttribute('data-sc-layout-box'), null);
+            assert.equal(child1.hasAttribute('data-sc-bg'), false);
+            assert.equal(child2.getAttribute('data-sc-layout-box'), null);
+            // Child 2 still keeps its inline override
+            assert.ok(String(child2.getCssProp('--sc-bg-color')).includes('#ff0000'));
+
+            // Unknown/deleted layout name clears safely without crashing
+            outerTitleInner.textContent = '(deleted-layout)';
+            processor.processCallout(outer);
+            assert.equal(child1.getAttribute('data-sc-layout-box'), null);
+
+            // style:none on a panel prevents Layer 4.5 box styling from re-applying
+            outerTitleInner.textContent = '(note-overview)';
+            c1Inner.textContent = '(style:none) Plain Info';
+            child1.setAttribute('data-sc-meta', 'style:none');
+            processor.processCallout(outer);
+            assert.equal(child1.getAttribute('data-sc-layout-box'), 'note-overview:area1');
+            assert.equal(child1.hasAttribute('data-sc-bg'), false);
+            assert.equal(child1.getCssProp('--sc-border'), '');
+
             processor.cleanup();
         } finally {
             if (!hadNode) delete globalThis.Node;

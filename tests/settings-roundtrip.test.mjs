@@ -92,7 +92,7 @@ describe('style form & modal source contracts', () => {
         );
         assert.ok(
             multiSource.includes('serializeMultiCalloutMarkdown({') &&
-            calloutModelSource.includes('draftToCalloutConfig(areaToDraft(area), settings)') &&
+            calloutModelSource.includes('draftToCalloutConfig(areaDraft, settings, baseOverride)') &&
             calloutModelSource.includes("`>> [!${area.type || 'note'}]${foldToken}${metaPart}"),
             'MultiColumnBuilderModal & CalloutModel should preserve sub-callout fold markers and pass settings for Smart Diff'
         );

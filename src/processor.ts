@@ -4,10 +4,9 @@
  */
 
 import { CalloutConfig, CustomLayout, GridConfig, SpecialCalloutsSettings } from './types';
-import { DEFAULT_SETTINGS } from './constants';
 import { ThemeSurface } from './core/ColorEngine';
+import { findCustomLayout, getAllCustomLayoutNames } from './core/layoutLookup';
 import { StyleTokenEngine } from './core/StyleTokenEngine';
-import { LEGACY_LAYOUT_ALIASES, resolveLegacyAlias } from './core/migration';
 import { extractMetadata, parseGridLayout } from './parser';
 import { applyListColumns, applyResolvedCalloutStyle } from './rendering/calloutDomApplier';
 import { AnimatedIconController } from './services/AnimatedIconController';
@@ -82,10 +81,7 @@ export class CalloutProcessor {
     }
 
     private recomputeIndices(): void {
-        const savedNames = (this.settings.customLayouts || []).map(l => l.name);
-        const defaultNames = (DEFAULT_SETTINGS.customLayouts || []).map(l => l.name);
-        const legacyNames = Object.keys(LEGACY_LAYOUT_ALIASES);
-        this.customLayoutNames = Array.from(new Set([...savedNames, ...defaultNames, ...legacyNames]));
+        this.customLayoutNames = getAllCustomLayoutNames(this.settings);
     }
 
     /**
@@ -159,7 +155,8 @@ export class CalloutProcessor {
             const fullText = innerTitleEl.textContent || '';
             const pipeMetadata = calloutEl.getAttribute('data-callout-metadata') || '';
             const storedMeta = calloutEl.getAttribute('data-sc-meta') || '';
-            const cacheKey = `${calloutType}_${pipeMetadata}_${fullText}_${storedMeta}`;
+            const layoutBoxRef = calloutEl.getAttribute('data-sc-layout-box') || '';
+            const cacheKey = `${calloutType}_${pipeMetadata}_${fullText}_${storedMeta}_${layoutBoxRef}`;
 
             // Skip if already processed with identical content
             if (this.processedElements.get(calloutEl) === cacheKey) return;
@@ -211,7 +208,7 @@ export class CalloutProcessor {
             const { config, layoutParam } = this.tokenEngine.resolveCalloutConfig(
                 calloutType,
                 combinedMetadata,
-                { pipeMetadata }
+                { pipeMetadata, layoutBoxRef }
             );
 
             // Never early-return before resetting if calloutEl previously carried Callout Atelier styling
@@ -265,12 +262,7 @@ export class CalloutProcessor {
             }
 
             if (config.customLayout) {
-                const lookupName = config.customLayout.toLowerCase();
-                const legacyLayout = resolveLegacyAlias(lookupName, LEGACY_LAYOUT_ALIASES);
-                const findLayout = (name: string) =>
-                    (this.settings.customLayouts || []).find(l => l.name.toLowerCase() === name) ||
-                    (DEFAULT_SETTINGS.customLayouts || []).find(l => l.name.toLowerCase() === name);
-                const layout = findLayout(lookupName) || (legacyLayout ? findLayout(legacyLayout) : undefined);
+                const layout = findCustomLayout(config.customLayout, this.settings);
                 if (layout) {
                     this.applyCustomLayoutAreas(calloutEl, layout);
                     calloutEl.setAttribute('data-sc-styled', 'true');
@@ -402,11 +394,11 @@ export class CalloutProcessor {
         });
         calloutEl.setAttribute('data-sc-custom-layout', '');
 
-        this.setupCustomLayoutObserver(calloutEl);
-        this.applyAreasToChildren(content);
+        this.setupCustomLayoutObserver(calloutEl, layout);
+        this.applyAreasToChildren(content, layout);
     }
 
-    private setupCustomLayoutObserver(calloutEl: HTMLElement): void {
+    private setupCustomLayoutObserver(calloutEl: HTMLElement, layout: CustomLayout): void {
         if (typeof MutationObserver === 'undefined') return;
         const contentEl = calloutEl.querySelector('.callout-content');
         if (!contentEl) return;
@@ -423,7 +415,7 @@ export class CalloutProcessor {
             }
             const content = el.querySelector<HTMLElement>('.callout-content');
             if (content) {
-                this.applyAreasToChildren(content);
+                this.applyAreasToChildren(content, layout);
             }
         });
 
@@ -442,14 +434,21 @@ export class CalloutProcessor {
                 el.removeClass('sc-area-child');
                 el.setCssProps({ '--sc-grid-area': '' });
                 const innerCallout = el.classList.contains('callout') ? el : el.querySelector<HTMLElement>('.callout');
-                if (innerCallout && !el.classList.contains('sc-grid-item-wrapper')) {
-                    innerCallout.removeClass('sc-area-inner');
+                if (innerCallout) {
+                    if (!el.classList.contains('sc-grid-item-wrapper')) {
+                        innerCallout.removeClass('sc-area-inner');
+                    }
+                    if (innerCallout.hasAttribute('data-sc-layout-box')) {
+                        innerCallout.removeAttribute('data-sc-layout-box');
+                        this.processedElements.delete(innerCallout);
+                        this.processCallout(innerCallout);
+                    }
                 }
             }
         }
     }
 
-    private applyAreasToChildren(contentEl: HTMLElement): void {
+    private applyAreasToChildren(contentEl: HTMLElement, layout?: CustomLayout): void {
         const children = contentEl.children;
         const len = children.length;
 
@@ -469,13 +468,25 @@ export class CalloutProcessor {
                 }
             }
 
+            const areaId = `area${areaIndex}`;
             this.neutralizeWrapper(el);
-            el.setCssProps({ '--sc-grid-area': `area${areaIndex}` });
+            el.setCssProps({ '--sc-grid-area': areaId });
             el.addClass('sc-area-child');
 
             const innerCallout = el.classList.contains('callout') ? el : el.querySelector<HTMLElement>('.callout');
             if (innerCallout) {
                 innerCallout.addClass('sc-area-inner');
+                const nextRef = layout ? `${layout.name}:${areaId}` : '';
+                const prevRef = innerCallout.getAttribute('data-sc-layout-box') || '';
+                if (nextRef !== prevRef) {
+                    if (nextRef) {
+                        innerCallout.setAttribute('data-sc-layout-box', nextRef);
+                    } else {
+                        innerCallout.removeAttribute('data-sc-layout-box');
+                    }
+                    this.processedElements.delete(innerCallout);
+                    this.processCallout(innerCallout);
+                }
             }
 
             areaIndex++;

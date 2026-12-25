@@ -8,6 +8,12 @@ import assert from 'node:assert/strict';
 import { createObsidianStub, loadModule, loadModuleWithStubs } from './helpers.mjs';
 
 const { StyleTokenEngine } = await loadModule('src/core/StyleTokenEngine.ts');
+const {
+    calloutStyleFromBoxPreset,
+    findCustomLayout,
+    findLayoutBox,
+    parseLayoutBoxRef
+} = await loadModule('src/core/layoutLookup.ts');
 const { DEFAULT_SETTINGS, DEFAULT_STANDARD_STYLES } = await loadModule('src/constants.ts');
 const { findInlineCalloutMatches } = await loadModule('src/core/InlineCalloutParser.ts');
 
@@ -250,5 +256,131 @@ describe('Quoted-line Inline Pill fix (InlineCalloutEngine & InlineCalloutParser
         assert.equal(directMatches.length, 1);
         assert.equal(directMatches[0].type, 'status-verified');
         assert.equal(directMatches[0].label, 'Ready');
+    });
+});
+
+describe('layoutLookup & Layer 4.5 / style:<layout>.<boxId> resolution', () => {
+    it('findCustomLayout handles saved, default, legacy alias, case-insensitive, and missing names', () => {
+        const settings = makeSettings();
+        settings.customLayouts.push({
+            name: 'v1.0',
+            cols: 2,
+            rows: 1,
+            gridAreas: '"hero side"',
+            boxes: [
+                { id: 'hero', bgColor: '#101820', borderColor: '#f2aa4c', col: 2 },
+                { id: 'side', bgColor: '#222222', borderColor: '#888888' }
+            ]
+        });
+
+        assert.equal(findCustomLayout('V1.0', settings)?.name, 'v1.0');
+        assert.equal(findCustomLayout('note-overview', settings)?.name, 'note-overview');
+        assert.equal(findCustomLayout('editorial-bento', settings)?.name, 'note-overview');
+        assert.equal(findCustomLayout('does-not-exist', settings), undefined);
+    });
+
+    it('parseLayoutBoxRef splits using lastIndexOf so separators in layout names survive', () => {
+        assert.deepEqual(parseLayoutBoxRef('v1.0.hero', '.'), { layoutName: 'v1.0', boxId: 'hero' });
+        assert.deepEqual(parseLayoutBoxRef('ns:grid:area2', ':'), { layoutName: 'ns:grid', boxId: 'area2' });
+        assert.equal(parseLayoutBoxRef('no-separator', ':'), null);
+        assert.equal(parseLayoutBoxRef(':area1', ':'), null);
+        assert.equal(parseLayoutBoxRef('layout:', ':'), null);
+    });
+
+    it('findLayoutBox resolves exact id, custom named grid-area bounds, and positional fallback', () => {
+        const customGrid = {
+            name: 'named',
+            cols: 2,
+            rows: 1,
+            gridAreas: '"hero side"',
+            boxes: [
+                { id: 'side', bgColor: '#222222' },
+                { id: 'hero', bgColor: '#111111' }
+            ]
+        };
+        assert.equal(findLayoutBox(customGrid, 'hero')?.bgColor, '#111111');
+        // area1 maps via gridAreas bounds[0] -> 'hero' even though boxes[0] is 'side'
+        assert.equal(findLayoutBox(customGrid, 'area1')?.bgColor, '#111111');
+        assert.equal(findLayoutBox(customGrid, 'area2')?.bgColor, '#222222');
+        assert.equal(findLayoutBox(customGrid, 'area9'), undefined);
+        assert.equal(calloutStyleFromBoxPreset({ id: 'x', bgColor: '#abc', iconName: 'star', compact: true }).icon, 'star');
+    });
+
+    it('enforces Layer 3 < Layer 4 < Layer 4.5 (layoutBoxRef) < Layer 5 (style:layout.boxId) < Layer 6 (inline)', () => {
+        const settings = makeSettings({
+            customColors: [{ name: 'brand', hex: '#1a73e8' }],
+            customStyles: [
+                {
+                    name: 'note',
+                    bg: '#010101',
+                    border: '#020202',
+                    text: '#030303',
+                    link: '',
+                    icon: 'layers'
+                }
+            ]
+        });
+        settings.customLayouts.push({
+            name: 'v1.0',
+            cols: 2,
+            rows: 1,
+            gridAreas: '"area1 area2"',
+            boxes: [
+                {
+                    id: 'area1',
+                    bgColor: 'brand',
+                    borderColor: '#111111',
+                    textColor: '#aaaaaa',
+                    gradient: 'linear-gradient(90deg, #111, #222)',
+                    col: 2
+                },
+                {
+                    id: 'area2',
+                    bgColor: '#222222',
+                    borderColor: '#333333',
+                    titleColor: '#eeeeee'
+                }
+            ]
+        });
+        const engine = new StyleTokenEngine(settings);
+
+        // Layer 4.5 overrides Layer 4 (customStyles['note']) and preserves box.col
+        const implicit = engine.resolveCalloutConfig('note', '', { layoutBoxRef: 'v1.0:area1' });
+        assert.equal(implicit.config.bg, '#1a73e8');
+        assert.equal(implicit.config.border, '#111111');
+        assert.equal(implicit.config.text, '#aaaaaa');
+        assert.equal(implicit.config.col, 2);
+
+        // Cache isolation: same type & empty metadata with different layoutBoxRef must not collide
+        const implicit2 = engine.resolveCalloutConfig('note', '', { layoutBoxRef: 'v1.0:area2' });
+        assert.equal(implicit2.config.bg, '#222222');
+        assert.equal(implicit2.config.titleColor, '#eeeeee');
+        assert.equal(implicit2.config.col, null);
+
+        // Layer 5 explicit style:<layout>.<boxId> overrides Layer 4.5 (works with dot inside layout name)
+        const explicit = engine.resolveCalloutConfig('note', 'style:v1.0.area2', { layoutBoxRef: 'v1.0:area1' });
+        assert.equal(explicit.config.bg, '#222222');
+        assert.equal(explicit.config.border, '#333333');
+        assert.equal(explicit.config.titleColor, '#eeeeee');
+
+        // Layer 6 inline bg clears inherited gradient and overrides Layer 4.5 & Layer 5
+        const inlineOverride = engine.resolveCalloutConfig('note', 'bg:#ff0000, title:#00ff00', { layoutBoxRef: 'v1.0:area1' });
+        assert.equal(inlineOverride.config.bg, '#ff0000');
+        assert.equal(inlineOverride.config.gradient, '');
+        assert.equal(inlineOverride.config.titleColor, '#00ff00');
+
+        // Deleted/missing layout gracefully falls back to Layer 4 without throwing
+        const missing = engine.resolveCalloutConfig('note', '', { layoutBoxRef: 'gone:area1' });
+        assert.equal(missing.config.bg, '#010101');
+
+        // Explicit style:none opts out of Layer 4.5 so panel type/customStyles/inline apply cleanly
+        const optedOut = engine.resolveCalloutConfig('note', 'style:none', { layoutBoxRef: 'v1.0:area1' });
+        assert.equal(optedOut.config.bg, '#010101');
+        assert.equal(optedOut.config.gradient, '');
+        assert.equal(optedOut.config.col, null);
+
+        const optedOutInline = engine.resolveCalloutConfig('note', 'style:none, border:#abcdef', { layoutBoxRef: 'v1.0:area1' });
+        assert.equal(optedOutInline.config.bg, '#010101');
+        assert.equal(optedOutInline.config.border, '#abcdef');
     });
 });

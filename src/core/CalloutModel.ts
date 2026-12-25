@@ -3,7 +3,7 @@
  * Single Source of Truth shared by StyleTokenEngine, Studio Modals, Quick Switcher, and unit tests.
  */
 
-import { DEFAULT_SETTINGS, DEFAULT_STANDARD_STYLES, resolveCalloutType } from '../constants';
+import { DEFAULT_STANDARD_STYLES, resolveCalloutType } from '../constants';
 import { extractMetadata, parseGridLayout, parseMetadata, serializeMetadata } from '../parser';
 import {
     CalloutConfig,
@@ -27,6 +27,13 @@ import {
     doesGridMatchLayout,
     parseGridAreasBounds
 } from './GridMatrix';
+import {
+    calloutStyleFromBoxPreset,
+    findCustomLayout,
+    findLayoutBox,
+    getAllCustomLayoutNames,
+    resolveLayoutBoxPreset
+} from './layoutLookup';
 
 export type { CalloutDraft };
 
@@ -171,13 +178,67 @@ export function draftToCalloutStyle(draft: CalloutDraft): Partial<CalloutStyle> 
 }
 
 /**
+ * Computes Smart Diff overrides between a `CalloutDraft` and a base style preset.
+ */
+function diffDraftAgainstStyleBase(
+    draft: CalloutDraft,
+    base: Partial<CalloutStyle>,
+    baseCol?: number | null
+): Partial<CalloutConfig> {
+    const norm = (val?: string | null) => (val || '').trim().toLowerCase();
+    const normPx = (val?: string | null) => {
+        const s = (val || '').trim().toLowerCase();
+        return /^\d+$/.test(s) ? `${s}px` : s;
+    };
+
+    const baseWidth = normPx(base.borderWidth || '1px');
+    const baseStyle = norm(base.borderStyle || 'solid');
+    const baseRadius = normPx(base.borderRadius || '8px');
+    const baseFontSize = base.fontSize ?? 3;
+    const baseIcon = base.icon || getDefaultIconForType(draft.type);
+    const clearingInheritedGradient =
+        Boolean((base.gradient || '').trim()) && !(draft.gradient || '').trim();
+    const effCol = (draft.colCount ?? null) !== (baseCol ?? null) ? (draft.colCount ?? null) : null;
+
+    return {
+        bg: clearingInheritedGradient
+            ? (draft.bgColor || base.bg || '')
+            : (norm(draft.bgColor) !== norm(base.bg) ? draft.bgColor : ''),
+        border: norm(draft.borderColor) !== norm(base.border) ? draft.borderColor : '',
+        text: norm(draft.textColor) !== norm(base.text) ? draft.textColor : '',
+        link: norm(draft.linkColor) !== norm(base.link) ? draft.linkColor : '',
+        titleColor: norm(draft.titleColor) !== norm(base.titleColor) ? draft.titleColor : '',
+        iconColor: norm(draft.iconColor) !== norm(base.iconColor) ? draft.iconColor : '',
+        icon: norm(draft.iconName) !== norm(baseIcon) ? draft.iconName : '',
+        font: norm(draft.font) !== norm(base.font) ? draft.font : '',
+        fontSize: (draft.fontSize ?? 3) !== baseFontSize ? draft.fontSize : null,
+        borderWidth: normPx(draft.borderWidth || '1px') !== baseWidth ? draft.borderWidth : '',
+        borderStyle: norm(draft.borderStyle || 'solid') !== baseStyle ? draft.borderStyle : '',
+        radius: normPx(draft.borderRadius || '8px') !== baseRadius ? draft.borderRadius : '',
+        neon: norm(draft.neon) !== norm(base.neon) ? draft.neon : '',
+        gradient: (draft.gradient || '').trim() !== (base.gradient || '').trim() ? draft.gradient : '',
+        col: effCol,
+        compact: Boolean(draft.compact) && !base.compact,
+        center: Boolean(draft.center) && !base.center,
+        titleCenter: Boolean(draft.titleCenter) && !base.titleCenter,
+        noIcon: Boolean(draft.noIcon) && !base.noIcon
+    };
+}
+
+/**
  * Maps a `CalloutDraft` into a minimal `CalloutConfig` using Smart Diff against
- * the matching custom preset or standard callout defaults (emitting only overrides).
+ * an optional explicit base style (e.g. layout box preset), matching custom preset,
+ * or standard callout defaults (emitting only overrides).
  */
 export function draftToCalloutConfig(
     draft: CalloutDraft,
-    settings?: SpecialCalloutsSettings
+    settings?: SpecialCalloutsSettings,
+    baseStyleOverride?: Partial<CalloutStyle> & { col?: number | null }
 ): Partial<CalloutConfig> {
+    if (baseStyleOverride) {
+        return diffDraftAgainstStyleBase(draft, baseStyleOverride, baseStyleOverride.col);
+    }
+
     const typeLower = (draft.type || '').trim().toLowerCase();
     const customBase =
         settings?.customStyles?.find(s => s.name.toLowerCase() === typeLower) ||
@@ -188,42 +249,9 @@ export function draftToCalloutConfig(
         : undefined;
 
     const norm = (val?: string | null) => (val || '').trim().toLowerCase();
-    const normPx = (val?: string | null) => {
-        const s = (val || '').trim().toLowerCase();
-        return /^\d+$/.test(s) ? `${s}px` : s;
-    };
 
     if (customBase) {
-        const baseWidth = normPx(customBase.borderWidth || '1px');
-        const baseStyle = norm(customBase.borderStyle || 'solid');
-        const baseRadius = normPx(customBase.borderRadius || '8px');
-        const baseFontSize = customBase.fontSize ?? 3;
-        const clearingInheritedGradient =
-            Boolean((customBase.gradient || '').trim()) && !(draft.gradient || '').trim();
-
-        return {
-            bg: clearingInheritedGradient
-                ? (draft.bgColor || customBase.bg)
-                : (norm(draft.bgColor) !== norm(customBase.bg) ? draft.bgColor : ''),
-            border: norm(draft.borderColor) !== norm(customBase.border) ? draft.borderColor : '',
-            text: norm(draft.textColor) !== norm(customBase.text) ? draft.textColor : '',
-            link: norm(draft.linkColor) !== norm(customBase.link) ? draft.linkColor : '',
-            titleColor: norm(draft.titleColor) !== norm(customBase.titleColor) ? draft.titleColor : '',
-            iconColor: norm(draft.iconColor) !== norm(customBase.iconColor) ? draft.iconColor : '',
-            icon: norm(draft.iconName) !== norm(customBase.icon) ? draft.iconName : '',
-            font: norm(draft.font) !== norm(customBase.font) ? draft.font : '',
-            fontSize: (draft.fontSize ?? 3) !== baseFontSize ? draft.fontSize : null,
-            borderWidth: normPx(draft.borderWidth || '1px') !== baseWidth ? draft.borderWidth : '',
-            borderStyle: norm(draft.borderStyle || 'solid') !== baseStyle ? draft.borderStyle : '',
-            radius: normPx(draft.borderRadius || '8px') !== baseRadius ? draft.borderRadius : '',
-            neon: norm(draft.neon) !== norm(customBase.neon) ? draft.neon : '',
-            gradient: (draft.gradient || '').trim() !== (customBase.gradient || '').trim() ? draft.gradient : '',
-            col: draft.colCount ?? null,
-            compact: Boolean(draft.compact) && !customBase.compact,
-            center: Boolean(draft.center) && !customBase.center,
-            titleCenter: Boolean(draft.titleCenter) && !customBase.titleCenter,
-            noIcon: Boolean(draft.noIcon) && !customBase.noIcon
-        };
+        return diffDraftAgainstStyleBase(draft, customBase, null);
     }
 
     if (stdBase) {
@@ -448,10 +476,7 @@ export function applyMetadataToDraft(
     settings?: SpecialCalloutsSettings
 ): CalloutDraft {
     if (!metaStr.trim()) return draft;
-    const layoutNames = Array.from(new Set([
-        ...(settings?.customLayouts || []).map(l => l.name),
-        ...(DEFAULT_SETTINGS.customLayouts || []).map(l => l.name)
-    ]));
+    const layoutNames = getAllCustomLayoutNames(settings);
     const parsed = parseMetadata(
         metaStr,
         settings?.standardColors || {},
@@ -510,10 +535,7 @@ export function parseSingleCalloutMarkdown(
     const fold = normalizeCalloutFold(headMatch[3]);
     let rawTitle = headMatch[4] ? headMatch[4].trim() : '';
 
-    const layoutNames = Array.from(new Set([
-        ...(settings?.customLayouts || []).map(l => l.name),
-        ...(DEFAULT_SETTINGS.customLayouts || []).map(l => l.name)
-    ]));
+    const layoutNames = getAllCustomLayoutNames(settings);
     let metaStr = pipeMeta;
     const extracted = extractMetadata(rawTitle, layoutNames);
     if (extracted) {
@@ -594,10 +616,7 @@ export function parseMultiCalloutMarkdown(
     settings?: SpecialCalloutsSettings
 ): ParsedMultiCalloutResult | null {
     const lines = markdown.split('\n');
-    const layoutNames = Array.from(new Set([
-        ...(settings?.customLayouts || []).map(l => l.name),
-        ...(DEFAULT_SETTINGS.customLayouts || []).map(l => l.name)
-    ]));
+    const layoutNames = getAllCustomLayoutNames(settings);
 
     interface ParsedSubItem {
         type: string;
@@ -670,29 +689,41 @@ export function parseMultiCalloutMarkdown(
     let maxColsFound = 1;
     let maxRowsFound = 1;
     let parentBoundsList: ReturnType<typeof parseGridAreasBounds> = [];
+    const parentLayout = parentCustomLayoutName
+        ? findCustomLayout(parentCustomLayoutName, settings)
+        : undefined;
 
-    if (parentCustomLayoutName) {
-        const parentLayout = (settings?.customLayouts || []).find(
-            l => l.name.toLowerCase() === parentCustomLayoutName?.toLowerCase()
-        ) || (DEFAULT_SETTINGS.customLayouts || []).find(
-            l => l.name.toLowerCase() === parentCustomLayoutName?.toLowerCase()
-        );
-        if (parentLayout) {
-            maxColsFound = Math.max(1, parentLayout.cols);
-            maxRowsFound = Math.max(1, parentLayout.rows);
-            parentBoundsList = parseGridAreasBounds(parentLayout.gridAreas);
-        }
+    if (parentLayout) {
+        maxColsFound = Math.max(1, parentLayout.cols);
+        maxRowsFound = Math.max(1, parentLayout.rows);
+        parentBoundsList = parseGridAreasBounds(parentLayout.gridAreas);
     }
 
     const areasMap = new Map<string, GridAreaBlock>();
     items.forEach((item, idx) => {
         const areaId = `area${idx + 1}`;
-        const { config, layoutParam } = parseMetadata(
+        const { config, layoutParam, styleParam } = parseMetadata(
             item.metaStr,
             settings?.standardColors || {},
             settings?.customColors || [],
             layoutNames
         );
+
+        const explicitNone = styleParam === 'none';
+        const explicitBox = !explicitNone && styleParam?.includes('.')
+            ? resolveLayoutBoxPreset(styleParam, settings, '.')?.box
+            : undefined;
+        const implicitBox = !explicitNone && parentLayout
+            ? findLayoutBox(parentLayout, areaId)
+            : undefined;
+        const effectiveBox = explicitBox || implicitBox;
+        const boxStyle = effectiveBox ? calloutStyleFromBoxPreset(effectiveBox) : undefined;
+        const typeLower = (item.type || '').trim().toLowerCase();
+        const customTypeStyle =
+            settings?.customStyles?.find(s => s.name.toLowerCase() === typeLower) ||
+            settings?.inlinePresets?.find(s => s.name.toLowerCase() === typeLower);
+        const resolveOptColor = (val?: string) =>
+            val ? resolveColor(val, settings?.standardColors || {}, settings?.customColors || []) : '';
 
         let minCol = 0;
         let maxCol = 0;
@@ -732,6 +763,14 @@ export function parseMultiCalloutMarkdown(
             if (maxRow + 1 > maxRowsFound) maxRowsFound = maxRow + 1;
         }
 
+        const hasInlineBgWithoutGrad = Boolean(config.bg && !config.gradient);
+        const baseBg = resolveOptColor(boxStyle?.bg) || resolveOptColor(customTypeStyle?.bg);
+        const baseGradient = boxStyle?.gradient || customTypeStyle?.gradient || undefined;
+        const effBg = config.bg || baseBg;
+        const effGradient = hasInlineBgWithoutGrad
+            ? ''
+            : (config.gradient || baseGradient);
+
         areasMap.set(areaId, {
             id: areaId,
             label: item.title || `Area ${idx + 1}`,
@@ -742,25 +781,25 @@ export function parseMultiCalloutMarkdown(
             type: item.type || 'note',
             title: item.title || `Box ${idx + 1}`,
             content: item.contentLines.join('\n').trim(),
-            bgColor: config.bg,
-            borderColor: config.border,
-            titleColor: config.titleColor,
-            iconColor: config.iconColor,
-            iconName: config.icon || undefined,
-            textColor: config.text || undefined,
-            linkColor: config.link || undefined,
-            neon: config.neon,
-            gradient: config.gradient || undefined,
-            font: config.font,
-            fontSize: config.fontSize || undefined,
-            borderWidth: config.borderWidth,
-            borderStyle: config.borderStyle,
-            borderRadius: config.radius,
-            col: config.col || undefined,
-            compact: config.compact,
-            center: config.center,
-            titleCenter: config.titleCenter,
-            noIcon: config.noIcon,
+            bgColor: effBg,
+            borderColor: config.border || resolveOptColor(boxStyle?.border) || resolveOptColor(customTypeStyle?.border),
+            titleColor: config.titleColor || resolveOptColor(boxStyle?.titleColor) || resolveOptColor(customTypeStyle?.titleColor),
+            iconColor: config.iconColor || resolveOptColor(boxStyle?.iconColor) || resolveOptColor(customTypeStyle?.iconColor),
+            iconName: config.icon || boxStyle?.icon || customTypeStyle?.icon || undefined,
+            textColor: config.text || resolveOptColor(boxStyle?.text) || resolveOptColor(customTypeStyle?.text) || undefined,
+            linkColor: config.link || resolveOptColor(boxStyle?.link) || resolveOptColor(customTypeStyle?.link) || undefined,
+            neon: config.neon || resolveOptColor(boxStyle?.neon) || resolveOptColor(customTypeStyle?.neon),
+            gradient: effGradient,
+            font: config.font || boxStyle?.font || customTypeStyle?.font || '',
+            fontSize: config.fontSize ?? boxStyle?.fontSize ?? customTypeStyle?.fontSize ?? undefined,
+            borderWidth: config.borderWidth || boxStyle?.borderWidth || customTypeStyle?.borderWidth || '',
+            borderStyle: config.borderStyle || boxStyle?.borderStyle || customTypeStyle?.borderStyle || '',
+            borderRadius: config.radius || boxStyle?.borderRadius || customTypeStyle?.borderRadius || '',
+            col: config.col ?? effectiveBox?.col ?? undefined,
+            compact: Boolean(config.compact || boxStyle?.compact || customTypeStyle?.compact),
+            center: Boolean(config.center || boxStyle?.center || customTypeStyle?.center),
+            titleCenter: Boolean(config.titleCenter || boxStyle?.titleCenter || customTypeStyle?.titleCenter),
+            noIcon: Boolean(config.noIcon || boxStyle?.noIcon || customTypeStyle?.noIcon),
             fold: item.fold || ''
         });
     });
@@ -818,9 +857,46 @@ export function parseMultiCalloutMarkdown(
 }
 
 /**
+ * Returns true if a panel draft has a change that cannot be expressed as an additive
+ * Layer 6 inline override on top of its parent `CustomLayoutBoxPreset` (such as changing
+ * the callout type, clearing a color/string field, or turning off a boolean flag).
+ */
+function hasUnrepresentableBoxOverride(
+    draft: CalloutDraft,
+    box: CustomLayoutBoxPreset
+): boolean {
+    const norm = (val?: string | null) => (val || '').trim().toLowerCase();
+    const boxType = norm(box.type || 'note');
+    if (norm(draft.type || 'note') !== boxType) return true;
+
+    // Turning off boolean flags inherited from the box preset
+    if (box.compact && !draft.compact) return true;
+    if (box.center && !draft.center) return true;
+    if (box.titleCenter && !draft.titleCenter) return true;
+    if (box.noIcon && !draft.noIcon) return true;
+
+    // Clearing string/color/font properties inherited from the box preset
+    const cleared = (baseVal?: string, draftVal?: string) => Boolean(norm(baseVal)) && !norm(draftVal);
+    if (cleared(box.bgColor, draft.bgColor)) return true;
+    if (cleared(box.borderColor, draft.borderColor)) return true;
+    if (cleared(box.textColor, draft.textColor)) return true;
+    if (cleared(box.linkColor, draft.linkColor)) return true;
+    if (cleared(box.titleColor, draft.titleColor)) return true;
+    if (cleared(box.iconColor, draft.iconColor)) return true;
+    if (cleared(box.font, draft.font)) return true;
+    if (cleared(box.neon, draft.neon)) return true;
+    if (typeof box.col === 'number' && box.col > 1 && !(draft.colCount && draft.colCount > 1)) return true;
+
+    return false;
+}
+
+/**
  * Serializes a dashboard grid into `> [!multi-callout]` Markdown.
- * When `layoutName` matches the grid structure, preserves `(layoutName)` on the parent header
- * and omits redundant `posToken`s on child panels so `applyGridLayout` and `applyCustomLayoutAreas` never collide.
+ * When `layoutName` matches the grid structure, preserves `(layoutName)` on the parent header,
+ * omits redundant `posToken`s, and (unless `portable: true`) diffs each panel directly against
+ * its matching `customLayouts[].boxes[]` preset so only overrides are emitted inline.
+ * When a panel changes its callout type, clears an inherited field, or turns off a box flag,
+ * emits `style:none` so Layer 4.5 does not resurrect the old layout box properties.
  */
 export function serializeMultiCalloutMarkdown(params: {
     areas: ReadonlyArray<GridAreaBlock>;
@@ -828,16 +904,16 @@ export function serializeMultiCalloutMarkdown(params: {
     rows?: number;
     layoutName?: string | null;
     settings?: SpecialCalloutsSettings;
+    portable?: boolean;
 }): string {
-    const { areas, cols, settings } = params;
+    const { areas, cols, settings, portable } = params;
     const rows = params.rows ?? Math.max(1, ...areas.map(a => a.maxRow + 1));
     const trimmedLayoutName = (params.layoutName || '').trim();
 
     let preserveLayoutName: string | null = null;
+    let matchedLayout: CustomLayout | undefined;
     if (trimmedLayoutName) {
-        const matchedLayout = settings?.customLayouts?.find(
-            l => l.name.toLowerCase() === trimmedLayoutName.toLowerCase()
-        );
+        matchedLayout = findCustomLayout(trimmedLayoutName, settings, { includeDefaults: false });
         if (!settings?.customLayouts || (matchedLayout && doesGridMatchLayout(cols, rows, areas, matchedLayout))) {
             preserveLayoutName = matchedLayout ? matchedLayout.name : trimmedLayoutName;
         }
@@ -857,7 +933,26 @@ export function serializeMultiCalloutMarkdown(params: {
             ? `${colStart}-${colEnd}:${cols}:${rowStart}-${rowEnd}`
             : `${colStart}:${cols}:${rowStart}`;
 
-        const serialized = serializeMetadata(draftToCalloutConfig(areaToDraft(area), settings));
+        const areaDraft = areaToDraft(area);
+        const matchedBox = preserveLayoutName && matchedLayout && !portable
+            ? findLayoutBox(matchedLayout, area.id || `area${idx + 1}`)
+            : undefined;
+        const optOutOfBox = Boolean(matchedBox && hasUnrepresentableBoxOverride(areaDraft, matchedBox));
+
+        // Match areaToDraft()'s fallback '#448aff' so untouched boxes without bgColor/borderColor don't emit false diffs
+        const baseOverride = matchedBox && !optOutOfBox
+            ? {
+                ...calloutStyleFromBoxPreset(matchedBox),
+                bg: matchedBox.bgColor || '#448aff',
+                border: matchedBox.borderColor || '#448aff',
+                col: matchedBox.col ?? null
+            }
+            : undefined;
+        const serialized = serializeMetadata(
+            draftToCalloutConfig(areaDraft, settings, baseOverride),
+            null,
+            optOutOfBox ? 'none' : null
+        );
         const metaParams = preserveLayoutName
             ? serialized
             : (serialized ? `${posToken}, ${serialized}` : posToken);
@@ -877,33 +972,38 @@ export function serializeMultiCalloutMarkdown(params: {
 }
 
 /**
- * Builds full multi-callout Markdown for a saved `CustomLayout` preset.
+ * Builds multi-callout Markdown for a saved `CustomLayout` preset.
+ * Defaults to short syntax (box styles resolved directly from `customLayouts[].boxes[]`).
+ * Pass `{ portable: true }` to emit full self-contained inline metadata.
  */
-export function buildLayoutMarkdown(layout: CustomLayout): string {
+export function buildLayoutMarkdown(layout: CustomLayout, opts?: { portable?: boolean }): string {
+    const portable = Boolean(opts?.portable);
     let template = `> [!multi-callout] (${layout.name})\n>\n`;
     if (layout.boxes && layout.boxes.length > 0) {
         layout.boxes.forEach((box: CustomLayoutBoxPreset, idx: number) => {
-            const meta = serializeMetadata({
-                bg: box.bgColor,
-                border: box.borderColor,
-                text: box.textColor,
-                link: box.linkColor,
-                titleColor: box.titleColor,
-                iconColor: box.iconColor,
-                icon: box.iconName,
-                font: box.font,
-                fontSize: box.fontSize !== undefined && box.fontSize !== 3 ? box.fontSize : null,
-                borderWidth: box.borderWidth && box.borderWidth !== '1px' ? box.borderWidth : '',
-                borderStyle: box.borderStyle && box.borderStyle !== 'solid' ? box.borderStyle : '',
-                radius: box.borderRadius && box.borderRadius !== '8px' ? box.borderRadius : '',
-                neon: box.neon,
-                gradient: box.gradient,
-                col: box.col ?? null,
-                compact: Boolean(box.compact),
-                center: Boolean(box.center),
-                titleCenter: Boolean(box.titleCenter),
-                noIcon: Boolean(box.noIcon)
-            });
+            const meta = portable
+                ? serializeMetadata({
+                    bg: box.bgColor,
+                    border: box.borderColor,
+                    text: box.textColor,
+                    link: box.linkColor,
+                    titleColor: box.titleColor,
+                    iconColor: box.iconColor,
+                    icon: box.iconName,
+                    font: box.font,
+                    fontSize: box.fontSize !== undefined && box.fontSize !== 3 ? box.fontSize : null,
+                    borderWidth: box.borderWidth && box.borderWidth !== '1px' ? box.borderWidth : '',
+                    borderStyle: box.borderStyle && box.borderStyle !== 'solid' ? box.borderStyle : '',
+                    radius: box.borderRadius && box.borderRadius !== '8px' ? box.borderRadius : '',
+                    neon: box.neon,
+                    gradient: box.gradient,
+                    col: box.col ?? null,
+                    compact: Boolean(box.compact),
+                    center: Boolean(box.center),
+                    titleCenter: Boolean(box.titleCenter),
+                    noIcon: Boolean(box.noIcon)
+                })
+                : '';
             const metaPart = meta ? ` (${meta})` : '';
             const boxType = box.type || 'note';
             const boxTitle = box.title || `Panel ${idx + 1}`;

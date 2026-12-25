@@ -8,7 +8,7 @@
  * @license MIT
  */
 
-import { Plugin, Editor, Menu, MarkdownView } from 'obsidian';
+import { Plugin, Editor, Menu, MenuItem, MarkdownView } from 'obsidian';
 import { SpecialCalloutsSettings } from './src/types';
 import { migrateSettings } from './src/core/migration';
 import { CalloutProcessor } from './src/processor';
@@ -158,14 +158,57 @@ export default class SpecialCallouts extends Plugin {
             if (observerStarted) livePreviewObserver.disconnect();
         });
 
-        // Register right-click context menu in editor
+        // Register right-click context menu in editor with submenu (Callout, Dashboard, Pill)
         this.registerEvent(
             this.app.workspace.on('editor-menu', (menu: Menu, editor: Editor) => {
                 menu.addItem((item) => {
-                    item
+                    const submenuItem = item
                         .setTitle('Callout Atelier (Create / Edit)...')
                         .setIcon('layout-grid')
-                        .onClick(() => this.openStudioForEditor(editor));
+                        .onClick(() => this.openStudioForEditor(editor)) as MenuItem & { setSubmenu?: () => Menu };
+
+                    if (typeof submenuItem.setSubmenu === 'function') {
+                        const submenu = submenuItem.setSubmenu();
+
+                        submenu.addItem((sub: MenuItem) => {
+                            sub
+                                .setTitle('Callout')
+                                .setIcon('message-square')
+                                .onClick(() => {
+                                    registerAnimatedUiIcons();
+                                    new InsertCalloutModal(this.app, this.settings, editor, undefined, this, false).open();
+                                });
+                        });
+
+                        submenu.addItem((sub: MenuItem) => {
+                            sub
+                                .setTitle('Dashboard')
+                                .setIcon('layout-grid')
+                                .onClick(() => {
+                                    registerAnimatedUiIcons();
+                                    new MultiColumnBuilderModal(this.app, this.settings, editor, { plugin: this }).open();
+                                });
+                        });
+
+                        submenu.addItem((sub: MenuItem) => {
+                            sub
+                                .setTitle('Pill')
+                                .setIcon('tag')
+                                .onClick(() => {
+                                    registerAnimatedUiIcons();
+                                    new InsertCalloutModal(this.app, this.settings, editor, undefined, this, true).open();
+                                });
+                        });
+
+                        submenu.addSeparator();
+
+                        submenu.addItem((sub: MenuItem) => {
+                            sub
+                                .setTitle('Edit')
+                                .setIcon('pencil')
+                                .onClick(() => this.openStudioForEditor(editor));
+                        });
+                    }
                 });
             })
         );

@@ -675,13 +675,16 @@ export abstract class BaseScModal extends Modal {
         });
 
         const parsedBorderRadius = parseInt(draft.borderRadius || '8', 10);
+        const clampedBorderRadius = Number.isNaN(parsedBorderRadius)
+            ? 8
+            : Math.min(30, Math.max(0, parsedBorderRadius));
         this.createCompactSlider(sliderPair, {
             label: 'Corner radius',
             icon: 'square',
             min: 0,
             max: 30,
             step: 1,
-            value: Number.isNaN(parsedBorderRadius) ? 8 : parsedBorderRadius,
+            value: clampedBorderRadius,
             unit: 'px',
             onChange: (val) => {
                 draft.borderRadius = `${val}px`;
